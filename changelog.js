@@ -1,0 +1,287 @@
+// Newest first. Add an entry here for each release.
+export const CHANGELOG = [
+  { version: "0.41.1", date: "2026-11-28", items: [
+    "The segmented toggle (Cron, Time, Graph query, group CSV) now lives in shared.css so other extensions can use the same one. It looks the same, with a subtle hover and the shared selected-text colour."] },
+  { version: "0.41.0", date: "2026-11-26", items: [
+    "More of the look now comes from shared.css, used by both extensions: the Settings menu, the update dot, Settings cards and rows, dialogs, hint text, section labels, the keyboard-shortcut badge, checkbox colours, focus rings and the success, error and warning colours.",
+    "Hint text is 12px (was 11px)."] },
+  { version: "0.40.4", date: "2026-11-26", items: [
+    "Text boxes, dropdowns and toggles follow the shared sizes from shared.css: 31px / 13px as standard and 26px / 12px in dense areas, matching the buttons.",
+    "Settings: the Theme dropdown is the standard height."] },
+  { version: "0.40.3", date: "2026-11-26", items: [
+    "What's new in the Settings menu shows the same blue dot as the gear when there is an update, and both clear once you open it."] },
+  { version: "0.40.2", date: "2026-11-26", items: [
+    "Group header: even 6px spacing above the header, between it and the first condition, and below the last condition (the header used to touch the top edge)."] },
+  { version: "0.40.1", date: "2026-11-26", items: [
+    "Group header: the fold and move buttons are square again and sit on one centre line with the label and Ungroup."] },
+  { version: "0.40.0", date: "2026-11-26", items: [
+    "Buttons follow the shared standard from shared.css: 31px tall, 13px text, 6px corners and a filled look. Dense areas (condition rows, the side panel, saved lists, CSV columns) keep a compact 26px / 12px size.",
+    "Button text now uses the same system font as everything else (it was Arial)."] },
+  { version: "0.39.3", date: "2026-11-26", items: [
+    "Sidebar brand: logo 32px and name 16px."] },
+  { version: "0.39.2", date: "2026-11-26", items: [
+    "Sidebar footer: the Settings label uses the same font as Runbook Recorder, and the collapse icon has the same rounded shape."] },
+  { version: "0.39.1", date: "2026-11-26", items: [
+    "The update dot now sits on the Settings gear, as in Runbook Recorder."] },
+  { version: "0.39.0", date: "2026-11-26", items: [
+    "Colours and sizes now come from shared.css, the same file Runbook Recorder uses. Dark theme is Runbook Recorder's slate palette; light theme follows it too.",
+    "Title bar is 56px and the actions row 44px, matching Runbook Recorder so the divider lines line up."] },
+  { version: "0.38.4", date: "2026-11-26", items: [
+    "Sidebar now matches Runbook Recorder: 240px wide, 13px rows with a 3px active bar, 18px Settings and collapse icons, rounder Settings menu, and the version shown without a leading v."] },
+  { version: "0.38.3", date: "2026-11-26", items: [
+    "Find a tool shows ⌘ K on a Mac and Ctrl K elsewhere."] },
+  { version: "0.38.2", date: "2026-11-26", items: [
+    "Settings: removed the divider line above Cancel and Save."] },
+  { version: "0.38.1", date: "2026-11-26", items: [
+    "Dark theme now uses the Runbook Recorder palette: charcoal-blue surfaces, softer borders and a lighter sky-blue accent."] },
+  { version: "0.38.0", date: "2026-11-26", items: [
+    "Graph batch builder: Repeat for a list… turns one request into many. Put {id} in the URL (and body), paste object IDs or UPNs one per line, then Add to or Replace the requests.",
+    "Lists over 20 are split into batches of 20, each with its own Copy button. Blank lines and duplicates are dropped, and a warning shows if {id} is missing."] },
+  { version: "0.37.0", date: "2026-11-25", items: [
+    "Graph batch builder: Examples in the side panel (user, manager and groups; last sign-in; disable a user; disable then revoke sessions; add a member to a group).",
+    "Graph batch builder: the first request starts blank (instead of /me) and blank requests are left out of the output, with ids and after #n renumbered.",
+    "Graph batch builder: the URL box suggests common paths (users, groups, devices, sign-ins and so on).",
+    "Graph batch builder: Import existing batch… pastes a $batch JSON body into the builder."] },
+  { version: "0.36.9", date: "2026-11-25", items: [
+    "All tools now fill the width of the window (the 1100px limit is gone), not only the ones with a side panel."] },
+  { version: "0.36.8", date: "2026-11-25", items: [
+    "Tools with a side panel now fill the width whether the panel is open or closed, so closing it no longer leaves a wide empty strip on the right."] },
+  { version: "0.36.7", date: "2026-11-25", items: [
+    "Settings: the Appearance card now has the same space at the bottom as the other cards."] },
+  { version: "0.36.6", date: "2026-11-25", items: [
+    "Settings: the gap under the last saved-items row now matches the other cards."] },
+  { version: "0.36.5", date: "2026-11-25", items: [
+    "Collapsed condition groups: the header row is now vertically centred in its bar (it had more space below than above)."] },
+  { version: "0.36.4", date: "2026-11-25", items: [
+    "Settings redesigned to match the rest of the app: sidebar-style section labels, each section in its own card, saved-item counts on the right of each row, and Backup (Export, Import, Clear all saved items) as its own section."] },
+  { version: "0.36.3", date: "2026-11-25", items: [
+    "Side panel: the tool content no longer shifts sideways when a scrollbar appears. The spacing is fixed, and the scrollbar is thinner."] },
+  { version: "0.36.2", date: "2026-11-25", items: [
+    "Side panel spacing is now even whether or not the page has a scrollbar: the gap on the right matches the left when there is no scrollbar, and the scrollbar gets air on both sides when there is one."] },
+  { version: "0.36.1", date: "2026-11-25", items: [
+    "Side panel: when the tool page has a scrollbar, it no longer sits flush against the panel edge. There is now space on both sides of it."] },
+  { version: "0.36.0", date: "2026-11-25", items: [
+    "Sidebar is a little wider (204px) so Entra group members CSV is no longer cut off when the sidebar has a scrollbar."] },
+  { version: "0.35.9", date: "2026-11-25", items: [
+    "Fixed the Entra examples: text conditions such as Department is Library or IT loaded as department -eq true. They now load with the right text values. Replaced the Graph example Created since a date, which would have produced a filter Graph rejects, with Job title contains."] },
+  { version: "0.35.8", date: "2026-11-25", items: [
+    "With the side panel docked, tool content now fills the space up to the panel (same gap as on the left), instead of stopping at a fixed width."] },
+  { version: "0.35.7", date: "2026-11-25", items: [
+    "Renamed two more tools so the names follow one pattern: Rule builder (Saviynt) is now Saviynt rule builder, and Group members CSV is now Entra group members CSV. Old links still work."] },
+  { version: "0.35.6", date: "2026-11-24", items: [
+    "Renamed two tools: Saviynt CSV is now User import CSV, and Password is now Password generator. Old links and your last-used tool still work."] },
+  { version: "0.35.5", date: "2026-11-24", items: [
+    "The gap between the tool content and the side panel is now the same as the gap on the left, whatever the scrollbar width."] },
+  { version: "0.35.4", date: "2026-11-24", items: [
+    "Side panel: saved item names now show in full, with Load, Copy and delete on a line underneath. When the panel is docked, the tool content can grow wider (up to 1500px) instead of stopping at 1100px."] },
+  { version: "0.35.3", date: "2026-11-24", items: [
+    "Settings has a new Show examples in the side panel option (on by default). Turn it off and the Examples section disappears from every tool's panel. The note at the bottom of Examples has a link straight to Settings."] },
+  { version: "0.35.2", date: "2026-11-24", items: [
+    "Sidebar sections can be folded: click a heading (SAVIYNT, MICROSOFT and so on). A folded section shows its tool count and a dimmed title. The section holding the open tool stays open, Ctrl+K or a link unfolds the section it lands in, and your choice is remembered."] },
+  { version: "0.35.1", date: "2026-11-24", items: [
+    "Rail: one list instead of two tabs. It is titled per tool (My rules, My queries, My batches, My column sets), and the built-in snippets are now an Examples section underneath (open while you have nothing saved, collapsed after). The top-right button shows the same name and count."] },
+  { version: "0.35.0", date: "2026-11-24", items: [
+    "New right-hand rail with a Saved tab and a Snippets tab, on the Saviynt and Entra rule builders, the Graph query and batch builders, and Saviynt CSV. It opens by itself on wide windows (about 1500px and up); on narrower ones use the Saved & snippets button at the top right.",
+    "Saved items moved into the rail (search, drag to reorder, Load, Copy, delete). Saved Saviynt CSV column sets can now be loaded from there too.",
+    "Snippets are built-in starting points (for example Active staff, Ending within 30 days, Enabled members, a New starter column set). Load, Copy, or Save a copy to your Saved items."] },
+  { version: "0.34.0", date: "2026-11-24", items: [
+    "Consistency pass: every button, including the arrow and undo buttons, is now the same height, and the copy action is always a button called Copy at the right of the button row (with a hover tip saying what it copies).",
+    "Copy, Save and similar confirmations now appear in the row's status area on every tool (Rule builders, Graph builders, Lists, Base64 / URL, Diff, JSON, Password, Cron, JWT, userAccountControl). Copy buttons next to individual results still change to Copied."] },
+  { version: "0.33.0", date: "2026-11-24", items: [
+    "Group members CSV and Saviynt CSV: messages about what just happened (cleared, loaded a column set, added users, filled a column, copied, errors) now appear in one place in the middle of the button row, with an Undo where there is one. They fade after a few seconds, except errors and anything you can undo. The longer import note with the date-order choice stays under the table."] },
+  { version: "0.32.0", date: "2026-11-24", items: [
+    "Graph query builder: $filter conditions now work like the rule builders: tick rows and Group selected, group boxes you can fold, drag and drop, mixed AND / OR warnings, and one line per condition."] },
+  { version: "0.31.0", date: "2026-11-24", items: [
+    "Ctrl+K (or Find a tool at the top of the sidebar) opens a quick switcher: type part of a tool's name or description, use the arrows and Enter."] },
+  { version: "0.30.0", date: "2026-11-24", items: [
+    "Rule builders (Saviynt, Entra user and device) and the Graph builders: each condition is now one line, so longer rules fit on screen with the generated rule visible. Narrow windows wrap a condition back onto two lines.",
+    "Every tool now has the button row under its title: Graph builders (undo / redo, Save, Copy), Lists (Undo last, Clear both, Copy result), Base64 / URL (Swap, Copy), Diff (Swap, Copy diff), JSON (Use as input, Copy), Password (Regenerate, Copy), Cron (Copy expression), Time converter (This computer, Pin), JWT (Clear, Copy payload), userAccountControl (Clear flags, Copy value), GUID and SID (Clear).",
+    "Lists: Clear both can now be undone."] },
+  { version: "0.29.0", date: "2026-11-24", items: [
+    "Rule builders (Saviynt and Entra): Import, Undo / Redo, Save and Copy moved to the button row under the title. Add condition stays with the conditions.",
+    "Saviynt CSV: Import CSV, Clear rows, Copy and Download moved to the button row; the saved column set list moved into the Columns panel; Checks shrinks to one line when there are no problems."] },
+  { version: "0.28.0", date: "2026-11-24", items: [
+    "New layout: a sidebar lists every tool (with icons) under Saviynt, Microsoft, Decoders, Time and Tools, replacing the tab and pill rows. Each tool has a title, a one-line description and its own button row, and only the page below scrolls.",
+    "The sidebar collapses to icons (button at the bottom, or automatically on a narrow window). Settings, guide, What's new and About moved to the bottom of the sidebar.",
+    "Each tool has its own address, and the toolkit reopens on the last tool you used. Saviynt CSV and Graph batch use the full window width; other pages stay at a comfortable reading width.",
+    "Group members CSV: its buttons moved to the button row, checks sit under the list with a Remove invalid button, and Split is under File options."] },
+  { version: "0.27.2", date: "2026-11-24", items: [
+    "Group members CSV: the Add / Remove switch now sits next to the group name, with a live preview of the file name it produces."] },
+  { version: "0.27.1", date: "2026-11-24", items: [
+    "Group members CSV: drag a file onto the page to add its members, Clear and file imports now have an Undo, UTF-16 files (Excel's Unicode Text) read correctly, and with no group name the download takes the imported file's name."] },
+  { version: "0.27.0", date: "2026-11-24", items: [
+    "New Microsoft pill: Group members CSV. Paste or import UPNs / object IDs and download the CSV for Entra's Bulk operations (Import or Remove members), with duplicate removal, validation, an optional group name for the file name, and optional splitting into several files."] },
+  { version: "0.26.6", date: "2026-11-24", items: [
+    "Saviynt CSV: while the quick-add editor is open, the Edit quick adds button becomes a plain \"Editing quick adds\" label so the row doesn't shift."] },
+  { version: "0.26.5", date: "2026-11-23", items: [
+    "Saviynt CSV: Edit quick adds only opens the editor and hides while it's open; Done (or Escape) closes it."] },
+  { version: "0.26.4", date: "2026-11-23", items: [
+    "Saviynt CSV: the Add column box in the quick-add editor now matches the height of the column chips."] },
+  { version: "0.26.3", date: "2026-11-23", items: [
+    "Saviynt CSV: removed the left/right arrows from column chips (main list and quick-add groups). Drag the grip, or press Alt+← / Alt+→ with the chip's ✕ focused."] },
+  { version: "0.26.2", date: "2026-11-23", items: [
+    "Saviynt CSV: columns inside a quick-add group can be reordered with the arrows or by dragging, like the main column list."] },
+  { version: "0.26.1", date: "2026-11-23", items: [
+    "Saviynt CSV: every button and menu on the page is now the same height.",
+    "Saviynt CSV: Edit quick adds moved to the right of the + buttons.",
+    "Saviynt CSV: quick-add groups are built by picking columns from the Saviynt attribute list; typed names that aren't on the list are rejected."] },
+  { version: "0.26.0", date: "2026-11-23", items: [
+    "Saviynt CSV: the + Identity / + Dates / + Job buttons are now editable. Use Edit quick adds under the columns to rename them, change their columns, reorder, delete or add your own (Reset defaults restores the originals).",
+    "Saviynt CSV: the saved column sets list no longer has a Load button; use the menu at the top. Loading a set now has an Undo."] },
+  { version: "0.25.12", date: "2026-11-23", items: [
+    "Saved lists: the expanded text now lines up with the item's name."] },
+  { version: "0.25.11", date: "2026-11-23", items: [
+    "Saved lists (column sets, rules and queries) now show just the name, with an arrow to expand the full text. Unnamed items show their text on one line.",
+    "Drag the grip at the left of a saved item to reorder the list."] },
+  { version: "0.25.10", date: "2026-11-23", items: [
+    "Saviynt CSV: Clear columns removes every column in one go, with an Undo.",
+    "Saviynt CSV: Save column set now asks for a name (for example New Starter). The name shows in the Load a saved column set menu and in the saved list."] },
+  { version: "0.25.9", date: "2026-11-23", items: [
+    "Saviynt CSV layout: Import CSV… moves to a bar at the top of the page, with a Load a saved column set menu beside it.",
+    "Saviynt CSV labels: Paste usernames… is now Add usernames… (in the Rows panel, beside Add row), Save set is Save column set, and Set column … to … is Fill column … with … / only empty cells.",
+    "Saviynt CSV: line endings and the UTF-8 BOM option are tucked under File options in the output panel, and the note under the rows is shorter."] },
+  { version: "0.25.8", date: "2026-11-23", items: [
+    "Saviynt CSV: a chosen or dropped file now imports straight away when the table is empty. When the table already has rows, the file waits in the import box and you choose Replace columns and rows or the new Add rows (matched by column name; new columns are added).",
+    "Saviynt CSV: a note under the Rows heading says what was loaded, with Undo import.",
+    "Saviynt CSV: slash dates are read as mm/dd/yyyy. If some could also be dd/mm/yyyy (for example 01/09/2026) the note warns you and offers Read dates as dd/mm/yyyy instead.",
+    "Saviynt CSV: dates in files with capitalised headers (ENDDATE) and unpadded dates (1/9/2026) are now converted too; before, they were left as typed.",
+    "Saviynt CSV: the download is named after the imported file, for example users-updated.csv."] },
+  { version: "0.25.7", date: "2026-11-23", items: [
+    "Saviynt CSV: dragging a file over the page shows a \"Drop CSV here\" area across the columns and rows, and dropping it opens the import box with the file loaded, so you no longer have to open the box first. A file dropped on the CSV page can no longer navigate Edge away."] },
+  { version: "0.25.6", date: "2026-11-23", items: [
+    "Attribute and property boxes (rule builders, Graph filters) have a ✕ to clear them, shown on hover or while the box is focused and holds a value."] },
+  { version: "0.25.5", date: "2026-11-23", items: [
+    "Attribute, property and time zone boxes with a suggestion list now offer the whole list when you click into them. Before, a box that already held a value only suggested matching entries, so you had to delete the value first. The current value shows greyed out while you choose, and comes back if you leave without picking or typing. To clear a box, click in and press Backspace."] },
+  { version: "0.25.4", date: "2026-11-23", items: [
+    "Graph query builder: the Readable / Encoded button is now a \"Show as\" switch with both options visible and the active one highlighted, and the note under the URL says which form Copy and Save use."] },
+  { version: "0.25.3", date: "2026-11-23", items: [
+    "Saviynt CSV: Import CSV… now has a Choose file… button, and you can drop a .csv or .txt file onto the box. The file is loaded into the box so you can check it before pressing Replace columns and rows. UTF-8 (with or without a BOM) and UTF-16 files are read, up to 5 MB."] },
+  { version: "0.25.2", date: "2026-11-23", items: [
+    "AND / OR in the generated rule are now bold, so the structure is easier to scan.",
+    "Where AND and OR are mixed at the same level without brackets, those connectors turn red with a wavy underline: only the odd one out (the less common connector at that level; an even split flags both), and its AND/OR dropdown in the builder is outlined in red. The same applies to the Graph query builder (bold and/or in the URL, odd connector flagged, warning under the filter list). The warning appears on the group (outlined in red) or at the top of the list, whichever level has the mix, instead of under the query. It does not claim an evaluation order."] },
+  { version: "0.25.1", date: "2026-11-23", items: [
+    "Fixed: a group dragged into another group could not be dragged back out. Every open group now has a dashed \"drop after this group\" strip below it (shown while dragging).",
+    "Dashed strips now mark the start of a group and the spot before it as well as the end and after it. Group brackets in the generated rule now use their own colours (amber, purple, green, pink by depth), so cyan stays for ordinary condition brackets."] },
+  { version: "0.25.0", date: "2026-11-23", items: [
+    "Groups in the rule builders can be folded (click the arrow in the group header) and moved as a block with the header's drag handle or its up/down buttons.",
+    "Drop a row on a group's header to make it the first member, or on the dashed strip at the bottom of the group (shown while dragging) to make it the last. Dropping next to a group's first or last row lands outside the group.",
+    "Arrows and Alt+arrows now step across one group boundary at a time: past a row, into the first or last place of a neighbouring group, or out of the row's own group.",
+    "Undo and redo (buttons, Ctrl+Z / Ctrl+Y) in the rule builders, Graph filters and Graph batch.",
+    "Fix brackets button next to the unbalanced-brackets warning."] },
+  { version: "0.24.3", date: "2026-11-23", items: [
+    "Drag and drop reordering with a ⠿ handle on rule conditions (Saviynt, Entra user, Entra device), Graph filters, Graph batch requests and CSV columns.",
+    "Keyboard: the move buttons keep focus after a move; Alt+Up/Down (Alt+Left/Right for CSV columns) moves the row you are in.",
+    "Fixed: Graph batch \"after #N\" now follows the same request when requests are moved, inserted or deleted (it used to point at whatever ended up in that position).",
+    "Toolbar icon shows NEW after an update until you open What's new. Alt+Shift+Y opens or focuses the toolkit (change it at edge://extensions/shortcuts).",
+    "Moving a condition (drag, arrows or Alt+arrows) behaves like it looks: dragging a row out of a group to the bottom takes it out of the group (the group shrinks, the rows around it stay put), and the row takes on the AND/OR used at its new level. Dropping between two rows of a group puts it in the group; a group that wraps only the moved row moves with it.",
+    "Guide: Saviynt GUI-rule import with grouped OR blocks confirmed."] },
+  { version: "0.24.2", date: "2026-11-23", items: [
+    "About box restyled to match Runbook Recorder: larger icon, version and updated date under the title, one short paragraph per line."] },
+  { version: "0.24.1", date: "2026-11-23", items: [
+    "Cron: each of the next runs now also shows the same moment in this computer's zone, UTC and any zones pinned in Time converter, so you can see when a job in another zone fires for you."] },
+  { version: "0.24.0", date: "2026-11-23", items: [
+    "Time zones: the Time converter has a searchable picker with every IANA zone, defaulting to your computer's zone and remembered. Results show the zone abbreviation and offset, plus UTC and ISO. Pin extra zones to see them side by side.",
+    "Date to Unix timestamp / FileTime reads your date in the selected zone and flags times that daylight saving skips or repeats.",
+    "Cron: Next 5 runs use the same zone (Quartz and Unix), including daylight saving.",
+    "Drafts: rule builders, Graph query and Graph batch builders restore your in-progress work when you reopen the toolkit.",
+    "Try an example chips on GUID, SID, JWT and Base64/URL; Graph batch opens with one request row.",
+    "Visible keyboard focus on buttons, pills and toggles.",
+    "Dev tooling: dev/release.sh, dev/smoke.py (UI smoke test), .gitignore."] },
+  { version: "0.23.2", date: "2026-11-23", items: [
+    "Cron: switching from Parser to GUI Builder now loads the expression into the builder (Quartz and Unix, including macros like @daily). Invalid expressions stay in Parser with the reason shown.",
+    "New Custom option on every field and on the Quartz Days control for tokens the pickers can't show, such as 1-5,20 or JAN-MAR,JUN.",
+    "Names and numbers may be normalised when loaded (MON-FRI becomes 2-6) but the schedule is unchanged."] },
+  { version: "0.23.1", date: "2026-11-23", items: [
+    "Cron tab tidied up: Format and the GUI Builder / Parser switch share one line, each field is a single row, and Resolved values is a compact list.",
+    "Quartz builder: one Days control replaces separate day-of-month and day-of-week fields (every day, on dates, or on weekdays, including L, LW, nW, Nth weekday and last weekday). The unused field is written as ? for you.",
+    "The expression header now spells out the field names."] },
+  { version: "0.23.0", date: "2026-11-23", items: [
+    "The toolkit now always opens in a full tab. The side panel, the ⤢ / ◧ header button and the opening-mode setting are gone, and the sidePanel permission with them.",
+    "Clicking the toolbar icon again focuses the open tab instead of opening a second one. Backups made earlier still import; the old opening-mode value is ignored."] },
+  { version: "0.22.0", date: "2026-11-23", items: [
+    "New Entra device rule builder (Microsoft tab) for dynamic device groups, using the device attributes from Microsoft's documentation, including devicePhysicalIds for Autopilot, deviceOwnership, deviceTrustType, isRooted and extensionAttribute1–15.",
+    "The existing builder is now called Entra user rule builder. A rule can't mix users and devices, so importing the wrong kind is refused with a pointer to the right builder.",
+    "Saved device rules are kept separately and are included in Settings and in backup / restore. Older backups still import."] },
+  { version: "0.21.0", date: "2026-11-23", items: [
+    "Settings: Export backup / Import backup for saved items, theme and opening mode. Import adds what's missing and never deletes.",
+    "Saviynt CSV: a fresh table no longer shows warnings or a stray blank line. Empty rows are marked Empty and left out of the file.",
+    "Icon buttons and unlabelled fields now have accessible names, and the active tab is marked for screen readers.",
+    "Guide: new Backup and restore, Privacy (permissions) and Things to confirm sections. Updated the extension description and README."] },
+  { version: "0.20.1", date: "2026-11-23", items: [
+    "Entra rule builder: each condition is now two lines like Saviynt's. NOT, any/all and the type tag moved up beside the attribute name, and the value sits next to the operator."] },
+  { version: "0.20.0", date: "2026-11-23", items: [
+    "Saviynt and Entra rule builders: brackets are now visible. Conditions inside a group sit in a coloured, indented box (one colour per nesting level) with an Ungroup button.",
+    "Tick two or more adjacent conditions and press Group selected to bracket them; the button explains why if it can't (not adjacent, would cross another group). The ( / ) counters are tucked behind Fine-tune brackets.",
+    "The generated rule colours each matching bracket pair to match its group; a bracket with no partner shows red, with a marker on the row. Copy and Save still give plain text.",
+    "Deleting a condition no longer leaves stray brackets behind."] },
+  { version: "0.19.2", date: "2026-11-23", items: [
+    "Entra rule builder: new Efficiency tips under the generated rule, based on Microsoft's guidance on simpler rules. It flags -match and -contains, repeated -eq/-or (combine into -in) and -ne/-and (combine into -notIn), and redundant overlapping conditions.",
+    "One-click Rewrite / Combine / Remove buttons appear only when the change can't alter which users the rule selects. Tips also appear after Import existing rule."] },
+  { version: "0.19.1", date: "2026-11-23", items: [
+    "Entra rule builder, checked against Microsoft's dynamic membership syntax page: added -endsWith / -notEndsWith, a null option (-eq null / -ne null), and a NOT tick that writes -not ( ).",
+    "otherMails and proxyAddresses now use the required -any / -all (_ …) form; added memberOf (group object IDs) and assignedPlans (servicePlanId or service, optional capabilityStatus).",
+    "employeeHireDate: pick a date (yyyy-mm-dd) or system.now plus days.",
+    "Double and single quotes inside values are escaped the way Microsoft documents (backtick and doubled).",
+    "Import existing rule understands all of the above."] },
+  { version: "0.19.0", date: "2026-11-23", items: [
+    "The Identity tab is now called Decoders, and Encode/Decode moved into it from Tools as Base64 / URL. Decoders: GUID / ImmutableId, SID, userAccountControl, JWT, Base64 / URL. Tools: Lists, Diff, JSON, Password.",
+    "Your last-used tab carries over."] },
+  { version: "0.18.3", date: "2026-11-23", items: [
+    "Fixed the What's new page showing only the header (a formatting error in the 0.17.0 change-log entry stopped the whole list loading)."] },
+  { version: "0.18.2", date: "2026-11-22", items: [
+    "Saviynt CSV: pasting a block from Excel into the first cell (or an empty grid) now notices when the first row looks like column headers and asks whether to use it as the columns or paste it as data.",
+    "Saviynt CSV: unrecognised column names are now flagged as warnings. Close matches get a one-click Rename (for example First Name → firstname, Email Address → email); capitalisation-only mismatches are fixed automatically on import."] },
+  { version: "0.18.1", date: "2026-11-22", items: [
+    "Saviynt CSV: Set column — fill one column with the same value on every row, or only the empty cells (for example employeeType or an end date for a whole batch).",
+    "Saviynt CSV: Paste usernames — start a file from a list of usernames, one per line; duplicates are skipped and a username column is added if needed."] },
+  { version: "0.18.0", date: "2026-11-22", items: [
+    "Tabs reorganised: a Saviynt tab (Rule builder, CSV) and a Microsoft tab (Entra rule builder, Graph query builder, Graph batch builder). The Saviynt CSV tool moved here from Tools.",
+    "Saviynt CSV: type dates as yyyy-mm-dd; the file is written with mm/dd/yyyy, which is what Saviynt expects. Importing a CSV converts mm/dd/yyyy back to yyyy-mm-dd for editing.",
+    "Your last-used tab and pill are carried over from the old layout."] },
+  { version: "0.17.0", date: "2026-11-22", items: [
+    "New Saviynt CSV tool (Tools tab): build user import files with the rule-builder attribute names. Pick columns, edit rows in a grid, paste from Excel, import an existing CSV, then Copy or Download.",
+    "Each row shows \"Update / create\" (has a username: updates that user, or creates it with that username if it doesn't exist) or \"Create new\" (no username), with checks for duplicate usernames, no usernames at all, date format, stray spaces, attribute-name case and encrypted/hashed columns.",
+    "Column sets can be saved and loaded; Settings can clear them."] },
+  { version: "0.16.0", date: "2026-11-22", items: [
+    "New Tools tab with four tools: Lists (compare two lists, plus sort / de-duplicate / trim / case clean-up), Encode/Decode (Base64 incl. UTF-16LE for PowerShell, URL encode/decode), Diff (text or JSON) and JSON (format, minify, validate with line and column).",
+    "Password generator moved from Identity into the Tools tab.",
+    "MS Graph: saved queries and batches now have a Load button that puts them back into the builder.",
+    "Time tab: the Converter pill is now called Time converter.",
+    "Layout: panels now line up with the header and cog button on both sides.",
+    "Settings: removed the highlight ring on the first dropdown when the pop-up opens.",
+    "Sharper toolbar icon at 16 and 32 px.",
+    "Checked every tab, the About pop-up and Settings in both light and dark themes."] },
+  { version: "0.15.3", date: "2026-11-22", items: ["Cron: the Text mode is now called Parser, and the next-runs heading says they are in your local time.", "User guide: new section listing the Parser's limits (time zone, two-year window, Unix and Quartz differences, convert limits)."] },
+  { version: "0.15.2", date: "2026-11-18", items: ["Settings restyled to match Runbook Recorder: section headings, full-width dropdowns for Theme and Open in, and Cancel / Save buttons. Changes now apply when you press Save."] },
+  { version: "0.15.1", date: "2026-11-18", items: ["Cog button now uses the same cogwheel icon as Runbook Recorder, at 20 px."] },
+  { version: "0.15.0", date: "2026-11-18", items: ["Settings now opens as a pop-up over the toolkit (like Runbook Recorder) instead of a separate page. The same settings are still available from the extension's options page.", "Header symbols are now 22 px inside the 36 × 31 px buttons."] },
+  { version: "0.14.2", date: "2026-11-18", items: ["Header: logo, title and the swap and cog buttons are now sized to match Runbook Recorder.", "Default open mode is now New tab (the full-width page). Anyone who has already chosen Side panel in Settings keeps it."] },
+  { version: "0.14.1", date: "2026-11-18", items: ["Password generator: a minimum count per character type (default 1) and an optional maximum for symbols, with clear messages when the numbers can't fit the length."] },
+  { version: "0.14.0", date: "2026-11-18", items: ["New Password generator (Identity tab, Password pill): length, count, character types, exclude ambiguous characters, entropy estimate, copy per password or all. Uses the secure browser random generator; passwords are never stored."] },
+  { version: "0.13.4", date: "2026-11-18", items: ["Fixed the whole page nudging sideways when switching between short and long tabs (the scrollbar appearing and disappearing). Space for the scrollbar is now always reserved."] },
+  { version: "0.13.3", date: "2026-11-18", items: ["Header: the swap (side panel / tab) and cog buttons are now the same size as the logo, with larger symbols."] },
+  { version: "0.13.2", date: "2026-11-18", items: ["Cron: switching between GUI Builder and Text no longer shifts the page. The expression box now stays in the same place in both modes, with the field builder below it."] },
+  { version: "0.13.1", date: "2026-11-18", items: ["Saviynt rule builder: added the 5 encrypted (encryptedCp1–5) and 5 hashed (hashedCp1–5) custom properties to the attribute list."] },
+  { version: "0.13.0", date: "2026-11-18", items: ["Saviynt rule builder: Import now also accepts the text from Saviynt's own GUI rule builder (Users.attribute is updated, Users.employeeType =Student, with brackets and AND/OR). It is converted into editable rows and the output is the Advance Config format.", "User guide: documented the GUI-rule import and the operators it understands."] },
+  { version: "0.12.2", date: "2026-11-18", items: ["Cron: the next-run list now applies the Quartz L, W and # modifiers (last day, nearest weekday, nth weekday) correctly instead of ignoring them, and the description reads e.g. \"on the last Friday of the month\"."] },
+  { version: "0.12.1", date: "2026-11-18", items: ["User guide: new section explaining the Quartz L, W and # characters with examples."] },
+  { version: "0.12.0", date: "2026-11-18", items: ["Cron: new Format option, Quartz or Unix crontab (5 fields, 0–6 days, macros like @daily, and a warning when day-of-month and day-of-week both apply).", "Cron: Convert panel shows the same schedule in the other format, with Copy and Open. It explains anything that can't be converted.", "User guide: full Cron section covering both formats and the differences between them."] },
+  { version: "0.11.1", date: "2026-11-18", items: ["Cron: the summary now reads like a schedule (e.g. \"at 07:00, 11:00, 13:00, 17:00, on Monday to Friday\") instead of counting selected values, and the Resolved values panel no longer cuts text off."] },
+  { version: "0.11.0", date: "2026-11-17", items: ["Theme setting (Settings): Follow system (default), Light or Dark. Applies to the panel, settings, user guide and What's new pages, and updates open panels straight away."] },
+  { version: "0.10.0", date: "2026-11-17", items: ["Tabs combined: Cron and the time converter are now under one Time tab (Cron | Converter), and JWT moved into Identity.", "The tab bar now has four tabs: Rule builders, MS Graph, Identity and Time."] },
+  { version: "0.9.0", date: "2026-11-17", items: ["New Identity tab: GUID ↔ ImmutableId (also raw bytes and LDAP filter form), SID ↔ binary with domain/RID breakdown, and a userAccountControl decoder/builder."] },
+  { version: "0.8.1", date: "2026-11-17", items: ["Settings: saved items can now be cleared by category (Saviynt rules, Entra rules, MS Graph queries, MS Graph batches) as well as all at once."] },
+  { version: "0.8.0", date: "2026-11-17", items: ["MS Graph: Save button on the query and batch builders, with a Saved list (Copy and delete) under each."] },
+  { version: "0.7.1", date: "2026-11-17", items: ["The Graph tab is now called MS Graph."] },
+  { version: "0.7.0", date: "2026-11-17", items: ["New Graph tab: Query builder ($select, $filter, $expand, $search, $orderby, $top, $count, with the ConsistencyLevel header warning) and Batch builder (up to 20 requests, dependsOn, JSON bodies).", "Saviynt and Entra rule builders are now grouped under one Rule builders tab. The sub-tab you used last is remembered."] },
+  { version: "0.6.2", date: "2026-11-17", items: ["Time tab: a date typed without a time is now read as local midnight (it was being read as UTC)."] },
+  { version: "0.6.1", date: "2026-11-17", items: ["All dates and times now use yyyy-mm-dd (24-hour times), including the Cron, Time and JWT tabs, the build date and this page."] },
+  { version: "0.6.0", date: "2026-11-17", items: ["Accent colour changed from orange to the icon's cyan throughout (warnings stay amber).", "Icon added to the About dialog, User guide and What's new pages."] },
+  { version: "0.5.1", date: "2026-11-17", items: ["The new-version dot on the cog is now cyan to match the icon."] },
+  { version: "0.5.0", date: "2026-11-17", items: ["New What's new page (cog menu). A dot appears on the cog when there's a version you haven't looked at yet."] },
+  { version: "0.4.0", date: "2026-11-17", items: ["Cog menu with Settings, User guide and About.", "User guide page and About dialog."] },
+  { version: "0.3.0", date: "2026-11-17", items: ["New Cron tab: Quartz builder, plain-English description, next 5 runs and resolved values.", "New Time tab: Unix timestamp, Windows FileTime and date conversion.", "New JWT tab: decode header and payload, key claims and expiry status.", "Tab bar scrolls sideways when the panel is narrow."] },
+  { version: "0.2.1", date: "2026-11-17", items: ["Saviynt rule builder: only isupdated conditions are wrapped in brackets by default. Grouping still comes from the ( ) steppers, and importing keeps your existing brackets."] },
+  { version: "0.2.0", date: "2026-11-17", items: ["Open the toolkit in a full tab (⤢) or back in the side panel (◧).", "Settings page: choose whether the toolbar icon opens the side panel or a new tab, and clear saved rules.", "New icon and header logo."] },
+  { version: "0.1.0", date: "2026-11-17", items: ["Saviynt Advanced and Entra Dynamic rule builders with import, bracket grouping, copy and saved rules."] },
+];

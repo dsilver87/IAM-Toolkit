@@ -1,0 +1,194 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>IAM Toolkit — User guide</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="panel.css">
+<style>body{padding:20px;max-width:780px;margin:auto;line-height:1.55;font-size:14px}h1{font-size:20px}h2{font-size:16px;margin-top:26px;color:var(--acc-t)}code{background:var(--chip);padding:1px 5px;border-radius:3px;font-size:12.5px}li{margin:3px 0}table{border-collapse:collapse;margin:8px 0;font-size:12px}th,td{border:1px solid var(--bd);padding:4px 8px;text-align:left}h4{margin:14px 0 4px;color:var(--text2);font-size:13px}
+</style></head>
+<body>
+<h1 style="display:flex;align-items:center;gap:10px"><img class="logo" src="icons/icon48.png" alt="" style="width:28px;height:28px">IAM Toolkit — User guide</h1>
+<p>Small IAM helpers that run entirely in your browser. Click the toolbar icon to open the toolkit in its own tab; clicking again focuses the tab if it is already open.</p>
+<h2>Finding your way around</h2>
+<p>The sidebar lists every tool under five headings (Saviynt, Microsoft, Decoders, Time, Tools). The title and a one-line description of the open tool sit above the page, with its buttons (Import, Copy, Download…) in a row beneath. The toolkit reopens on the tool you last used, and each tool has its own address, so the browser's Back button and bookmarks work. The ⊟ button at the bottom of the sidebar collapses it to icons (it also collapses by itself on a narrow window); hover an icon for its name. <b>Settings</b>, the guide, What's new and About are in the menu at the bottom of the sidebar.</p>
+
+<h2>Saviynt</h2>
+<p>Two tools: <b>Saviynt rule builder</b> and <b>User import CSV</b>.</p>
+
+<h3>Saviynt rule builder</h3>
+<p>Builds the Advance Config query for User Update Rules.</p>
+<ul>
+<li><b>Add condition</b>, then pick an attribute (type to search, including <code>customproperty1–65</code>), an operator and a value. Date operators offer Today, N days from today, N days ago, a specific date or a custom expression.</li>
+<li><b>Brackets:</b> only <i>has been updated</i> (<code>isupdated</code>) conditions get their own brackets, e.g. <code>(##a.customproperty14 isupdated##)</code>. Other conditions are written without them.</li>
+<li><b>Grouping:</b> tick two or more adjacent conditions and press <b>Group selected</b> to bracket them for AND/OR nesting. Groups show as coloured, indented boxes; <b>Ungroup</b> removes one. Tick <b>Fine-tune brackets</b> for raw ( / ) counters. In the generated rule, matching brackets share a colour and an unmatched one is red.</li>
+<li><b>Import existing rule</b> parses a rule you paste into the builder (this replaces the current conditions). It accepts either an Advance Config string or the text from Saviynt's own GUI rule builder, and works out which it is.</li>
+<li><b>Importing from Saviynt's GUI rule builder:</b> paste text like <code>( Users.username is updated OR Users.email is updated ) AND ( Users.employeeType =Student ) AND</code>. Each <code>Users.attribute</code> becomes a row, the brackets become the ( / ) groupings, and the output is the Advance Config version, e.g. <code>((##a.username isupdated##) OR (##a.email isupdated##)) AND (a.employeeType = 'Student')</code>. Recognised operators: <code>is updated</code>, <code>=</code>, <code>!=</code>, <code>like</code>, <code>not like</code>, <code>in</code>, <code>not in</code>, <code>is null</code>, <code>is not null</code> and, for date attributes, <code>&lt; &gt; &lt;= &gt;=</code>. Values don't need quotes. A trailing AND/OR left at the end is ignored. If something isn't recognised you get a message naming the part it couldn't read. Edit the rows, then <b>Copy</b> the Advance Config result back into Saviynt.</li>
+<li><b>Copy</b> the result, or <b>Save</b> it to the Saved rules list under the output (Load puts it back in the builder).</li>
+<li>Attribute names are case-sensitive. <code>userkey</code> isn't supported — use <code>username</code>.</li>
+</ul>
+
+<h3>User import CSV</h3>
+<p>Builds the CSV for a Saviynt user import using the same attribute names as the rule builder. Type dates as <b>yyyy-mm-dd</b> (ISO); the file is written with the <b>mm/dd/yyyy</b> format Saviynt expects (start, end, create and last-sync dates), and an imported CSV with mm/dd/yyyy dates is shown back as yyyy-mm-dd. Add columns (search the list, or type your own; the + buttons add common sets), fill in rows, and Copy or Download. <b>Import CSV…</b> takes pasted text (including rows copied from Excel) or a file: use <b>Choose file…</b>, or drag a .csv / .txt anywhere over the page (a "Drop CSV here" area covers the columns and rows). A file imports straight away when the table is empty; when it already has rows the file waits in the import box and you choose <b>Replace columns and rows</b> or <b>Add rows</b> (rows are matched to columns by name, and new columns are added). A note under the heading says what was loaded, with <b>Undo import</b>. Slash dates are read as mm/dd/yyyy (Saviynt's format); if some could also be dd/mm/yyyy the note warns you and offers to read them the other way. The download is named after the file you imported (for example <b>users-updated.csv</b>). UTF-8 and UTF-16 files are read, up to 5 MB. A row <b>with a username updates that user, or creates it with that username if it doesn't exist yet; a row without one always creates a new user</b> — each row shows an "Update / create" or "Create new" badge, and the Checks panel counts each kind. The tool can't tell which usernames already exist, so check spellings: a typo in a username creates a new user instead of updating one. It also flags duplicate usernames, a file where no row has a username, dates that aren't yyyy-mm-dd, stray spaces, attribute names with the wrong capitalisation, and encrypted/hashed columns. <b>Add usernames</b> starts rows from a list (one per line, duplicates skipped). <b>Fill column</b> fills one column with the same value on every row or just the empty cells. Pasting a block into the first cell (or an empty grid) asks whether a header row should become the columns. Column names that aren't Saviynt attributes are flagged, with a Rename button for close matches (First Name → firstname); capitalisation is fixed automatically on import. Import CSV loads an existing file for editing (quotes and commas are handled); pasting a block from Excel into any cell fills several cells and rows. The + Identity / + Dates / + Job buttons add a few columns at once; Edit quick adds lets you change them or make your own. Clear columns removes every column (Undo brings them back). Save column set asks for a name (for example New Starter) and remembers the column list; load it later from the Load a saved column set menu at the top. Choose CRLF or LF line endings and an optional UTF-8 BOM for Excel. Nothing leaves this window.</p>
+
+<h2>Microsoft</h2>
+<p>Tools: <b>Entra user rule builder</b>, <b>Entra device rule builder</b>, <b>Graph query builder</b>, <b>Graph batch builder</b> and <b>Entra group members CSV</b>.</p>
+<h3>Entra group members CSV</h3>
+<p>Builds the file for the Entra admin center's Bulk operations on a group. Paste UPNs or object IDs (or import a file, including an Entra members export); duplicates are removed and anything that isn't a valid UPN or ID is listed and left out. The download matches Entra's template (exact header, no example row). Entra needs at least two members per file. Add / Remove only changes the file name. Use <i>Split into files</i> for very large lists.</p>
+
+<h3>Entra user rule builder</h3>
+<p>Builds dynamic group membership rules, e.g. <code>(user.department -eq "Sales")</code>. Same controls as the Saviynt builder, plus a character counter against Entra's 3,072 limit and a warning when there are more than 5 expressions (the portal's visual builder maximum — paste into the text box editor instead). Every expression is wrapped in brackets. Custom extension properties and custom security attributes aren't in the picker; edit the generated rule directly for those. Device rules have their own builder (below).</p>
+<ul>
+<li><b>NOT</b> ticks wrap a condition in <code>-not ( )</code>.</li>
+<li><b>null</b>: for text properties with equals / not equals, choose <i>null</i> from the type dropdown to write <code>-eq null</code> / <code>-ne null</code> (no quotes — a quoted "null" would be the literal text).</li>
+<li><b>otherMails</b> and <b>proxyAddresses</b> hold several values, so they're written as <code>-any (_ -startsWith "…")</code> (or <code>-all</code>); choose any item / all items.</li>
+<li><b>memberOf</b> takes group object IDs; Microsoft marks it as preview, so the builder warns. <b>assignedPlans</b> matches a service plan by <code>servicePlanId</code> or <code>service</code>, optionally with a <code>capabilityStatus</code>.</li>
+<li><b>employeeHireDate</b>: type a date as yyyy-mm-dd (written as a UTC timestamp) or choose <i>system.now + days</i>.</li>
+<li>Double quotes inside a value are escaped with a backtick and single quotes are doubled, as Microsoft's syntax requires.</li>
+<li><b>Efficiency tips:</b> under the generated rule, the builder lists suggestions from Microsoft's guidance on simpler, more efficient rules — handy after pasting an existing rule with Import. It flags <code>-match</code> (and offers to rewrite a plain-text pattern as <code>-eq</code> / <code>-startsWith</code> / <code>-endsWith</code>), <code>-contains</code> (advice only), several <code>-eq … -or</code> conditions on one property (combine into <code>-in</code>) or <code>-ne … -and</code> (combine into <code>-notIn</code>), and redundant overlapping conditions (such as <code>-eq "Lagos"</code> next to <code>-startsWith "Lag"</code>). A button appears only when the change can't alter which users the rule selects; otherwise you get the tip without it.</li>
+<li>Import understands all of the above. Direct Reports rules and device rules aren't built here; paste those into the portal's text box.</li>
+</ul>
+
+<h3>Entra device rule builder</h3>
+<p>Builds dynamic <b>device</b> group rules, e.g. <code>(device.deviceOSType -eq "Windows") -and (device.deviceOwnership -eq "Company")</code>. It works like the user builder (grouping, NOT, import, efficiency tips, saved rules) with the device attributes from Microsoft's documentation. Points to know:</p>
+<ul>
+<li>Microsoft's portal rule builder doesn't support device rules — paste the generated rule into the <b>rule syntax text box</b>. The 5-expression warning doesn't apply.</li>
+<li>A rule can't mix users and devices, and a group can't contain both. Importing a <code>user.</code> rule here (or a <code>device.</code> rule in the user builder) is refused with a pointer to the right builder.</li>
+<li><b>devicePhysicalIds</b> (Autopilot: <code>[ZTDId]</code>, <code>[OrderID]:…</code>, <code>[PurchaseOrderId]:…</code>) uses the any/all form: <code>device.devicePhysicalIds -any (_ -startsWith "[ZTDId]")</code>. Import also accepts Microsoft's unbracketed <code>-any _ -startsWith</code> form.</li>
+<li><b>deviceOwnership</b> uses <code>Company</code> (Intune displays Corporate). <b>deviceTrustType</b>: AzureAD = Entra joined, ServerAD = hybrid joined, Workplace = registered.</li>
+<li>extensionAttribute1–15 must be written onto the device object first. <code>systemLabels</code> is read-only (set by Intune). <code>organizationalUnit</code> no longer works and isn't offered.</li>
+</ul>
+
+<h3>Graph query builder</h3>
+<p>Builds Microsoft Graph request URLs: pick v1.0 or beta, an endpoint (or a custom path), <code>$select</code> fields, <code>$filter</code> conditions with grouping, <code>$expand</code>, <code>$search</code>, <code>$orderby</code>, <code>$top</code> and <code>$count</code>. Use the <b>Show as</b> switch to choose Readable or Encoded output (use Encoded in code); Copy and Save use whichever is selected. When the query needs <code>ConsistencyLevel: eventual</code> (contains/endsWith, $count, $search) a reminder with a copy button appears.</p>
+<h3>Graph batch builder</h3>
+<p>Builds a <code>$batch</code> payload: add requests (GET/POST/PATCH/PUT/DELETE), set dependsOn, and paste JSON bodies (validated). Graph allows 20 requests per batch.</p>
+<p>Both builders have a <b>Save</b> button; saved queries and batches are listed underneath with Copy and delete. Press <b>Load</b> on a saved item to put it back into the builder for editing. A saved query's <code>$filter</code> is loaded as conditions when it uses simple comparisons, <code>in</code> lists or startsWith/endsWith/contains; if it can't be split into conditions you'll see a note instead.</p>
+
+<h2>Decoders</h2>
+<ul>
+<li><b>GUID / ImmutableId:</b> paste an objectGUID, an ImmutableId (base64) or raw objectGUID bytes. It detects which and shows all forms, including the escaped form for LDAP filters. Handy for fixing hybrid sync matching (<code>onPremisesImmutableId</code>).</li>
+<li><b>SID:</b> converts between <code>S-1-5-21-…</code> and the binary form (hex or base64) AD uses for <code>objectSid</code>, and shows the domain SID and RID (with names for well-known RIDs such as 512 = Domain Admins).</li>
+<li><b>userAccountControl:</b> type a value (decimal or 0x hex) to see which flags are set, or tick flags to build one. Chips give common values (512 enabled, 514 disabled, 66048 enabled with password never expires).</li>
+<li><b>JWT:</b> paste a token to see its header, payload, key claims (issuer, audience, tenant, roles, scopes…) and whether it has expired. It only decodes — the signature isn't verified. Tokens aren't stored or sent anywhere.</li>
+<li><b>Base64 / URL:</b> Base64 (UTF-8 or UTF-16LE, the latter being what PowerShell <code>-EncodedCommand</code> expects; URL-safe and padding options) and URL encoding (a value, or a whole URL). Decoding accepts standard or URL-safe Base64, and shows hex if the bytes aren't text. Swap feeds the result back in and flips direction.</li>
+</ul>
+
+<h2>Time</h2>
+<p>Two tools: <b>Cron</b> and <b>Time converter</b>.</p>
+<h3>Cron</h3>
+<p>Pick the <b>Format</b> at the top: <b>Quartz</b> (Saviynt, Java schedulers, Azure) or <b>Unix crontab</b> (Linux/macOS crontab, GitHub Actions, most cron sites). The choice is remembered. Build with <b>GUI Builder</b>, or use <b>Parser</b> to paste or type an expression and have it explained. Either way you get a plain-English description, the next 5 runs (in your local time) and the resolved values of each field. It starts as a daily 09:00 schedule. Switching from <b>Parser</b> to <b>GUI Builder</b> loads the typed expression into the builder fields (an invalid expression stays in Parser with the reason shown). Anything the pickers can't show goes into a <b>Custom</b> field or the Days control's <b>Custom</b> option, so nothing you pasted is lost; names and numbers may be normalised (for example <code>MON-FRI</code> becomes <code>2-6</code>, and <code>? *</code> becomes <code>* ?</code>) without changing the schedule.</p>
+
+<h4>Quartz format</h4>
+<ul>
+<li><b>7 fields:</b> <code>sec min hour day-of-month month day-of-week [year]</code> (year is optional, so 6 fields also works).</li>
+<li><b>Day of week is 1–7</b>, with 1 = Sunday and 7 = Saturday. Names (<code>SUN</code>–<code>SAT</code>) also work.</li>
+<li><b>Exactly one</b> of day-of-month / day-of-week must be <code>?</code> ("no specific value"). The other carries the schedule.</li>
+<li>In the GUI Builder a single <b>Days</b> control covers both fields: <i>Every day</i>, <i>On dates of the month</i> (pick, range, every N days, last day, last weekday, nearest weekday) or <i>On weekdays</i> (pick, range, Nth weekday, last weekday of the month). It writes the <code>?</code> for the unused field, so the result is always valid. Unix format keeps separate day fields.</li>
+<li>Supports <code>* , - /</code> plus the special characters <code>L</code>, <code>W</code> and <code>#</code> (see below).</li>
+<li>Example: <code>0 0 9 ? * MON-FRI</code> = 09:00 every weekday.</li>
+</ul>
+
+<h4>Quartz special characters: L, W and #</h4>
+<p>These only exist in Quartz and only work in the day fields. Unix cron has no equivalent, so they can't be converted.</p>
+<table>
+<tr><th>Char</th><th>Field</th><th>Meaning</th><th>Example</th></tr>
+<tr><td><code>L</code></td><td>Day of month</td><td>Last day of the month. <code>L-3</code> is the 3rd last day.</td><td><code>0 0 9 L * ?</code> = 09:00 on the last day of each month</td></tr>
+<tr><td><code>L</code></td><td>Day of week</td><td>A number plus <code>L</code> is the last such weekday of the month (Quartz numbering).</td><td><code>0 0 9 ? * 6L</code> = 09:00 on the last Friday</td></tr>
+<tr><td><code>W</code></td><td>Day of month</td><td>The weekday (Mon–Fri) nearest the given day. It never crosses into another month. Falls on Friday if the day is a Saturday, Monday if it's a Sunday.</td><td><code>0 0 9 15W * ?</code> = 09:00 on the weekday nearest the 15th</td></tr>
+<tr><td><code>LW</code></td><td>Day of month</td><td>The last weekday of the month.</td><td><code>0 0 9 LW * ?</code></td></tr>
+<tr><td><code>#</code></td><td>Day of week</td><td><code>day#n</code> is the nth such weekday of the month.</td><td><code>0 0 9 ? * 6#2</code> = 09:00 on the 2nd Friday<br><code>0 0 9 ? * MON#1</code> = first Monday</td></tr>
+</table>
+<ul>
+<li>Remember Quartz numbering: 1 = Sunday … 7 = Saturday, so <code>6#2</code> is the 2nd <i>Friday</i>. Names (<code>FRI#2</code>, <code>FRIL</code>) are easier to read.</li>
+<li>Use them in Parser.  The GUI builder doesn't offer them.</li>
+<li>The next-run list applies these properly, including months where the day doesn't exist (for example a 5th Friday). A day-of-month or day-of-week field takes <i>one</i> of these on its own, not combined in a list.</li>
+<li>Keep the usual rule: one day field is the special expression and the other is <code>?</code>.</li>
+</ul>
+
+<h4>Unix crontab format</h4>
+<ul>
+<li><b>5 fields:</b> <code>min hour day-of-month month day-of-week</code>. No seconds, no year, no <code>?</code>.</li>
+<li><b>Day of week is 0–6</b>, with 0 = Sunday (7 is also accepted as Sunday). Names work too.</li>
+<li><b>Both day fields:</b> if day-of-month and day-of-week are both restricted, cron runs when <i>either</i> matches, not both. The tool shows a warning when this applies. Leave one as <code>*</code> to avoid it.</li>
+<li>Macros: <code>@hourly</code> <code>@daily</code> <code>@weekly</code> <code>@monthly</code> <code>@yearly</code> (<code>@reboot</code> isn't supported, as it has no schedule).</li>
+<li>Example: <code>0 9 * * 1-5</code> = 09:00 every weekday.</li>
+</ul>
+
+<h4>Quartz vs Unix at a glance</h4>
+<table>
+<tr><th></th><th>Quartz</th><th>Unix</th></tr>
+<tr><td>Fields</td><td>6–7 (with seconds, optional year)</td><td>5</td></tr>
+<tr><td>Monday is</td><td><code>2</code></td><td><code>1</code></td></tr>
+<tr><td>Sunday is</td><td><code>1</code></td><td><code>0</code> (or <code>7</code>)</td></tr>
+<tr><td><code>?</code></td><td>Required in one day field</td><td>Not allowed</td></tr>
+<tr><td>L / W / # (last day, nearest weekday, nth weekday)</td><td>Yes</td><td>No</td></tr>
+<tr><td>Both day fields set</td><td>Not allowed</td><td>Runs when either matches</td></tr>
+</table>
+<p>Numeric day-of-week values shift by one between the two formats, so <code>MON-FRI</code> is <code>2-6</code> in Quartz but <code>1-5</code> in Unix. Names mean the same in both, so prefer them when typing by hand.</p>
+
+<h4>Parser and its limits</h4>
+<p>Paste any expression into <b>Parser</b> (after choosing the matching Format) to get a plain-English description, the next 5 runs and a field-by-field breakdown. A bad expression gets a message naming the field that's wrong. Keep these limits in mind:</p>
+<ul>
+<li><b>Time zone:</b> run times are shown in your computer's local time, not the scheduler's. Check the zone Saviynt or your scheduler uses.</li>
+<li><b>Two-year window:</b> the next runs are searched about two years ahead, so a schedule that rarely fires (or only in a far-off year) may show fewer than 5.</li>
+<li><b>Calculated, not live:</b> these are calculated from the expression. They don't know about holidays, calendars, missed runs or a scheduler's own quirks.</li>
+<li><b>Seconds and years:</b> Unix cron has neither; Quartz seconds and years are shown but Unix expressions can't use them.</li>
+<li><b>Modifiers:</b> L, W and # are Quartz only, and each goes on its own in a day field (not combined in a list).</li>
+<li><b>Unix day fields:</b> if both day-of-month and day-of-week are set, cron runs when either matches; the Parser warns when that applies.</li>
+<li><b>Dialect quirks:</b> the Parser follows standard Quartz and standard Unix (Vixie-style) rules. Some cron programs support extras, such as Quartz's <code>C</code> or non-standard macros like <code>@reboot</code>; those are reported as unsupported.</li>
+<li><b>Convert:</b> see below for what can't be converted.</li>
+</ul>
+
+<h4>Convert</h4>
+<p>Under the result, the <b>Convert</b> panel shows the same schedule in the other format, with <b>Copy</b> and <b>Open</b> (switches format and loads it in Parser). Some things can't be converted, and the panel says why:</p>
+<ul>
+<li><b>Quartz to Unix:</b> seconds must be <code>0</code>, the year must be <code>*</code>, and L / W / # aren't supported.</li>
+<li><b>Unix to Quartz:</b> if both day fields are set (the "either matches" case), Quartz can't express it, so you get two Quartz schedules to run side by side.</li>
+</ul>
+
+<h3>Time converter</h3>
+<p>Converts Unix timestamps (seconds or milliseconds), Windows FileTime (AD fields such as <code>lastLogonTimestamp</code>, <code>pwdLastSet</code>, <code>accountExpires</code>) and dates, in both directions. Click any result to copy it.</p>
+<p><b>Time zone:</b> the picker at the top lists every IANA zone (type to search, e.g. <i>Brisbane</i>, <i>London</i>, <i>UTC</i>) and starts on this computer's zone. Your choice is remembered and also sets the zone for Cron "Next 5 runs", which also lists each run in this computer's zone, UTC and your pinned zones. Results show the zone's abbreviation and offset, plus UTC and ISO lines. <b>Pin</b> up to six extra zones (e.g. UTC, Brisbane, London) to see them side by side. "Date → Unix timestamp" reads your typed date in the selected zone; times that daylight saving skips, or repeats, are flagged.</p>
+<p><b>Drafts:</b> the rule builders (Saviynt, Entra user/device) and the Graph query and batch builders keep your work-in-progress and restore it when you reopen the toolkit. Settings → Clear all removes drafts too.</p>
+
+<h2>Reordering, groups and shortcuts</h2>
+<ul>
+<li><b>Drag and drop:</b> drag the ⠿ handle on a rule condition, Graph filter, batch request or CSV column; a line shows where it will land. In the rule builders a row dropped between two rows of a group joins that group, and one dropped above the first row or below the last row of a group lands outside it. The row takes the AND/OR used at its new level, and a group that wraps only that row moves with it.</li>
+<li><b>First or last in a group:</b> while you drag, each group shows a dashed "Drop here to add to the end of this group" strip at its bottom; drop on a group's header bar to make the row its first member.</li>
+<li><b>Moving a whole group:</b> drag the ⠿ in the group's header, or use the header's ↑ ↓. Click ▾ to fold a group into one line first; a folded group moves as a single block and can be ticked to group it with its neighbours. Folding is display only and doesn't change the rule.</li>
+<li><b>Keyboard:</b> the ↑ ↓ (or ◀ ▶) buttons keep focus after a move, so press Enter repeatedly. Alt+↑ / Alt+↓ moves the row you are in (Alt+← / Alt+→ for CSV columns). Each press crosses one boundary: past a row, into the first or last place of a neighbouring group, or out of its own group.</li>
+<li><b>Undo and redo:</b> ↶ ↷ buttons (or Ctrl+Z / Ctrl+Y (⌘Z / ⇧⌘Z on a Mac) when you aren't typing in a field) step back through changes in the rule builders, Graph filters and Graph batch, including moves, deletes, imports and Group / Ungroup. Typing in one field counts as one step.</li>
+<li><b>Fix brackets:</b> when brackets don't match, a Fix brackets button closes any open group at the end and removes stray closing brackets. Undo reverses it.</li>
+<li><b>Graph batch:</b> "after #N" follows the request it was set on when you reorder, insert or delete requests.</li>
+<li><b>Toolbar icon:</b> shows NEW until you open What's new after an update. Alt+Shift+Y opens or focuses the toolkit; change it at <code>edge://extensions/shortcuts</code>.</li>
+<li><b>Limits:</b> drag is mouse only (use the buttons or Alt+arrows otherwise); with unbalanced brackets moves are plain swaps until you use Fix brackets; the Graph filter list has no group boxes, so its moves are row by row.</li>
+</ul>
+
+<h2>Tools</h2>
+<ul>
+<li><b>Lists:</b> paste two lists (one item per line) to see what is only in A, only in B, in both, in either, or not in both. Case is ignored by default, duplicates are counted and ignored, and you can also split on commas, semicolons and tabs. The Clean up buttons sort, de-duplicate, trim, change case, remove blank lines or reverse either list (Undo last reverses one step).</li>
+<li><b>Diff:</b> compares two texts line by line, showing only changed lines and a few lines around them. Options: compare as JSON (formats and sorts keys first), ignore whitespace, ignore case, show all lines. Very large inputs with few matching lines are refused rather than freezing the page.</li>
+<li><b>JSON:</b> format, minify or validate. Errors show the line and column with a pointer. Choose 2 spaces, 4 spaces or tab, and optionally sort keys.</li>
+<li><b>Password generator:</b> generates random passwords. Choose the length (4–128) and how many (1–20), tick the character types to include (lowercase, uppercase, numbers, symbols) and optionally exclude look-alike characters (0/O, 1/l/I), which helps when a password is read out or typed from a screen. Each ticked type has a <b>min</b> box (default 1) for the least number of that type, and Symbols also has a <b>max</b> box (blank = no limit) to cap how many symbols appear. If the minimums don't fit the length, or the symbol max is below its min, you get a message saying so. It shows an entropy estimate with a Weak to Very strong label, and has Copy for each password (or Copy all). It generates as soon as you open it or change an option; <b>Regenerate</b> makes a fresh set. It uses the browser's cryptographically secure random generator. Passwords are never stored or sent anywhere — only your option choices are remembered.</li>
+</ul>
+
+<h2>What's new</h2>
+<p>The Settings menu (bottom of the sidebar) has a <b>What's new</b> page listing changes by version. A small cyan dot on the Settings cog means there's a version you haven't looked at yet.</p>
+
+<h2>Theme</h2>
+<p>In <b>Settings</b> choose Follow system (the default), Light or Dark.</p>
+
+<h2>Backup and restore</h2>
+<p>Saved items are stored only in this browser profile, so clearing browser data or moving machines loses them. In <b>Settings → Saved items</b>, <b>Export backup…</b> downloads one JSON file (saved items, theme, opening mode); <b>Import backup…</b> adds anything not already saved and never deletes what you have.</p>
+
+<h2>Privacy</h2>
+<p>Nothing leaves your browser: no network requests, no analytics. The extension asks for two permissions only: <code>storage</code> (saved items and settings) and <code>clipboardWrite</code> (the Copy buttons). Clear saved items in Settings, per category or all at once.</p>
+
+<h2>Things to confirm in your own environment</h2>
+<p>The toolkit follows the documentation, but these behaviours haven't been confirmed against a live system:</p>
+<ul>
+<li><b>Time zones:</b> abbreviations (AEST, GMT…) come from the browser; where it only knows an offset, you will see just the offset. Cron in another zone follows that zone's daylight saving, so the UTC hour can change between runs.</li>
+<li><b>Entra devices:</b> the bracketed <code>devicePhysicalIds -any (_ …)</code> form is what the builder writes (it matches the user collection syntax); Microsoft's device examples omit the brackets, so confirm in your tenant which your rule validator accepts.</li>
+<li><b>Entra:</b> escaping of single quotes (doubled) inside <code>-in</code> lists; dates written as UTC midnight timestamps; <code>system.now -plus</code> only in whole days; <code>memberOf</code> is a preview feature.</li>
+<li><b>User import CSV:</b> how blank cells behave on an update row (cleared or ignored); the header synonyms used by Import CSV and Tidy headers are best guesses, so check any renamed column.</li>
+<li><b>Saviynt rule import:</b> grouped GUI rules with OR blocks and <code>is updated</code> conditions import correctly (confirmed against a real rule); other GUI-rule text is converted on a best-effort basis, so compare the generated Advance Config query with the original before using it.</li>
+</ul>
+</body></html>

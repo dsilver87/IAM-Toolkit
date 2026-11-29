@@ -1,0 +1,41 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>IAM Toolkit</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="panel.css"></head>
+<body class="tab">
+<div id="app">
+<aside id="side">
+  <div class="brand"><img class="logo" src="icons/icon48.png" alt=""><strong class="lbl">IAM Toolkit</strong></div>
+  <button id="jumpBtn" class="jumpbtn" title="Find a tool (Ctrl+K)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4a7 7 0 100 14 7 7 0 000-14z M20 20l-4-4"/></svg><span class="lbl">Find a tool</span><kbd class="lbl">Ctrl K</kbd></button>
+  <nav id="tools" aria-label="Tools"></nav>
+  <div class="sfoot">
+    <div class="menuwrap">
+      <button id="cog" class="srow at-icon" aria-haspopup="true" title="Settings and help"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg><span class="lbl">Settings</span></button>
+      <div class="menu up" id="menu" hidden>
+        <button id="mSettings">Settings</button>
+        <div class="sep" role="separator"></div>
+        <button id="mGuide">User guide</button>
+        <button id="mNew">What's new</button>
+        <button id="mAbout">About</button>
+      </div>
+    </div>
+    <span class="ver lbl" id="sver"></span>
+    <button id="sbToggle" class="srow tog" aria-label="Collapse the sidebar" title="Collapse the sidebar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+  </div>
+</aside>
+<section id="ws">
+  <div id="titlebar"><h1 id="tTitle"></h1><span id="tDesc"></span><button id="railBtn" class="btn" hidden aria-expanded="false" title="Your saved items and examples">My items</button></div>
+  <div id="acts" hidden></div>
+  <div id="body"><main id="main"></main>
+  <aside id="rail" aria-label="Saved items and snippets" hidden><div class="rtabs"><strong id="rtTitle"></strong><button class="btn ic" id="rtClose" title="Close" aria-label="Close">✕</button></div><div id="rbody"></div></aside></div>
+</section>
+</div>
+<dialog id="jump" class="jump" aria-label="Find a tool"><input id="jumpIn" placeholder="Find a tool…" aria-label="Find a tool" autocomplete="off" spellcheck="false"><ul id="jumpList" role="listbox"></ul></dialog>
+<dialog id="settings" class="wide"><h2 class="stitle">Settings</h2><div id="settingsBody"></div></dialog>
+<dialog id="about" class="about"><div class="aboutHead"><img src="icons/icon128.png" alt=""><div><h2>IAM Toolkit</h2><div class="hint" id="aboutVer"></div></div></div>
+  <p>Built by Daniel Silver.</p>
+  <p>This extension hasn't been published externally, so updates arrive as a new package from him.</p>
+  <p>Everything runs locally in your browser. Nothing is sent anywhere.</p>
+  <div class="line"><span class="spacer"></span><button class="btn pri" id="aboutClose">Close</button></div></dialog>
+<script type="module" src="panel.js"></script>
+</body></html>

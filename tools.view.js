@@ -1,0 +1,220 @@
+import { createStatus, copyButton } from "./status.js";
+import { h, exampleChips } from "./builder.js";
+import { highlightJson } from "./highlight.js";
+import { compareLists, LINE_TOOLS, listStats } from "./lib/lists.js";
+import { b64Encode, b64Decode, urlEncode, urlDecode } from "./lib/encode.js";
+import { diffLines, collapseContext } from "./lib/diff.js";
+import { formatJson, minifyJson, parseJson, jsonStats } from "./lib/jsonfmt.js";
+
+const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
+const sel = (opts, v, cb, cls = "") => h("select", { class: cls, onchange: (e) => cb(e.target.value) },
+  opts.map((o) => { const [val, l] = Array.isArray(o) ? o : [o, o]; const el = h("option", { value: val }, l); if (String(val) === String(v)) el.selected = true; return el; }));
+const copyBtn = (status, get, title) => copyButton(status, get, { title });
+const area = (ph, rows, cb, extra = {}) => h("textarea", { rows, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: ph, oninput: (e) => cb(e.target.value), ...extra });
+const check = (text, on, cb) => h("label", { class: "opt", style: "margin-top:6px" }, h("input", { type: "checkbox", checked: on, onchange: (e) => cb(e.target.checked) }), h("span", {}, text));
+const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 0" }, items.map(([id, label]) => h("button", { class: "pill" + (cur === id ? " on" : ""), onclick: () => cb(id) }, label)));
+
+// ---------------- Lists ----------------
+export function createListsView() {
+  let a = "", b = "", ignoreCase = true, splitCommas = false, show = "both", target = "A", undo = null;
+  let curList = [];
+  const status = createStatus();
+  const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), toolsEl = h("div", { class: "panel" });
+  const statsA = h("div", { class: "hint" }), statsB = h("div", { class: "hint" });
+  const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; update(); });
+  const taB = area("One item per line", 6, (v) => { b = v; update(); });
+  const stat = (t) => { const s = listStats(t, { ignoreCase }); return s.total ? `${s.total} item${s.total === 1 ? "" : "s"}, ${s.unique} unique${s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
+  const KINDS = [["onlyA", "A only", "In A but not in B"], ["onlyB", "B only", "In B but not in A"], ["both", "Both", "In both A and B"], ["union", "All", "Everything in A or B, without duplicates"], ["either", "Not in both", "In A or B but not in both"]];
+
+  function drawResult() {
+    const r = compareLists(a, b, { ignoreCase, splitCommas });
+    const [, , desc] = KINDS.find((k) => k[0] === show);
+    const list = r[show]; curList = list;
+    put(resultEl, 
+      h("div", { class: "label" }, "Result"),
+      h("div", { class: "seg", style: "margin:6px 0 0;flex-wrap:wrap" }, KINDS.map(([id, label]) => h("button", { class: "pill" + (show === id ? " on" : ""), onclick: () => { show = id; drawResult(); } }, `${label} (${r[id].length})`))),
+      h("div", { class: "hint", style: "margin-top:6px" }, `${desc} — ${list.length} item${list.length === 1 ? "" : "s"}`),
+      h("textarea", { rows: Math.min(10, Math.max(3, list.length)), readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false" }, list.join("\n")),
+      h("div", { class: "line", style: "margin-top:6px" },
+        h("span", { class: "hint" }, r.dupesA.length || r.dupesB.length ? `Duplicates ignored: ${r.dupesA.length} in A, ${r.dupesB.length} in B` : "")));
+  }
+  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); }
+
+  inputsEl.append(
+    h("div", { class: "label" }, "List A"), taA, statsA,
+    h("div", { class: "label", style: "margin-top:8px" }, "List B"), taB, statsB,
+    check("Ignore case (UPNs and emails aren't case-sensitive)", ignoreCase, (v) => { ignoreCase = v; update(); }),
+    check("Also split on commas, semicolons and tabs", splitCommas, (v) => { splitCommas = v; update(); }));
+
+  const apply = (fn) => () => {
+    undo = { a, b, ta: taA.value, tb: taB.value };
+    const v = fn(target === "A" ? taA.value : taB.value);
+    if (target === "A") { taA.value = v; a = v; } else { taB.value = v; b = v; }
+    update(); drawTools();
+  };
+  const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,
+    h("button", { class: "btn", onclick: () => { undo = { a, b, ta: taA.value, tb: taB.value }; a = b = ""; taA.value = taB.value = ""; update(); drawTools(); } }, "Clear both"),
+    status.el, h("span", { class: "spacer" }), copyBtn(status, () => curList.join("\n"), "Copy the result list"));
+  function drawTools() {
+    put(toolsEl, 
+      h("div", { class: "head" }, h("span", { class: "label" }, "Clean up"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Apply to"), sel([["A", "List A"], ["B", "List B"]], target, (v) => { target = v; })),
+      h("div", { class: "tg" },
+        h("button", { onclick: apply(LINE_TOOLS.sortAsc) }, "Sort A→Z"), h("button", { onclick: apply(LINE_TOOLS.sortDesc) }, "Sort Z→A"),
+        h("button", { onclick: apply((t) => LINE_TOOLS.dedupe(t, { ignoreCase })) }, "Remove duplicates"), h("button", { onclick: apply(LINE_TOOLS.trim) }, "Trim spaces"),
+        h("button", { onclick: apply(LINE_TOOLS.removeBlank) }, "Remove blank lines"), h("button", { onclick: apply(LINE_TOOLS.lower) }, "lowercase"),
+        h("button", { onclick: apply(LINE_TOOLS.upper) }, "UPPERCASE"), h("button", { onclick: apply(LINE_TOOLS.reverse) }, "Reverse")),
+      null);
+    undoBtn.disabled = !undo;
+  }
+  root.append(inputsEl, resultEl, toolsEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Everything stays in this window — nothing is stored or sent anywhere."));
+  update(); drawTools();
+  return root;
+}
+
+// ---------------- Encode / Decode ----------------
+export function createEncodeView() {
+  let kind = "base64", dir = "encode", input = "", encoding = "utf8", urlSafe = false, pad = true, urlMode = "component", plusAsSpace = false;
+  const root = h("div"), optsEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" });
+  const ta = area("Paste or type text here", 5, (v) => { input = v; drawOut(); });
+  let last = "";
+  const status = createStatus();
+
+  function compute() {
+    if (input === "") return { text: "" };
+    if (kind === "base64") {
+      if (dir === "encode") return { text: b64Encode(input, { encoding, urlSafe, pad }) };
+      const r = b64Decode(input, { encoding });
+      return r.error ? { error: r.error } : r.text === null ? { text: r.hex, note: r.note } : { text: r.text };
+    }
+    return dir === "encode" ? urlEncode(input, urlMode) : urlDecode(input, { plusAsSpace });
+  }
+  const swapBtn = h("button", { class: "btn", title: "Use the result as the new input and flip direction", onclick: () => { input = last; ta.value = last; dir = dir === "encode" ? "decode" : "encode"; drawOpts(); drawOut(); } }, "⇅ Swap");
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, swapBtn, status.el, h("span", { class: "spacer" }), copyBtn(status, () => last));
+  function drawOut() {
+    const r = compute(); last = r.text || ""; swapBtn.disabled = !last;
+    put(outEl, 
+      h("div", { class: "head" }, h("span", { class: "label" }, dir === "encode" ? "Encoded" : "Decoded"), h("span", { class: "spacer" }),
+        ),
+      r.error ? h("div", { class: "err" }, r.error) : h("textarea", { rows: 5, readonly: true, style: "width:100%;box-sizing:border-box", spellcheck: "false" }, last),
+      r.note ? h("div", { class: "warn" }, r.note) : null);
+  }
+  function drawOpts() {
+    put(optsEl, 
+      h("div", { class: "seg", style: "margin:0 0 8px" }, [["base64", "Base64"], ["url", "URL"]].map(([id, l]) => h("button", { class: "pill" + (kind === id ? " on" : ""), onclick: () => { kind = id; drawOpts(); drawOut(); } }, l)),
+        h("span", { class: "spacer", style: "flex:1" }), [["encode", "Encode"], ["decode", "Decode"]].map(([id, l]) => h("button", { class: "pill" + (dir === id ? " on" : ""), onclick: () => { dir = id; drawOpts(); drawOut(); } }, l))),
+      h("div", { class: "label" }, "Input"), ta,
+      exampleChips(kind === "base64"
+        ? [["Text → Base64", () => { dir = "encode"; return "IAM Toolkit: test@example.com"; }], ["Base64 → text", () => { dir = "decode"; return "SUFNIFRvb2xraXQ6IHRlc3RAZXhhbXBsZS5jb20="; }]]
+        : [["Encode a filter", () => { dir = "encode"; return "department eq 'Library & Info'"; }], ["Decode %20 text", () => { dir = "decode"; return "startswith%28displayName%2C%27Dan%27%29"; }]],
+        (v) => { input = v; drawOpts(); ta.value = v; drawOut(); }),
+      ...(kind === "base64" ? [
+        h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Text encoding"), sel([["utf8", "UTF-8 (default)"], ["utf16le", "UTF-16LE (PowerShell -EncodedCommand)"]], encoding, (v) => { encoding = v; drawOut(); }, "grow")),
+        dir === "encode" ? check("URL-safe (use - and _ instead of + and /)", urlSafe, (v) => { urlSafe = v; drawOut(); }) : null,
+        dir === "encode" ? check("Include = padding", pad, (v) => { pad = v; drawOut(); }) : h("div", { class: "hint", style: "margin-top:6px" }, "Standard and URL-safe Base64 are both accepted, with or without padding."),
+      ] : [
+        dir === "encode"
+          ? h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Encode as"), sel([["component", "Value (encodes / ? & = : too)"], ["full", "Whole URL (keeps / ? & = :)"]], urlMode, (v) => { urlMode = v; drawOut(); }, "grow"))
+          : check("Treat + as a space (form-style query strings)", plusAsSpace, (v) => { plusAsSpace = v; drawOut(); }),
+      ]));
+  }
+  root.append(optsEl, outEl);
+  drawOpts(); drawOut();
+  return root;
+}
+
+// ---------------- Diff ----------------
+export function createDiffView() {
+  let a = "", b = "", ignoreWs = false, ignoreCase = false, asJson = false, all = false;
+  const root = h("div"), inEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" });
+  const taA = area("Original", 6, (v) => { a = v; drawOut(); }), taB = area("Changed", 6, (v) => { b = v; drawOut(); });
+  const MAX_ROWS = 2000;
+
+  function prep() {
+    if (!asJson) return { a, b };
+    const out = {};
+    for (const [k, text, name] of [["a", a, "Original"], ["b", b, "Changed"]]) {
+      if (text.trim() === "") { out[k] = ""; continue; }
+      const r = formatJson(text, { indent: 2, sortKeys: true });
+      if (r.error) return { error: `${name} isn't valid JSON — ${r.error}${r.line ? ` (line ${r.line}, column ${r.col})` : ""}` };
+      out[k] = r.text;
+    }
+    return out;
+  }
+  const toText = (ops) => ops.map((o) => (o.type === "skip" ? `@@ ${o.count} unchanged line${o.count === 1 ? "" : "s"} @@` : `${o.type === "add" ? "+" : o.type === "del" ? "-" : " "}${o.text}`)).join("\n");
+
+  let diffText = "";
+  const status = createStatus();
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" },
+    h("button", { class: "btn", onclick: () => { [a, b] = [b, a]; taA.value = a; taB.value = b; drawOut(); } }, "⇅ Swap"),
+    status.el, h("span", { class: "spacer" }), copyBtn(status, () => diffText, "Copy the diff"));
+  function drawOut() {
+    diffText = "";
+    if (a === "" && b === "") { put(outEl, h("div", { class: "hint" }, "Paste two versions above to see what changed.")); return; }
+    const p = prep();
+    if (p.error) { put(outEl, h("div", { class: "err" }, p.error)); return; }
+    const r = diffLines(p.a, p.b, { ignoreWhitespace: ignoreWs, ignoreCase });
+    if (r.error) { put(outEl, h("div", { class: "err" }, r.error)); return; }
+    const rows = all ? r.ops : collapseContext(r.ops, 3);
+    const shown = rows.slice(0, MAX_ROWS); diffText = toText(rows);
+    put(outEl, 
+      h("div", { class: "head" }, h("span", { class: "label" }, "Differences"), h("span", { class: "spacer" }),
+        r.same ? null : h("span", { class: "hint" }, `+${r.added} added, −${r.removed} removed`)),
+      r.same ? h("div", { class: "banner ok" }, "No differences" + (ignoreWs || ignoreCase || asJson ? " (with the options below applied)" : "")) :
+        h("div", { class: "diff" }, shown.map((o) => o.type === "skip"
+          ? h("div", { class: "dl skip" }, `… ${o.count} unchanged line${o.count === 1 ? "" : "s"} …`)
+          : h("div", { class: "dl " + o.type }, h("span", { class: "n" }, String(o.type === "add" ? o.b : o.a ?? o.b)), h("span", { class: "s" }, o.type === "add" ? "+" : o.type === "del" ? "−" : ""), h("span", { class: "t" }, o.text || " ")))),
+      rows.length > MAX_ROWS ? h("div", { class: "warn" }, `Showing the first ${MAX_ROWS} rows of ${rows.length}. Use Copy diff for everything.`) : null);
+  }
+  inEl.append(
+    h("div", { class: "label" }, "Original"), taA,
+    h("div", { class: "label", style: "margin-top:8px" }, "Changed"), taB,
+    check("Compare as JSON (format and sort keys first, so layout and key order don't matter)", asJson, (v) => { asJson = v; drawOut(); }),
+    check("Ignore whitespace differences", ignoreWs, (v) => { ignoreWs = v; drawOut(); }),
+    check("Ignore case", ignoreCase, (v) => { ignoreCase = v; drawOut(); }),
+    check("Show all lines (don't hide unchanged ones)", all, (v) => { all = v; drawOut(); }));
+  root.append(inEl, outEl);
+  drawOut();
+  return root;
+}
+
+// ---------------- JSON ----------------
+export function createJsonView() {
+  let input = "", mode = "format", indent = "2", sortKeys = false, last = "";
+  const root = h("div"), inEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" });
+  const ta = area("Paste JSON (a Graph response, a Saviynt payload, a config…)", 8, (v) => { input = v; drawOut(); });
+
+  const status = createStatus();
+  const useBtn = h("button", { class: "btn", title: "Replace the input with the result", onclick: () => { if (!last) return; input = last; ta.value = last; drawOut(); } }, "Use as input");
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, useBtn, status.el, h("span", { class: "spacer" }), copyBtn(status, () => last));
+  function drawOut() {
+    last = ""; useBtn.disabled = true;
+    if (input.trim() === "") { put(outEl, h("div", { class: "hint" }, "Paste some JSON above to format, minify or validate it.")); return; }
+    const r = mode === "minify" ? minifyJson(input, { sortKeys }) : formatJson(input, { indent: indent === "tab" ? "tab" : Number(indent), sortKeys });
+    if (r.error) {
+      const lines = input.split("\n"), where = r.line ? `Line ${r.line}, column ${r.col}` : "";
+      put(outEl, h("div", { class: "banner bad" }, h("b", {}, "Not valid JSON"), h("div", {}, r.error), where ? h("div", { class: "hint" }, where) : null),
+        r.line ? h("pre", {}, `${lines[r.line - 1] ?? ""}\n${" ".repeat(Math.max(0, r.col - 1))}^`) : null);
+      return;
+    }
+    last = r.text; useBtn.disabled = false;
+    const s = jsonStats(r.value);
+    const pre = h("pre", { class: "json", style: "max-height:420px;overflow:auto" });
+    pre.append(...(last.length > 200000 ? [last] : highlightJson(last)));
+    put(outEl, 
+      h("div", { class: "banner ok" }, `✓ Valid JSON — ${s.type}${s.top ? `, ${s.top}` : ""}, ${s.keys} key${s.keys === 1 ? "" : "s"} in total, nesting depth ${s.depth}`),
+      h("div", { class: "head", style: "margin-top:8px" }, h("span", { class: "label" }, mode === "minify" ? "Minified" : "Formatted"), h("span", { class: "spacer" }),
+        h("span", { class: "hint" }, `${last.length.toLocaleString()} characters`),
+        ),
+      pre);
+  }
+  inEl.append(
+    h("div", { class: "label" }, "Input"), ta,
+    h("div", { class: "line", style: "margin-top:8px" },
+      ...[["format", "Format"], ["minify", "Minify"]].map(([id, l]) => h("button", { class: "pill mode" + (mode === id ? " on" : ""), onclick: (e) => { mode = id; inEl.querySelectorAll(".mode").forEach((x) => x.classList.toggle("on", x === e.target)); drawOut(); } }, l)),
+      h("span", { class: "spacer" }), h("span", { class: "hint" }, "Indent"), sel([["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]], indent, (v) => { indent = v; drawOut(); })),
+    check("Sort keys A→Z", sortKeys, (v) => { sortKeys = v; drawOut(); }));
+  root.append(inEl, outEl);
+  drawOut();
+  return root;
+}

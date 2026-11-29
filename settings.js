@@ -1,0 +1,86 @@
+// Settings form, shared by the pop-up in panel.html and the extension options page.
+// Styled like Runbook Recorder's Settings: section headings, full-width selects, Cancel / Save.
+const KINDS = [["saviynt", "Saviynt rules"], ["entra", "Entra user rules"], ["entra-device", "Entra device rules"], ["graph-query", "MS Graph queries"], ["graph-batch", "MS Graph batches"], ["saviynt-csv", "Saviynt CSV column sets"]];
+import { buildBackup, parseBackup, mergeSaved } from "./lib/backup.js";
+const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
+
+const TEMPLATE = `
+  <section class="grp">
+    <h4>Appearance</h4>
+    <label class="fld">Theme
+      <select id="setTheme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </label>
+  </section>
+  <section class="grp">
+    <h4>Side panel</h4>
+    <label class="line" style="gap:8px"><input type="checkbox" id="setExamples" checked> Show examples in the side panel</label>
+  </section>
+  <section class="grp">
+    <h4>Saved items</h4>
+    <div data-saved-list></div>
+  </section>
+  <section class="grp">
+    <h4>Backup</h4>
+    <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
+    <p class="sub" data-bkmsg>Backup covers saved items and the theme. Saved items live only in this browser profile.</p>
+    <div class="line"><button type="button" class="btn" data-clear>Clear all saved items</button></div>
+  </section>
+  <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div>`;
+
+export async function renderSettings(root, { onDone } = {}) {
+  root.classList.add("sform");
+  root.innerHTML = TEMPLATE;
+  const $ = (s) => root.querySelector(s);
+
+  async function refreshSaved() {
+    const all = await load(), box = $("[data-saved-list]");
+    box.replaceChildren(...KINDS.map(([kind, label]) => {
+      const n = all.filter((s) => s.kind === kind).length;
+      const row = document.createElement("div"); row.className = "srow2";
+      const t = document.createElement("span"); t.textContent = label;
+      const c = document.createElement("span"); c.className = "n"; c.textContent = String(n);
+      const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Clear"; b.disabled = n === 0;
+      b.addEventListener("click", async () => {
+        if (!confirm(`Delete ${n} saved ${label.toLowerCase()}?`)) return;
+        await chrome.storage.local.set({ savedRules: (await load()).filter((s) => s.kind !== kind) }); refreshSaved();
+      });
+      row.append(t, c, b); return row;
+    }));
+    $("[data-clear]").disabled = all.length === 0;
+  }
+
+  $("#setTheme").value = localStorage.getItem("theme") || "system";
+  chrome.storage.local.get("showExamples").then((r) => { $("#setExamples").checked = r.showExamples !== false; }).catch(() => {});
+
+  $("[data-clear]").addEventListener("click", async () => {
+    if (!confirm("Delete ALL saved items?")) return;
+    await chrome.storage.local.set({ savedRules: [] }); await chrome.storage.local.remove("drafts"); refreshSaved();
+  });
+  const msg = (t) => { $("[data-bkmsg]").textContent = t; };
+  $("[data-export]").addEventListener("click", async () => {
+    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme") }, chrome.runtime.getManifest().version);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    a.download = `iam-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); msg("Backup downloaded.");
+  });
+  $("[data-import]").addEventListener("click", () => $("[data-file]").click());
+  $("[data-file]").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const r = parseBackup(await f.text());
+    if (!r.ok) { msg(r.error); return; }
+    const m = mergeSaved(await load(), r.savedRules);
+    await chrome.storage.local.set({ savedRules: m.list });
+    if (r.settings.theme) { localStorage.setItem("theme", r.settings.theme); document.documentElement.setAttribute("data-theme", r.settings.theme); $("#setTheme").value = r.settings.theme; }
+    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
+    refreshSaved();
+  });
+  $("[data-cancel]").addEventListener("click", () => onDone ? onDone(false) : renderSettings(root));
+  $("[data-save]").addEventListener("click", async () => {
+    const theme = $("#setTheme").value;
+    try { await chrome.storage.local.set({ showExamples: $("#setExamples").checked }); } catch {}
+    if (theme === "system") { localStorage.removeItem("theme"); document.documentElement.removeAttribute("data-theme"); }
+    else { localStorage.setItem("theme", theme); document.documentElement.setAttribute("data-theme", theme); }
+    if (onDone) onDone(true);
+    else { await renderSettings(root); const n = document.createElement("p"); n.className = "sub"; n.textContent = "Saved."; root.querySelector(".actions").before(n); }
+  });
+  refreshSaved();
+}

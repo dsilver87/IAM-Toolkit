@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "IAM Toolkit",
+  "version": "0.41.1",
+  "version_name": "0.41.1",
+  "description": "Identity engineering toolkit: Saviynt and Entra rule builders, Saviynt CSV creator, Graph query and batch builders, GUID/SID/JWT decoders, cron and time tools. Runs entirely in your browser.",
+  "permissions": [
+    "storage",
+    "clipboardWrite"
+  ],
+  "action": {
+    "default_title": "IAM Toolkit",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+Y"
+      },
+      "description": "Open or focus IAM Toolkit"
+    }
+  }
+}
