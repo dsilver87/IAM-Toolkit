@@ -58,7 +58,7 @@ export function createCronView() {
   }
   const expr = () => (mode === "text" ? manual : generated());
 
-  const root = h("div"), fmtEl = h("div", { class: "line grow", style: "margin:0;flex-wrap:nowrap" }), segEl = h("div", { class: "seg" }), rowsEl = h("div", { class: "panel" }), outEl = h("div"), exprHolder = h("div"), convEl = h("div", { class: "panel" });
+  const root = h("div"), fmtEl = h("div", { class: "line grow", style: "margin:0;flex-wrap:nowrap" }), segEl = h("div", { class: "segmented" }), rowsEl = h("div", { class: "panel" }), outEl = h("div"), exprHolder = h("div"), convEl = h("div", { class: "panel" });
 
   function seg() {
     fmtEl.replaceChildren(h("span", { class: "k" }, "Format"), sel(Object.entries(DIALECTS).map(([k, d]) => [k, d.label]), dialect, (x) => setDialect(x), "grow"));
@@ -101,7 +101,7 @@ export function createCronView() {
     const redraw = () => { applyDays(); drawRows(); };
     const opts = [["every", "Every day"], ["dates", "On dates of the month"], ["weekdays", "On weekdays"], ["custom", "Custom"]];
     const rows = [h("div", { class: "line fline" }, h("span", { class: "k" }, "Days"),
-      h("div", { class: "seg" }, opts.map(([v, l]) => h("button", { class: dd.choice === v ? "on" : "", "aria-pressed": dd.choice === v, onclick: () => { dd.choice = v; redraw(); } }, l))))];
+      h("div", { class: "segmented" }, opts.map(([v, l]) => h("button", { class: dd.choice === v ? "on" : "", "aria-pressed": dd.choice === v, onclick: () => { dd.choice = v; redraw(); } }, l))))];
     const style = (list, key) => sel(list, dd[key], (v) => { dd[key] = v; redraw(); }, "wide");
     const toggle = (key, names) => (v) => { const x = listSelectedSet(dd[key]); x.has(v) ? x.delete(v) : x.add(v); dd[key] = names ? DOW_NAMES.filter((n) => x.has(n)).join(",") : [...x].sort((a, b) => a - b).join(","); redraw(); };
     let hint = "Runs every day. Quartz writes day of week as ? for you.";

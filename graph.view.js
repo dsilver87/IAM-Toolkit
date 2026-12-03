@@ -120,7 +120,7 @@ export function createGraphQueryView() {
     h("div", { class: "line" }, txt(top, "e.g. 50", (v) => { top = v; drawOut(); }, "mono val grow", { type: "number", min: "1" })),
     h("label", { class: "opt" }, h("input", { type: "checkbox", checked: count, onchange: (e) => { count = e.target.checked; drawOut(); } }), h("span", {}, "Include $count=true")));
   drawOpts();
-  const encSw = h("div", { class: "seg", role: "group", "aria-label": "Show URL as" },
+  const encSw = h("div", { class: "segmented", role: "group", "aria-label": "Show URL as" },
     ...[["Readable", false], ["Encoded", true]].map(([l, v]) => h("button", { class: encoded === v ? "on" : "", "aria-pressed": String(encoded === v),
       onclick: (e) => { encoded = v; [...e.currentTarget.parentNode.children].forEach((b, i) => { const on = (i === 1) === encoded; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }); drawOut(); } }, l)));
   const loadQuery = (text, quiet) => {

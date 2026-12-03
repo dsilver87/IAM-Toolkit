@@ -5,7 +5,7 @@
   color-scheme: light;
   --bg: #f0f2f7; --surface: #fff; --surface2: #f5f6fa; --hover: #e9ecf4; --tint: #eef1f8;
   --border: #d6dae5; --border2: #c5cad6;
-  --text: #1d2433; --text2: #4a5266; --muted: #6b7387; --faint: #9aa1b4;
+  --text: #1d2433; --text2: #4a5266; --muted: #626a7e; --faint: #9aa1b4;
   --accent: #00d5ff; --on-accent: #00181f; --accent-text: #0e7490; --accent-line: #0891b2;
   --accent-soft: rgba(0, 213, 255, .16); --accent-tint: #e6f9fd;
   --danger-text: #b00020; --danger-bg: #fdecee;
@@ -108,11 +108,11 @@ dialog::backdrop { background: #000a; }
 .dlg-actions, .sform .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 4px; }
 
 /* ---- segmented toggle: a small either/or switch of 2-4 short options ----
-   <div class="seg" role="group" aria-label="View"><button class="on" aria-pressed="true">A</button><button aria-pressed="false">B</button></div>
+   <div class="segmented" role="group" aria-label="View"><button class="on" aria-pressed="true">A</button><button aria-pressed="false">B</button></div>
    Toggle the on class and aria-pressed on click. Add class compact to a parent for the dense size. */
-.seg { display: inline-flex; flex: none; overflow: hidden; border: 1px solid var(--border2); border-radius: var(--btn-radius); }
-.seg button { height: calc(var(--btn-h) - 2px); padding: 0 12px; border: 0; background: none; color: var(--text2); font: var(--fs-ui) system-ui, sans-serif; cursor: pointer; }
-.seg button + button { border-left: 1px solid var(--border2); }
-.seg button:hover:not(.on) { background: var(--hover); }
-.seg button.on { background: var(--accent); color: var(--on-accent); }
-.compact .seg button { height: calc(var(--btn-h-sm) - 2px); padding: 0 8px; font-size: var(--fs-sm); }
+.segmented { display: inline-flex; flex: none; overflow: hidden; border: 1px solid var(--border2); border-radius: var(--btn-radius); }
+.segmented button { height: calc(var(--btn-h) - 2px); padding: 0 12px; border: 0; background: none; color: var(--text2); font: var(--fs-ui) system-ui, sans-serif; cursor: pointer; }
+.segmented button + button { border-left: 1px solid var(--border2); }
+.segmented button:hover:not(.on) { background: var(--hover); }
+.segmented button.on { background: var(--accent); color: var(--on-accent); }
+.compact .segmented button { height: calc(var(--btn-h-sm) - 2px); padding: 0 8px; font-size: var(--fs-sm); }

@@ -1,0 +1,21 @@
+name: Release zip
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build zips
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          grep -q "\"version\": \"$VERSION\"" manifest.json || { echo "tag $GITHUB_REF_NAME does not match manifest.json"; exit 1; }
+          mkdir -p /tmp/out
+          zip -qr "/tmp/out/iam-toolkit-$VERSION.zip" . -x '*.test.js' 'dev/*' 'store/*' '.git/*' '.github/*' '*.md' 'LICENSE' '.gitignore' '.DS_Store'
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" /tmp/out/*.zip --title "IAM Toolkit ${GITHUB_REF_NAME#v}" --generate-notes

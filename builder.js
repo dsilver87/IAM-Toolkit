@@ -276,6 +276,7 @@ export function createBuilder(cfg) {
   // Import, undo/redo, Save and Copy live in the workspace's button row.
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" },
     h("button", { class: "btn", onclick: () => (importBox.style.display = importBox.style.display === "none" ? "block" : "none") }, "Import existing rule…"),
+    h("button", { class: "btn", title: "Remove every condition (Undo brings them back)", onclick: () => { if (!rows.length) return; snap(); rows = []; picked.clear(); renderRows(); } }, "Clear all"),
     undoer.el, status.el, h("span", { class: "spacer" }), saveBtn, copyBtn);
 
   root.append(

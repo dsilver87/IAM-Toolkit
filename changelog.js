@@ -1,5 +1,16 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
+  { version: "1.0.0", date: "2026-12-03", items: [
+    "First public release. Includes the Saviynt rule builder and user import CSV, Entra rule builders, Graph query and batch builders, decoders, time tools and list, diff and JSON utilities.",
+    "Everything runs locally: no network access, no host permissions, nothing collected.",
+    "Slightly darker secondary text in light mode for easier reading.",
+    "Now released under the MIT licence."] },
+  { version: "0.42.1", date: "2026-12-03", items: [
+    "User import CSV: the downloaded filename no longer contains brackets or spaces (Saviynt rejects them), e.g. users (1).csv now downloads as users-1-updated.csv."] },
+  { version: "0.42.0", date: "2026-12-03", items: [
+    "Rule builders (Saviynt, Entra user and device): new Clear all button removes every condition in one go. Undo restores them."] },
+  { version: "0.41.2", date: "2026-12-01", items: [
+    "Fixed the Base64 / URL, JSON and Lists option rows, which picked up the new toggle border in 0.41.1. The toggle class is now segmented in shared.css."] },
   { version: "0.41.1", date: "2026-11-28", items: [
     "The segmented toggle (Cron, Time, Graph query, group CSV) now lives in shared.css so other extensions can use the same one. It looks the same, with a subtle hover and the shared selected-text colour."] },
   { version: "0.41.0", date: "2026-11-26", items: [
