@@ -3,7 +3,7 @@
   "name": "IAM Toolkit",
   "version": "1.0.0",
   "version_name": "1.0.0",
-  "description": "Identity engineering toolkit: Saviynt and Entra rule builders, Saviynt CSV creator, Graph query and batch builders, GUID/SID/JWT decoders, cron and time tools. Runs entirely in your browser.",
+  "description": "Rule builders, decoders and Graph tools for identity engineers. Saviynt, Entra, JWT, cron and more. Runs locally.",
   "permissions": [
     "storage",
     "clipboardWrite"
