@@ -11,6 +11,9 @@ const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null
 const DEFAULT_QUICK = [["Identity", ["username", "firstname", "lastname", "email"]], ["Dates", ["startdate", "enddate"]], ["Job", ["employeeType", "title", "departmentname", "manager"]]].map(([n, c]) => ({ name: n, cols: c.join(",") }));
 const QKEY = "csvQuickAdds";
 
+// Saviynt rejects brackets (and other odd characters) in upload filenames, e.g. the "users (1).csv" a browser gives a repeat download
+const safeName = (n) => String(n).replace(/[()\[\]{}]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "saviynt-users";
+
 export function createSaviyntCsvView() {
   let columns = ["username", "enddate"], rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, fillCol = "", fillVal = "", fillEmpty = false;
   const status = createStatus();
@@ -50,7 +53,7 @@ export function createSaviyntCsvView() {
   const importBtn = h("button", { class: "btn", onclick: () => { importOpen = !importOpen; drawBar(); } }, "Import CSV…");
   const outCsv = () => toCsv(columns, rows, { eol, bom });
   const copyBtn = h("button", { class: "btn", onclick: (e) => { navigator.clipboard.writeText(toCsv(columns, rows, { eol: "\n", bom: false })); status.show(`✓ Copied ${rows.length} row${rows.length === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy");
-  const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([outCsv()], { type: "text/csv;charset=utf-8" })), download: importName ? importName.replace(/\.[^.]+$/, "") + "-updated.csv" : "saviynt-users.csv" }); document.body.append(a); a.click(); a.remove(); } }, "Download .csv");
+  const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([outCsv()], { type: "text/csv;charset=utf-8" })), download: safeName(importName ? importName.replace(/\.[^.]+$/, "") + "-updated" : "saviynt-users") + ".csv" }); document.body.append(a); a.click(); a.remove(); } }, "Download .csv");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, importBtn,
     h("button", { class: "btn", onclick: () => { rows = [columns.map(() => "")]; drawAll(); } }, "Clear rows"),
     status.el, h("span", { class: "spacer" }), copyBtn, dlBtn);

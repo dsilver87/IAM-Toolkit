@@ -21,7 +21,7 @@ input.mono,textarea,pre{font-family:ui-monospace,Menlo,monospace}
 input.val,textarea{color:var(--acc-t)}
 select.joiner{color:var(--acc-t);width:64px}
 .grow{flex:1}
-button.pri{background:var(--acc);border-color:var(--acc);color:#000;font-weight:600}
+button.pri{background:var(--acc);border-color:var(--acc);color:var(--on-accent);font-weight:600}
 .step{display:flex;align-items:center;gap:3px;color:var(--muted2);font-family:ui-monospace,monospace}
 .step b{min-width:12px;text-align:center;color:var(--acc-t)}
 .spacer{flex:1}
@@ -44,13 +44,13 @@ nav{overflow-x:auto}
 nav button{flex:none;padding:8px 12px;white-space:nowrap}
 .seg{display:flex;gap:6px;margin-bottom:10px}
 .pill{border:1px solid var(--bd2);background:none;color:var(--muted2);border-radius:999px;padding:3px 12px;font-size:12px;cursor:pointer}
-.pill.on{background:var(--acc);border-color:var(--acc);color:#000}
+.pill.on{background:var(--acc);border-color:var(--acc);color:var(--on-accent)}
 .frow{padding:7px 0;border-bottom:1px solid var(--bd)}
 .frow:last-child{border-bottom:0}
 .frow .k{font-size:12px;color:var(--muted2);min-width:92px}
 .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
 .tg button{font:11px ui-monospace,monospace;padding:3px 6px;border:1px solid var(--bd2);background:none;color:var(--muted2);border-radius:4px;cursor:pointer}
-.tg button.on{background:var(--acc);border-color:var(--acc);color:#000}
+.tg button.on{background:var(--acc);border-color:var(--acc);color:var(--on-accent)}
 .kv{display:flex;justify-content:space-between;gap:10px;background:var(--inset);border:1px solid var(--bd);border-radius:4px;padding:5px 8px;margin-top:4px;font:12px ui-monospace,monospace}
 .kv .a{color:var(--muted);flex:none}.kv .b{color:var(--text);text-align:right;word-break:break-all;cursor:pointer}
 
@@ -128,7 +128,7 @@ body.tab main.sform{max-width:560px}
 .fline .k{width:96px;flex:none}.fline select{width:150px;flex:none}.fline select.grow{width:150px;flex:none}
 .kv.r{flex-wrap:wrap;gap:4px 10px}.kv.r .a{flex:0 0 96px}.kv.r .b{flex:1 1 160px;text-align:left;word-break:normal}.kv.r .amber{flex:0 1 auto}
 .fline select.wide{width:260px;max-width:100%}.line input[type=number]{min-width:0}
-.btn.on{background:var(--acc);border-color:var(--acc);color:#000}
+.btn.on{background:var(--acc);border-color:var(--acc);color:var(--on-accent)}
 .tzpick{display:inline-flex;align-items:center;flex:1;min-width:0}
 
 /* keyboard focus: visible on custom buttons, hidden for mouse clicks */
@@ -262,7 +262,7 @@ dialog.jump::backdrop{background:rgba(0,0,0,.35)}
 #jumpIn{width:100%;box-sizing:border-box;padding:10px 12px;font-size:14px;border:0;border-bottom:1px solid var(--bd);border-radius:8px 8px 0 0;background:var(--panel)}
 #jumpList{list-style:none;margin:0;padding:4px;max-height:50vh;overflow:auto}
 #jumpList li{display:flex;gap:8px;align-items:baseline;padding:6px 10px;border-radius:5px;cursor:pointer;font-size:13px}
-#jumpList li.on{background:var(--acc-bg,rgba(0,200,240,.14))}
+#jumpList li.on{background:var(--accent-soft)}
 #jumpList .jsec{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--acc-t);width:62px;flex:none}
 #jumpList .jdesc{color:var(--muted);font-size:11px;margin-left:auto;text-align:right}
 .st{font-size:12px;display:inline-flex;gap:4px;align-items:center;padding:2px 10px;border-radius:5px;min-width:0}
@@ -390,7 +390,7 @@ body.sb-collapsed #cog.update-dot::after{left:auto;right:3px}
 input.mono,textarea,pre{font-family:ui-monospace,Menlo,monospace}
 input.val,textarea{color:var(--acc-t)}
 /* segmented toggles follow the same sizes */
-.row .seg button,#rbody .seg button,.csvview .seg button{height:calc(var(--btn-h-sm) - 2px);padding:0 8px;font-size:var(--fs-sm)}
+.row .segmented button,#rbody .segmented button,.csvview .segmented button{height:calc(var(--btn-h-sm) - 2px);padding:0 8px;font-size:var(--fs-sm)}
 
 /* positions and sizes local to IAM Toolkit */
 dialog{max-width:340px}

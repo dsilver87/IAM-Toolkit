@@ -7,7 +7,7 @@ const rowsFor = (s, min, max) => Math.min(max, Math.max(min, String(s).split("\n
 
 export function createGroupCsvView() {
   let text = "", mode = "add", group = "", split = 0, fileBase = "", undoSnap = null, files = [], names = [];
-  const area = h("textarea", { rows: 6, style: "width:100%;box-sizing:border-box", spellcheck: "false", placeholder: "jane.smith@acu.edu.au\nsam.lee@acu.edu.au\n9832aad8-e4fe-496b-a604-95c6ef01ae75", "aria-label": "Members",
+  const area = h("textarea", { rows: 6, style: "width:100%;box-sizing:border-box", spellcheck: "false", placeholder: "jane.smith@example.edu.au\nsam.lee@example.edu.au\n9832aad8-e4fe-496b-a604-95c6ef01ae75", "aria-label": "Members",
     oninput: (e) => { text = e.target.value; undoSnap = null; status.clear(); draw(); } });
   const status = createStatus();
   async function readFile(f) {
@@ -22,7 +22,7 @@ export function createGroupCsvView() {
   function setText(next, why) { undoSnap = { text, fileBase }; text = next; area.value = text; draw(); status.show(why, { undo, ttl: 8000 }); }
   function undo() { if (!undoSnap) return; text = undoSnap.text; fileBase = undoSnap.fileBase; area.value = text; undoSnap = null; draw(); status.show("Undone", { kind: "neu", ttl: 2000 }); }
   const fileInput = h("input", { type: "file", accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { await readFile(e.target.files[0]); e.target.value = ""; } });
-  const modeSw = h("div", { class: "seg", role: "group", "aria-label": "Operation" }, [["add", "Add"], ["remove", "Remove"]].map(([v, l]) => h("button", { "data-mode": v, onclick: () => { mode = v; draw(); } }, l)));
+  const modeSw = h("div", { class: "segmented", role: "group", "aria-label": "Operation" }, [["add", "Add"], ["remove", "Remove"]].map(([v, l]) => h("button", { "data-mode": v, onclick: () => { mode = v; draw(); } }, l)));
   const groupInp = h("input", { style: "width:200px", placeholder: "optional, e.g. Library staff", maxlength: "60", spellcheck: "false", "aria-label": "Group name", oninput: (e) => { group = e.target.value; draw(); } });
   const splitInp = h("input", { type: "number", min: "2", style: "width:70px", placeholder: "off", "aria-label": "Split every N members", oninput: (e) => { split = parseInt(e.target.value, 10) || 0; draw(); } });
   const preview = h("span", { class: "mono" }), checkEl = h("div", { class: "chkwrap" }), outEl = h("div", { class: "panel" });
