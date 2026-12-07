@@ -1,5 +1,8 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
+  { version: "1.0.1", date: "2026-12-07", items: [
+    "Now works in Firefox: the toolbar button opens or focuses the toolkit tab there too.",
+    "Settings page no longer assigns markup with innerHTML (no change in behaviour)."] },
   { version: "1.0.0", date: "2026-12-03", items: [
     "First public release. Includes the Saviynt rule builder and user import CSV, Entra rule builders, Graph query and batch builders, decoders, time tools and list, diff and JSON utilities.",
     "Everything runs locally: no network access, no host permissions, nothing collected.",
