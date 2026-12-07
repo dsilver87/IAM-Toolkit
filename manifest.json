@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "IAM Toolkit",
-  "version": "1.0.0",
-  "version_name": "1.0.0",
+  "version": "1.0.1",
+  "version_name": "1.0.1",
   "description": "Rule builders, decoders and Graph tools for identity engineers. Saviynt, Entra, JWT, cron and more. Runs locally.",
   "permissions": [
     "storage",

@@ -3,10 +3,17 @@ const PAGE = "panel.html?tab=1";
 
 chrome.action.onClicked.addListener(async () => {
   try {
-    const ctxs = await chrome.runtime.getContexts({ contextTypes: ["TAB"] });
-    const existing = ctxs.find((c) => c.documentUrl && c.documentUrl.includes("panel.html"));
+    let existing = null;
+    if (chrome.runtime.getContexts) { // Chrome / Edge
+      const ctxs = await chrome.runtime.getContexts({ contextTypes: ["TAB"] });
+      const c = ctxs.find((x) => x.documentUrl && x.documentUrl.includes("panel.html"));
+      if (c) existing = { id: c.tabId, windowId: c.windowId };
+    } else { // Firefox has no getContexts: look the tab up by its URL instead
+      const [t] = await chrome.tabs.query({ url: chrome.runtime.getURL("panel.html") + "*" });
+      if (t) existing = { id: t.id, windowId: t.windowId };
+    }
     if (existing) {
-      await chrome.tabs.update(existing.tabId, { active: true });
+      await chrome.tabs.update(existing.id, { active: true });
       await chrome.windows.update(existing.windowId, { focused: true });
       return;
     }

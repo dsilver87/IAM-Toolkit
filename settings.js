@@ -29,7 +29,7 @@ const TEMPLATE = `
 
 export async function renderSettings(root, { onDone } = {}) {
   root.classList.add("sform");
-  root.innerHTML = TEMPLATE;
+  root.replaceChildren(...new DOMParser().parseFromString(TEMPLATE, "text/html").body.childNodes); // static markup, no user data
   const $ = (s) => root.querySelector(s);
 
   async function refreshSaved() {
