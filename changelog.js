@@ -1,5 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
+  { version: "1.1.1", date: "2026-12-14", items: [
+    "Account import CSV now matches a working Saviynt file: ENDPOINT NAME and CUSTOM PROPERTY1 headers, USER NAME optional, and entitlement type columns (Groups, Roles...) you name yourself. Any unrecognised header on import is kept as an entitlement type column."] },
   { version: "1.1.0", date: "2026-12-14", items: [
     "New tool: Account import CSV (Saviynt section). Builds the Upload Account file with USER NAME, ACCOUNT NAME, ENDPOINT, STATUS and the optional owner, operation, entitlement type and custom property columns, with checks and drop-downs for the values Saviynt accepts.",
     "CSV downloads now have a File name box. Leave it blank to use the generated name; names you type are cleaned up and given .csv. Applies to User import CSV, Entra group members CSV and Account import CSV."] },

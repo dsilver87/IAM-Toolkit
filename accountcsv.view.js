@@ -3,7 +3,7 @@ import { createStatus } from "./status.js";
 import { fileNameField } from "./filenamefield.js";
 import { resolveFileName } from "./lib/filename.js";
 import { parseCsv } from "./lib/csv.js";
-import { FIXED_COLUMNS, DEFAULT_COLUMNS, STATUS_VALUES, STATUS_LABELS, OWNER_TYPES, OPERATIONS, OWNER_RANKS, headerFor, labelFor, isCustom, customKey, sortColumns, parseAccountGrid, checkAccounts, buildAccountCsv, addUsernameRows, generatedFileName } from "./lib/accountcsv.js";
+import { FIXED_COLUMNS, DEFAULT_COLUMNS, STATUS_VALUES, STATUS_LABELS, OWNER_TYPES, OPERATIONS, OWNER_RANKS, headerFor, labelFor, isEntitlement, entKey, customKey, sortColumns, parseAccountGrid, checkAccounts, buildAccountCsv, addUsernameRows, generatedFileName } from "./lib/accountcsv.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const SELECTS = { status: STATUS_VALUES.map((v) => [v, STATUS_LABELS[v] || v]), ownertype: OWNER_TYPES.map((v) => [v, v]), operation: OPERATIONS.map((v) => [v, v]), ownerrank: OWNER_RANKS.map((v) => [v, v === "26" ? "26 - Primary certifier" : v === "27" ? "27 - Secondary certifier" : v]) };
@@ -47,7 +47,7 @@ export function createAccountCsvView() {
       rows = [...rows.map((r) => all.map((k) => at(columns, r, k))), ...t.rows.map((r) => all.map((k) => at(t.columns, r, k)))]; columns = all;
     } else { columns = t.columns; rows = t.rows.length ? t.rows : [columns.map(() => "")]; }
     importOpen = false; importTa.value = ""; importName = ""; fileHint.textContent = "Replace discards the current rows; Add keeps them";
-    drawAll(); status.show(`Loaded ${t.rows.length} row${t.rows.length === 1 ? "" : "s"}${name ? ` from ${name}` : ""}.${t.unknown.length ? ` Ignored: ${t.unknown.join(", ")}.` : ""}`, { undo, ttl: 9000 });
+    drawAll(); status.show(`Loaded ${t.rows.length} row${t.rows.length === 1 ? "" : "s"}${name ? ` from ${name}` : ""}.${t.entitlements.length ? ` Kept as entitlement type columns: ${t.entitlements.join(", ")}.` : ""}`, { undo, ttl: 9000 });
   }
 
   const csvText = (o = {}) => buildAccountCsv(columns, rows, { style, eol, bom, ...o });
@@ -71,13 +71,17 @@ export function createAccountCsvView() {
     const missing = FIXED_COLUMNS.filter((c) => !columns.includes(c.key));
     const nextCustom = () => { let n = 1; while (columns.includes(customKey(n))) n++; return n; };
     const cpInp = h("input", { class: "mono", type: "number", min: "1", max: "65", style: "width:70px", placeholder: String(nextCustom()), "aria-label": "Custom property number" });
+    const entInp = h("input", { class: "mono", style: "width:130px", placeholder: "e.g. Groups", maxlength: "60", spellcheck: "false", "aria-label": "Entitlement type name", title: "The column header is the entitlement type's name; each cell holds an entitlement value" });
+    const addEnt = () => { const n = entInp.value.trim(); if (!n) return; if (columns.some((c) => headerFor(c, style).toLowerCase() === n.toLowerCase())) { status.show(`${n} is already a column`, { kind: "bad", ttl: 4000 }); return; } addCol(entKey(n)); };
+    entInp.addEventListener("keydown", (e) => { if (e.key === "Enter") addEnt(); });
     put(colsEl, h("div", { class: "head" }, h("span", { class: "label" }, "Columns"), h("span", { class: "spacer" }),
         h("span", { class: "hint" }, "Headers"),
         h("select", { "aria-label": "Header style", title: "How the header row is written", onchange: (e) => { style = e.target.value; drawAll(); } },
-          [["docs", "As in Saviynt's docs (USER NAME)"], ["compact", "No spaces (USERNAME)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === style) o.selected = true; return o; }))),
-      h("div", { class: "tg" }, columns.map((k) => h("span", { class: "chip", title: FIXED_COLUMNS.find((c) => c.key === k)?.hint || "Custom property" }, h("span", { class: "nm" }, headerFor(k, style)),
+          [["docs", "Spaced (ACCOUNT NAME, ENDPOINT NAME)"], ["compact", "No spaces (ACCOUNTNAME, ENDPOINTNAME)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === style) o.selected = true; return o; }))),
+      h("div", { class: "tg" }, columns.map((k) => h("span", { class: "chip", title: FIXED_COLUMNS.find((c) => c.key === k)?.hint || (isEntitlement(k) ? "Entitlement type: each cell is an entitlement value" : "Custom property") }, h("span", { class: "nm" }, headerFor(k, style)),
         h("button", { class: "mv", title: "Remove column", "aria-label": `Remove ${headerFor(k, style)}`, onclick: () => removeCol(k) }, "✕")))),
       missing.length || true ? h("div", { class: "tg quick", style: "margin-top:6px" }, missing.map((c) => h("button", { title: c.hint, onclick: () => addCol(c.key) }, `+ ${labelFor(c.key)}`)),
+        h("span", { class: "hint", style: "margin-left:6px" }, "Entitlement type"), entInp, h("button", { onclick: addEnt }, "+ Add"),
         h("span", { class: "hint", style: "margin-left:6px" }, "Custom property"), cpInp,
         h("button", { onclick: () => addCol(customKey(parseInt(cpInp.value, 10) || nextCustom())) }, "+ Add")) : null);
   }
