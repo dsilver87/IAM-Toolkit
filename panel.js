@@ -9,6 +9,7 @@ import { createJwtView } from "./jwt.view.js";
 import { createPasswordView } from "./password.view.js";
 import { createSaviyntCsvView } from "./csv.view.js";
 import { createGroupCsvView } from "./groupcsv.view.js";
+import { createAccountCsvView } from "./accountcsv.view.js";
 import { createListsView, createEncodeView, createDiffView, createJsonView } from "./tools.view.js";
 import { renderSettings } from "./settings.js";
 
@@ -162,7 +163,8 @@ const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000
 const SECTIONS = [
   ["Saviynt", [
     ["Saviynt rule builder", "filter", "Build Advance Config conditions with AND / OR and groups", saviynt],
-    ["User import CSV", "table", "Edit and generate Saviynt user import files, with dates sorted out", createSaviyntCsvView, true]]],
+    ["User import CSV", "table", "Edit and generate Saviynt user import files, with dates sorted out", createSaviyntCsvView, true],
+    ["Account import CSV", "list", "Build the file for Saviynt's Upload Account, with endpoint, status and owners checked", createAccountCsvView]]],
   ["Microsoft", [
     ["Entra user rule builder", "users", "Dynamic membership rules for users", () => entraBuilder("user")],
     ["Entra device rule builder", "laptop", "Dynamic membership rules for devices", () => entraBuilder("device")],

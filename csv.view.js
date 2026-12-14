@@ -5,14 +5,14 @@ import { CSV_SNIPPETS } from "./lib/snippets.js";
 import { moveIndex } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
 import { SAVIYNT_ATTRIBUTES } from "./lib/saviyntRule.js";
+import { fileNameField } from "./filenamefield.js";
+import { safeName, resolveFileName } from "./lib/filename.js";
 import { parseCsv, toCsv, gridToTable, dateReport, mergeTables, checkTable, fillColumn, addUsernames, matchHeader, looksLikeHeaderRow, tidyHeaders } from "./lib/csv.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const DEFAULT_QUICK = [["Identity", ["username", "firstname", "lastname", "email"]], ["Dates", ["startdate", "enddate"]], ["Job", ["employeeType", "title", "departmentname", "manager"]]].map(([n, c]) => ({ name: n, cols: c.join(",") }));
 const QKEY = "csvQuickAdds";
 
-// Saviynt rejects brackets (and other odd characters) in upload filenames, e.g. the "users (1).csv" a browser gives a repeat download
-const safeName = (n) => String(n).replace(/[()\[\]{}]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/-{2,}/g, "-").replace(/^[-.]+|[-.]+$/g, "") || "saviynt-users";
 
 export function createSaviyntCsvView() {
   let columns = ["username", "enddate"], rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, fillCol = "", fillVal = "", fillEmpty = false;
@@ -53,7 +53,9 @@ export function createSaviyntCsvView() {
   const importBtn = h("button", { class: "btn", onclick: () => { importOpen = !importOpen; drawBar(); } }, "Import CSV…");
   const outCsv = () => toCsv(columns, rows, { eol, bom });
   const copyBtn = h("button", { class: "btn", onclick: (e) => { navigator.clipboard.writeText(toCsv(columns, rows, { eol: "\n", bom: false })); status.show(`✓ Copied ${rows.length} row${rows.length === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy");
-  const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([outCsv()], { type: "text/csv;charset=utf-8" })), download: safeName(importName ? importName.replace(/\.[^.]+$/, "") + "-updated" : "saviynt-users") + ".csv" }); document.body.append(a); a.click(); a.remove(); } }, "Download .csv");
+  const generatedName = () => (importName ? importName.replace(/\.[^.]+$/, "") + "-updated" : "saviynt-users");
+  const fname = fileNameField();
+  const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([outCsv()], { type: "text/csv;charset=utf-8" })), download: resolveFileName(fname.value(), generatedName()) }); document.body.append(a); a.click(); a.remove(); } }, "Download .csv");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, importBtn,
     h("button", { class: "btn", onclick: () => { rows = [columns.map(() => "")]; drawAll(); } }, "Clear rows"),
     status.el, h("span", { class: "spacer" }), copyBtn, dlBtn);
@@ -271,11 +273,13 @@ export function createSaviyntCsvView() {
   }
 
   function drawOut() {
+    fname.setPlaceholder(resolveFileName("", generatedName()));
     const csv = toCsv(columns, rows, { eol, bom }), lines = csv.split(/\r?\n/);
     const preview = lines.length > 40 ? lines.slice(0, 40).join("\n") + `\n… (${rows.length} data rows in total)` : csv;
     put(outEl,
       h("div", { class: "head" }, h("span", { class: "label" }, "CSV output")),
       h("pre", { style: "max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, preview),
+      fname.el,
       h("details", { class: "fopts", open: optsOpen ? "" : null, ontoggle: (e) => { optsOpen = e.target.open; } }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),
           h("select", { onchange: (e) => { eol = e.target.value; drawOut(); } }, [["\r\n", "Windows (CRLF)"], ["\n", "Unix (LF)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === eol) o.selected = true; return o; })),

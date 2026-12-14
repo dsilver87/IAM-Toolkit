@@ -166,6 +166,25 @@ async def main():
         n_clr = await pg.locator("main .row").count()
         await pg.locator('button[aria-label="Undo"]').first.click(); await pg.wait_for_timeout(100)
         check(nr >= 2 and n_clr == 0 and await pg.locator("main .row").count() == nr, f"Clear all empties the rule builder and Undo restores it ({nr}->{n_clr})")
+        # File name box + Account import CSV
+        await tool(pg, "Account import CSV", "Saviynt"); await pg.wait_for_timeout(200)
+        await pg.locator('main button', has_text="Add user names").first.click()
+        await pg.locator("main textarea").first.fill("jane.smith\nsam.lee"); await pg.locator("main button", has_text="Add as rows").first.click(); await pg.wait_for_timeout(150)
+        await pg.locator('main select[aria-label="Column to fill"]').select_option("endpoint"); await pg.locator('main input[aria-label="Value"]').fill("Entra ID"); await pg.locator("main button", has_text="Apply").first.click(); await pg.wait_for_timeout(100)
+        await pg.locator('main select[aria-label="Column to fill"]').select_option("status"); await pg.locator('main select[aria-label="Value"]').select_option("1"); await pg.locator("main button", has_text="Apply").first.click(); await pg.wait_for_timeout(150)
+        out = await pg.locator("main pre").first.inner_text()
+        check(out.startswith("USER NAME,ACCOUNT NAME,ENDPOINT,STATUS") and "jane.smith,jane.smith,Entra ID,1" in out, "Account import CSV builds the Upload Account rows")
+        check("No problems found" in await pg.locator("main").inner_text(), "Account import CSV: a complete row set passes the checks")
+        ph = await pg.locator('main input[aria-label="File name for the download"]').get_attribute("placeholder")
+        check(ph.startswith("saviynt-accounts-entra-id-") and "(" not in ph, f"Account import CSV: generated file name ({ph})")
+        async with pg.expect_download() as dl:
+            await pg.locator('main input[aria-label="File name for the download"]').fill("Library accounts (1)")
+            await pg.locator("#acts button", has_text="Download").first.click()
+        check((await dl.value).suggested_filename == "Library-accounts-1.csv", "File name box: typed name is cleaned and used")
+        async with pg.expect_download() as dl2:
+            await pg.locator('main input[aria-label="File name for the download"]').fill("")
+            await pg.locator("#acts button", has_text="Download").first.click()
+        check((await dl2.value).suggested_filename == ph + ".csv", "File name box: blank uses the generated name")
         # clear (x) button on suggestion boxes
         await tool(pg, "Saviynt rule builder", "Saviynt"); await pg.wait_for_timeout(150)
         await pg.locator("button", has_text="Add condition").first.click()

@@ -1,5 +1,7 @@
 import { h } from "./builder.js";
 import { createStatus } from "./status.js";
+import { fileNameField } from "./filenamefield.js";
+import { numberedFileNames } from "./lib/filename.js";
 import { analyze, buildCsv, splitList, fileName } from "./lib/groupcsv.js";
 
 const download = (name, csv) => { const a = h("a", { href: URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" })), download: name }); document.body.append(a); a.click(); a.remove(); };
@@ -25,6 +27,7 @@ export function createGroupCsvView() {
   const modeSw = h("div", { class: "segmented", role: "group", "aria-label": "Operation" }, [["add", "Add"], ["remove", "Remove"]].map(([v, l]) => h("button", { "data-mode": v, onclick: () => { mode = v; draw(); } }, l)));
   const groupInp = h("input", { style: "width:200px", placeholder: "optional, e.g. Library staff", maxlength: "60", spellcheck: "false", "aria-label": "Group name", oninput: (e) => { group = e.target.value; draw(); } });
   const splitInp = h("input", { type: "number", min: "2", style: "width:70px", placeholder: "off", "aria-label": "Split every N members", oninput: (e) => { split = parseInt(e.target.value, 10) || 0; draw(); } });
+  const fname = fileNameField({ onInput: () => draw() });
   const preview = h("span", { class: "mono" }), checkEl = h("div", { class: "chkwrap" }), outEl = h("div", { class: "panel" });
 
   // Buttons live in the workspace's button row.
@@ -40,6 +43,8 @@ export function createGroupCsvView() {
     area.rows = rowsFor(text, 5, 14);
     const r = analyze(text); files = splitList(r.valid, split); const n = r.valid.length;
     names = files.map((_, i) => fileName(group.trim() || fileBase, mode, i + 1, files.length));
+    if (fname.value().trim()) names = numberedFileNames(fname.value(), "", files.length);
+    fname.setPlaceholder(files.map((_, i) => fileName(group.trim() || fileBase, mode, i + 1, files.length))[0] || fileName(group.trim() || fileBase, mode, 1, 1));
     preview.textContent = names[0] || fileName(group.trim() || fileBase, mode, 1, 1);
     copyBtn.hidden = files.length !== 1 || !n; dlBtn.hidden = !n; dlBtn.textContent = files.length > 1 ? `Download all ${files.length}` : "Download .csv";
     const lines = [];
@@ -64,6 +69,7 @@ export function createGroupCsvView() {
   const inputPanel = h("div", { class: "panel dropwrap" },
     h("div", { class: "hint", style: "margin-bottom:6px" }, "Paste UPNs or object IDs (one per line, or a column from Excel), or import a file. An Entra members export works too."), area, checkEl,
     h("div", { class: "line", style: "margin-top:8px" }, h("label", { class: "hint" }, "Group name ", groupInp), modeSw, h("span", { class: "hint" }, "→"), preview),
+    fname.el,
     h("details", { class: "fopts" }, h("summary", {}, "File options"),
       h("div", { class: "line" }, h("label", { class: "hint" }, "Split into files of ", splitInp, " members"), h("span", { class: "hint" }, "Entra can time out on very long imports; leave this off unless you need batches."))),
     dropZone);
