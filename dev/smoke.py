@@ -365,7 +365,7 @@ async def main():
         await pg.locator("#rail .saved.item", has_text="Leaver note 2").locator("button", has_text="Edit").click(); await pg.wait_for_timeout(100)
         await pg.locator('#rail input[aria-label="Item name"]').fill("Renamed item"); await pg.locator("#rail .itemedit button", has_text="Save").click(); await pg.wait_for_timeout(250)
         check("Renamed item" in await pg.locator("#rail").inner_text(), "Rail: Edit changes an item's name from the side panel")
-        check(await pg.locator("#rail .tpill").count() >= 1 and (await pg.locator("#rail .tpill").first.inner_text()) == "Template", "Rail: templates carry a Template pill")
+        check(await pg.locator("#rail .panel.showlabel>.label", has_text="Templates").count() == 1 and await pg.locator("#rail .tpill").count() == 0, "Rail: templates sit under their own Templates heading, no pill")
         tmpl = [o for o in await pg.locator('main select[aria-label="Load a saved set or template"] option').all_inner_texts() if "TA TB Extension" in o][0]
         await pg.locator('main select[aria-label="Load a saved set or template"]').select_option(label=tmpl); await pg.wait_for_timeout(200)
         check(await pg.locator('main input[aria-label="Value for ticket"]').input_value() == "", "Column fill: loading a template starts with the typed values empty")

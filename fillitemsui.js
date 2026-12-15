@@ -19,9 +19,9 @@ export function itemEditor(it, { onDone }) {
 
 // The "My items" section for the side panel: each saved fill item with Edit, Copy and delete.
 export function createItemsList() {
-  const list = h("div"), el = h("div", { class: "panel showlabel" }, h("span", { class: "label" }, "My items"), list); let editing = null;
+  const list = h("div"), cnt = h("span", { class: "cnt" }), el = h("div", { class: "panel showlabel" }, h("span", { class: "label" }, "My items", cnt), list); let editing = null;
   async function refresh() {
-    const items = await loadItems();
+    const items = await loadItems(); cnt.textContent = items.length ? " " + items.length : "";
     list.replaceChildren(...(items.length ? items.map((it) => {
       const key = (it.name || "") + "\u0000" + it.text;
       if (editing === key) return h("div", { class: "saved item" }, itemEditor(it, { onDone: () => { editing = null; refresh(); } }));

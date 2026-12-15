@@ -373,7 +373,9 @@ export function createSaviyntCsvView() {
   }
   function drawAll() { if (!keepNote) { if (undoSnap) status.clear(); importNote = null; undoSnap = null; } keepNote = false; const res = runCheck(); drawBar(); drawCols(); drawFill(); drawGrid(res); drawCheck(res); drawOut(); }
 
-  const savedSets = createSavedList("saviynt-csv", "Sets and templates", loadSet);
+  const isTpl = (t) => t.includes("\n");
+  const savedTpl = createSavedList("saviynt-csv", "Templates", loadSet, { match: isTpl, section: true });
+  const savedSets = createSavedList("saviynt-csv", "Column sets", loadSet, { match: (t) => !isTpl(t), section: true });
   savedSets.onChange((texts) => { savedTexts = texts; if (colsEl.isConnected) drawCols(); });
   altArrowMove(colsEl, (rid, d) => moveCol(Number(rid), d, d < 0 ? "left" : "right"), ["ArrowLeft", "ArrowRight"]);
   // Dragging a file over the page shows a drop area across the columns and rows panels; dropping loads it into the import box (opened if closed).
@@ -388,7 +390,7 @@ export function createSaviyntCsvView() {
   document.addEventListener("drop", async (e) => { if (!isFiles(e)) return; e.preventDefault(); depth = 0; over(false); const f = e.dataTransfer.files[0]; if (f) await readFile(f); });
   root.append(barEl, dropWrap, outEl);
   const itemsList = createItemsList();
-  root.rail = { label: "My sets and templates", saved: [savedSets.el, itemsList.el], saveCopy: (t, n) => savedSets.save(t, n), snippets: CSV_SNIPPETS.map((s) => ({ name: s.name, text: s.text, load: () => loadSet(s.text) })) };
+  root.rail = { label: "My sets and templates", saved: [savedTpl.el, savedSets.el, itemsList.el], saveCopy: (t, n) => savedSets.save(t, n), snippets: CSV_SNIPPETS.map((s) => ({ name: s.name, text: s.text, load: () => loadSet(s.text) })) };
   drawAll();
   return root;
 }
