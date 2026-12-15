@@ -84,6 +84,7 @@ export function createSaviyntCsvView() {
     if (!hasDefaults()) return columns.map(() => "");
     const r = expandDefaults(columns, defaults, tvars);
     if (r.missing.length) { if (!quiet) status.show(`Enter ${r.missing.join(", ")} first`, { kind: "bad", ttl: 4000 }); return null; }
+    if (r.emptyRefs.length) { if (!quiet) status.show(`${r.emptyRefs[0].column} uses {${r.emptyRefs[0].ref}}, which has no fill value yet`, { kind: "bad", ttl: 5000 }); return null; }
     return r.values;
   }
   function applyDefaults() {
@@ -198,8 +199,10 @@ export function createSaviyntCsvView() {
             h("input", { class: "mono", value: tvars[v.toLowerCase()] || "", placeholder: "type a value", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; drawFoot(); } })]; })));
     }
     function drawFoot() {
-      const vars = templateVars(columns, defaults), n = nFilled(), pv = n ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))).values : [];
-      prevEl.textContent = n ? "A new row gets: " + columns.map((c, k) => (pv[k] !== "" ? `${c} = ${pv[k]}` : null)).filter(Boolean).join(" · ") : "Give a column a value and new rows will start with it.";
+      const vars = templateVars(columns, defaults), n = nFilled(), r = n ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))) : { values: [], emptyRefs: [] };
+      prevEl.classList.toggle("warnt", r.emptyRefs.length > 0);
+      prevEl.textContent = r.emptyRefs.length ? r.emptyRefs.map((e) => `${e.column} uses {${e.ref}}, but ${e.ref} has no fill value`).join(". ") + ". Rows can't be added until it has one."
+        : n ? "A new row gets: " + columns.map((c, k) => (r.values[k] !== "" ? `${c} = ${r.values[k]}` : null)).filter(Boolean).join(" · ") : "Give a column a value and new rows will start with it.";
       put(actsEl, n ? h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: applyEmpty, onchange: (e) => { applyEmpty = e.target.checked; } }), h("span", {}, "only empty cells")) : null,
         n ? h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyDefaults }, "Apply to rows") : null);
     }
