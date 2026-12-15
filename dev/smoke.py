@@ -282,6 +282,7 @@ async def main():
         await pg.locator('main input[aria-label="Default value for enddate"]').fill("{today+60}")
         await pg.locator('main input[aria-label="Default value for comments"]').fill("User Terminated By - {ticket} - Extending access due to TA/TB split until {enddate}")
         await pg.locator('main input[aria-label="Default value for customproperty65"]').fill("Rehire")
+        check(await pg.locator('main input[aria-label="Value for ticket"]').count() == 1, "Defaults: the ticket box appears as soon as a default uses {ticket}")
         await pg.locator("button", has_text="Save column set").click(); await pg.wait_for_timeout(100)
         await pg.keyboard.type("TA TB Extension"); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(250)
         await pg.locator("button", has_text="Clear columns").click(); await pg.wait_for_timeout(100)

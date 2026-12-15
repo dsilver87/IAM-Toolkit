@@ -180,20 +180,30 @@ export function createSaviyntCsvView() {
   // Default values per column: saved with the set, filled into every new row. Typed values ({ticket}) are asked for once, here.
   function defaultsPanel() {
     if (!columns.length) return null;
-    const vars = templateVars(columns, defaults), n = columns.filter((c) => (defaults[lk(c)] ?? "") !== "").length;
-    const pv = hasDefaults() ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))).values : [];
-    return h("div", { style: "margin-top:8px" },
-      h("div", { class: "line", style: "margin:0" },
+    const headEl = h("div", { class: "line", style: "margin:0" }), prevEl = h("div", { class: "hint", style: "margin-top:4px" });
+    // The button row and the preview are redrawn in place as you type, so a {ticket} box appears the moment a default uses it, without losing focus.
+    function drawHead() {
+      const vars = templateVars(columns, defaults), n = columns.filter((c) => (defaults[lk(c)] ?? "") !== "").length;
+      put(headEl,
         h("button", { class: "btn", "aria-expanded": String(defOpen), title: "Values every new row starts with, saved with the column set", onclick: () => { defOpen = !defOpen; keepNote = true; drawAll(); } }, (defOpen ? "▾ " : "▸ ") + "Default values" + (n ? ` (${n})` : "")),
         ...vars.map((v) => h("label", { class: "line", style: "margin:0;gap:6px" }, h("span", { class: "hint" }, v + ":"),
-          h("input", { class: "mono", style: "width:150px", value: tvars[v.toLowerCase()] || "", placeholder: "enter once", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; } }))),
-        n ? h("button", { class: "btn", title: "Write the default values into every row already in the table", onclick: applyDefaults }, "Apply to all rows") : null),
+          h("input", { class: "mono", style: "width:150px", value: tvars[v.toLowerCase()] || "", placeholder: "enter once", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; drawPrev(); } }))),
+        n ? h("button", { class: "btn", title: "Write the default values into every row already in the table", onclick: applyDefaults }, "Apply to all rows") : null);
+      drawPrev();
+    }
+    function drawPrev() {
+      const vars = templateVars(columns, defaults), pv = hasDefaults() ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))).values : [];
+      prevEl.hidden = !pv.some((x) => x !== "");
+      prevEl.textContent = "A new row gets: " + columns.map((c, k) => (pv[k] !== "" ? `${c} = ${pv[k]}` : null)).filter(Boolean).join(" · ");
+    }
+    drawHead();
+    return h("div", { style: "margin-top:8px" }, headEl,
       defOpen ? h("div", { style: "margin-top:6px" },
-        ...columns.map((c, k) => h("div", { class: "line", style: "margin:2px 0;gap:8px" },
+        ...columns.map((c) => h("div", { class: "line", style: "margin:2px 0;gap:8px" },
           h("span", { class: "mono", style: "width:160px;flex:none;overflow:hidden;text-overflow:ellipsis", title: c }, c),
-          h("input", { class: "mono grow", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty (clears the value)", spellcheck: "false", "aria-label": `Default value for ${c}`, oninput: (e) => setDefault(c, e.target.value) }))),
+          h("input", { class: "mono grow", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty (clears the value)", spellcheck: "false", "aria-label": `Default value for ${c}`, oninput: (e) => { setDefault(c, e.target.value); drawHead(); } }))),
         h("div", { class: "hint", style: "margin-top:4px" }, "Placeholders: {today}, {today+60}, {today-7} (yyyy-mm-dd), {enddate} (another column's default), or any {name} you type once, like {ticket}. Save the column set to keep these."),
-        pv.some((x) => x !== "") ? h("div", { class: "hint", style: "margin-top:4px" }, "A new row gets: " + columns.map((c, k) => pv[k] !== "" ? `${c} = ${pv[k]}` : null).filter(Boolean).join(" · ")) : null) : null);
+        prevEl) : null);
   }
   function doUsernames() {
     const fv = fillRow(); if (!fv) return;

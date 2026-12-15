@@ -1,5 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
+  { version: "1.2.2", date: "2026-12-15", items: [
+    "Default values: the Ticket box (and Apply to all rows) now appears as soon as you type a default that uses {ticket}, instead of after the next redraw."] },
   { version: "1.2.1", date: "2026-12-15", items: [
     "User import CSV: pasting a header row (username,enddate,comments...) into the Add a column box now adds each name as its own column. Only Saviynt attributes are added, each once, and names already in the table are skipped; anything not recognised is reported and left in the box."] },
   { version: "1.2.0", date: "2026-12-15", items: [
