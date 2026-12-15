@@ -369,6 +369,10 @@ async def main():
         await pg.locator("#rail .saved.item", has_text="Leaver note 2").locator("button", has_text="Edit").click(); await pg.wait_for_timeout(100)
         await pg.locator('#rail input[aria-label="Item name"]').fill("Renamed item"); await pg.locator("#rail .itemedit button", has_text="Save").click(); await pg.wait_for_timeout(250)
         check("Renamed item" in await pg.locator("#rail").inner_text(), "Rail: Edit changes an item's name from the side panel")
+        await pg.evaluate("chrome.storage.local.get('savedRules').then(r=>chrome.storage.local.set({savedRules:[...(r.savedRules||[]),{kind:'fill-item',name:'Second snippet',text:'two'}]}))"); await pg.wait_for_timeout(300)
+        await drag_to_row(pg, pg.locator("#rail .saved.item .grip").nth(1), pg.locator("#rail .saved.item").nth(0), 0.2); await pg.wait_for_timeout(300)
+        names = await pg.locator("#rail .saved.item .sname").all_inner_texts()
+        check(names[:2] == ["Second snippet", "Renamed item"], f"Rail: snippets can be dragged into a new order ({names})")
         check(await pg.locator("#rail .panel.showlabel>.label", has_text="Templates").count() == 1 and await pg.locator("#rail .tpill").count() == 0, "Rail: templates sit under their own Templates heading, no pill")
         tmpl = [o for o in await pg.locator('main select[aria-label="Load a saved set or template"] option').all_inner_texts() if "TA TB Extension" in o][0]
         await pg.locator('main select[aria-label="Load a saved set or template"]').select_option(label=tmpl); await pg.wait_for_timeout(200)

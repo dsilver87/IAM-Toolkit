@@ -16,3 +16,9 @@ export async function updateItem(oldName, oldText, name, text) {
   if (l.some((s, i) => i !== idx && s.kind === KIND && (s.name || "") === n)) return "exists";
   l[idx] = { kind: KIND, text, name: n }; await put(l); return "ok";
 }
+// Move the snippet at position `from` to position `to` within the snippets (other saved kinds keep their places).
+export async function moveItem(from, to) {
+  const l = await all(), idx = l.map((s, i) => (s.kind === KIND && s.text ? i : -1)).filter((i) => i >= 0), items = idx.map((i) => l[i]);
+  if (from < 0 || from >= items.length || to < 0 || to >= items.length || from === to) return;
+  const [m] = items.splice(from, 1); items.splice(to, 0, m); idx.forEach((i, k) => { l[i] = items[k]; }); await put(l);
+}
