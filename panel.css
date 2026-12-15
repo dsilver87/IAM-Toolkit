@@ -432,3 +432,24 @@ button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
 #rbody .saved.item .sname{flex:1 1 100%;font-weight:600;white-space:normal;word-break:break-word}
 #rbody .saved.item .ihead>.btn:first-of-type{margin-left:0}
 #rbody .saved.item code{padding-left:0}
+
+.imenu .imchips{display:flex;gap:6px;padding:4px 8px;flex-wrap:nowrap}
+.imenu .imchip{border:1px solid var(--border2);border-radius:6px;background:none;color:var(--text);font:inherit;font-size:12px;padding:3px 9px;cursor:pointer;white-space:nowrap}
+.imenu .imchip:hover,.imenu .imchip:focus-visible{background:var(--accent-soft);color:var(--accent-text);outline:none}
+
+/* Saviynt CSV page: joined file name + Download, fill panel, checks badge */
+.dlgroup{display:inline-flex;align-items:stretch}
+.dlgroup .fname-joined{display:inline-flex;align-items:center;gap:2px;border:1px solid var(--border2);border-right:0;border-radius:var(--btn-radius) 0 0 var(--btn-radius);padding:0 8px 0 10px;background:var(--surface)}
+.dlgroup .fname-joined input{width:150px;border:0;background:transparent;height:calc(var(--btn-h) - 4px);padding:0;font-size:var(--fs-sm);outline:none}
+.dlgroup .fname-joined:focus-within{outline:2px solid var(--accent-line);outline-offset:-1px}
+.dlgroup .fname-joined span{color:var(--muted);font-size:var(--fs-sm)}
+.dlgroup>.btn{border-radius:0 var(--btn-radius) var(--btn-radius) 0}
+.cfill .fleft{min-width:0}
+.cfill .linkbtn{background:none;border:0;padding:2px 4px;color:var(--accent-text);font:inherit;font-size:12px;cursor:pointer}
+.cfill .pvbox{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:3px 10px;margin-top:8px;padding:8px 10px;background:var(--inset,var(--surface));border-radius:8px;font:12px ui-monospace,Menlo,Consolas,monospace;word-break:break-word}
+.cfill .pvbox[hidden]{display:none}
+.cfill .pvbox .k{color:var(--muted)}
+.cfill .fgrid select{max-width:100%}
+.chkbadge{border:1px solid var(--border2);border-radius:999px;background:none;color:var(--text);font:inherit;font-size:12px;padding:1px 10px;cursor:pointer}
+.chkbadge.ok{border-color:var(--ok-bd);background:var(--ok-bg)}.chkbadge.warn{border-color:var(--warn-bd,var(--border2));background:var(--warn-bg,none)}.chkbadge.bad{border-color:var(--bad-bd);background:var(--bad-bg)}
+.chkbox{margin:0 0 8px}.chkbox[hidden]{display:none}

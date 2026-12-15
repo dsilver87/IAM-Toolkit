@@ -19,11 +19,11 @@ const QKEY = "csvQuickAdds";
 
 
 export function createSaviyntCsvView() {
-  let columns = ["username", "enddate"], rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, defaults = {}, applyEmpty = false, saveFill = false, tvars = {}, defOpen = true;
+  let columns = ["username", "enddate"], fillShown = new Set(), previewOpen = false, checksOpen = null, rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, defaults = {}, applyEmpty = false, saveFill = false, tvars = {}, defOpen = true;
   const status = createStatus();
   let quick = DEFAULT_QUICK.map((q) => ({ ...q })), quickOpen = false, optsOpen = false, saveOpen = false, saveName = "", savedTexts = [], importName = "", importNote = null, undoSnap = null, keepNote = false, pendingName = "";   // file name for the download, the note under the grid, the table before the last import
   const unTa = h("textarea", { rows: 3, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste usernames, one per line" });
-  const root = h("div", { class: "csvview" }), barEl = h("div", { class: "panel" }), colsEl = h("div", { class: "panel" }), gridEl = h("div", { class: "panel" }), checkEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" });
+  const root = h("div", { class: "csvview" }), barEl = h("div", { class: "panel" }), colsEl = h("div", { class: "panel" }), gridEl = h("div", { class: "panel" }), fillEl = h("div", { class: "panel cfill" }), checkEl = h("div", { class: "chkbox" }), outEl = h("div", { class: "panel" });
   const fileHint = h("span", { class: "hint" }, "Replace discards the current rows; Add keeps them");
   const hasData = () => rows.some((r) => r.some((v) => String(v ?? "").trim() !== ""));
   // A chosen or dropped file (UTF-8, or UTF-16 when it starts with that byte order mark) imports straight away into an empty table;
@@ -62,13 +62,13 @@ export function createSaviyntCsvView() {
   // Import, Clear rows, Copy and Download live in the workspace's button row; the import box opens under it.
   const importBtn = h("button", { class: "btn", onclick: () => { importOpen = !importOpen; drawBar(); } }, "Import CSV…");
   const outCsv = () => toCsv(columns, rows, { eol, bom });
-  const copyBtn = h("button", { class: "btn", onclick: (e) => { navigator.clipboard.writeText(toCsv(columns, rows, { eol: "\n", bom: false })); status.show(`✓ Copied ${rows.length} row${rows.length === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy");
+  const copyBtn = h("button", { class: "btn", onclick: (e) => { navigator.clipboard.writeText(toCsv(columns, rows, { eol: "\n", bom: false })); status.show(`✓ Copied ${rows.filter((r) => r.some((v) => String(v ?? "").trim() !== "")).length} row${rows.filter((r) => r.some((v) => String(v ?? "").trim() !== "")).length === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy");
   const generatedName = () => (importName ? importName.replace(/\.[^.]+$/, "") + "-updated" : "saviynt-users");
-  const fname = fileNameField();
-  const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([outCsv()], { type: "text/csv;charset=utf-8" })), download: resolveFileName(fname.value(), generatedName()) }); document.body.append(a); a.click(); a.remove(); } }, "Download .csv");
+  const fname = fileNameField({ compact: true });
+  const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([outCsv()], { type: "text/csv;charset=utf-8" })), download: resolveFileName(fname.value(), generatedName()) }); document.body.append(a); a.click(); a.remove(); } }, "Download");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, importBtn,
     h("button", { class: "btn", onclick: () => { rows = [columns.map(() => "")]; drawAll(); } }, "Clear rows"),
-    status.el, h("span", { class: "spacer" }), copyBtn, dlBtn);
+    status.el, h("span", { class: "spacer" }), copyBtn, h("span", { class: "dlgroup" }, fname.el, dlBtn));
   function drawBar() {
     importBtn.textContent = importOpen ? "Close import" : "Import CSV…";
     barEl.hidden = !importOpen;
@@ -98,12 +98,12 @@ export function createSaviyntCsvView() {
   function clearColumns() {
     if (!columns.length) return;
     undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName };
-    columns = []; rows = [[]]; defaults = {}; tvars = {}; keepNote = true; pending = null;
+    columns = []; rows = [[]]; defaults = {}; tvars = {}; fillShown = new Set(); keepNote = true; pending = null;
     drawAll(); status.show("Cleared all columns", { undo: undoImport });
   }
   function loadSet(text) {
     undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName };
-    const set = parseSet(text); tvars = {}; columns = set.columns; defaults = set.defaults; defOpen = hasDefaults();
+    const set = parseSet(text); tvars = {}; columns = set.columns; defaults = set.defaults; fillShown = new Set(); defOpen = hasDefaults();
     rows = [(hasDefaults() && fillRow(true)) || columns.map(() => "")]; keepNote = true; pending = null;
     drawAll(); status.show(hasDefaults() && templateVars(columns, defaults).some((n) => !tvars[n.toLowerCase()]) ? `Template loaded. Enter ${templateVars(columns, defaults).join(", ")}, then add usernames` : hasDefaults() ? "Template loaded" : "Column set loaded", { undo: undoImport });
   }
@@ -175,11 +175,11 @@ export function createSaviyntCsvView() {
         h("button", { class: "mv", title: "Remove column", "data-act": "left", onclick: () => removeCol(k) }, "✕"));   // data-act: where focus returns after an Alt+arrow move
         chip.prepend(sortable(chip, { scope: "csvcols", axis: "x", getIndex: () => k, onMove: moveColTo, handleClass: "dh mvh", title: "Drag to reorder, or Alt+←/→ with the ✕ focused" })); return chip; })),
       h("div", { class: "line", style: "margin-top:8px" }, addInput, h("button", { class: "btn", onclick: () => addCol(addInput.value) }, "Add")),
-      defaultsPanel(),
+      quickEl, quickEdit,
       ...columns.map((c, k) => ({ c, k, m: matchHeader(c) })).filter((x) => x.m.status === "suggest").map(({ c, k, m }) => h("div", { class: "line chk warn", style: "margin-top:6px" },
         h("span", {}, `⚠ "${c}" isn't a Saviynt name — did you mean `, h("b", {}, m.to), "?"),
         h("button", { class: "btn", onclick: () => { if (columns.some((x, j) => j !== k && x.toLowerCase() === m.to.toLowerCase())) { drawAll(); status.show(`${m.to} is already a column`, { kind: "bad" }); return; } columns[k] = m.to; drawAll(); } }, "Rename"))),
-      quickEl, quickEdit);
+      null);
   }
   // Column fill: a value per column, filled into every new row. Typed values ({ticket}) are asked for once, at the top. Usernames are pasted here too.
   const unCount = h("span", { class: "hint" });
@@ -187,39 +187,48 @@ export function createSaviyntCsvView() {
   const updUn = () => { const n = unList().length; unCount.textContent = n ? `${n} username${n === 1 ? "" : "s"}, duplicates skipped` : "Adds a username column if there isn't one"; };
   unTa.addEventListener("input", updUn); updUn();
   function defaultsPanel() {
-    const headEl = h("div", { class: "line", style: "margin:0" }), onceEl = h("div", { class: "once" }), prevEl = h("span", { class: "hint" }), actsEl = h("span", { class: "acts" });
+    const headEl = h("div", { class: "head" }), onceEl = h("div", { class: "once" }), leftEl = h("div", { class: "fleft" }), actsEl = h("span", { class: "acts" }), prevBox = h("div", { class: "pvbox" });
     const nFilled = () => columns.filter((c) => (defaults[lk(c)] ?? "") !== "").length;
+    const others = columns.filter((c) => lk(c) !== "username");
+    const shown = others.filter((c) => (defaults[lk(c)] ?? "") !== "" || fillShown.has(lk(c))), rest = others.filter((c) => !shown.includes(c));
     // These parts redraw in place as you type, so the Ticket box appears the moment a value uses {ticket} and no box loses focus.
-    function drawHead() { const n = nFilled(); put(headEl, h("button", { class: "btn", "aria-expanded": String(defOpen), title: "A value for each column: new rows start with it, and Apply to rows writes it into the rows already there", onclick: () => { defOpen = !defOpen; keepNote = true; drawAll(); } }, (defOpen ? "▾ " : "▸ ") + "Column fill" + (n ? ` (${n})` : ""))); }
+    function drawHead() { const n = nFilled();
+      put(headEl, h("span", { class: "label" }, "Column fill"), h("span", { class: "hint" }, n ? `${n} value${n === 1 ? "" : "s"}` : ""), h("span", { class: "spacer" }),
+        h("button", { class: "btn", "aria-expanded": String(defOpen), title: "Show or hide this panel", onclick: () => { defOpen = !defOpen; keepNote = true; drawAll(); } }, defOpen ? "Hide" : "Show")); }
     function drawOnce() {
       const vars = templateVars(columns, defaults); onceEl.hidden = !vars.length;
       const usedIn = (v) => columns.filter((c) => [...String(defaults[lk(c)] ?? "").matchAll(/\{([^{}]+)\}/g)].some((m) => m[1].trim().toLowerCase() === v.toLowerCase()));
       put(onceEl, h("b", {}, "Enter once"),
-        h("div", { class: "ogrid" }, ...vars.flatMap((v) => { const u = usedIn(v), shown = u.slice(0, 3).join(", ") + (u.length > 3 ? ` +${u.length - 3} more` : "");
-          return [h("div", {}, h("div", { class: "mono", style: "font-size:12px" }, v), h("div", { class: "hint", style: "margin:0", title: u.join(", ") }, u.length ? "used in " + shown : "")),
+        h("div", { class: "ogrid" }, ...vars.flatMap((v) => { const u = usedIn(v), sh = u.slice(0, 3).join(", ") + (u.length > 3 ? ` +${u.length - 3} more` : "");
+          return [h("div", {}, h("div", { class: "mono", style: "font-size:12px" }, v), h("div", { class: "hint", style: "margin:0", title: u.join(", ") }, u.length ? "used in " + sh : "")),
             h("input", { class: "mono", value: tvars[v.toLowerCase()] || "", placeholder: "type a value", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; drawFoot(); } })]; })));
     }
     function drawFoot() {
       const vars = templateVars(columns, defaults), n = nFilled(), r = n ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))) : { values: [], emptyRefs: [] };
-      prevEl.classList.toggle("warnt", r.emptyRefs.length > 0);
-      prevEl.textContent = r.emptyRefs.length ? r.emptyRefs.map((e) => `${e.column} uses {${e.ref}}, but ${e.ref} has no fill value`).join(". ") + ". Rows can't be added until it has one."
-        : n ? "A new row gets: " + columns.map((c, k) => (r.values[k] !== "" ? `${c} = ${r.values[k]}` : null)).filter(Boolean).join(" · ") : "Give a column a value and new rows will start with it.";
+      if (r.emptyRefs.length) put(leftEl, h("span", { class: "hint warnt" }, r.emptyRefs.map((e) => `${e.column} uses {${e.ref}}, but ${e.ref} has no fill value`).join(". ") + ". Rows can't be added until it has one."));
+      else put(leftEl, n ? h("button", { type: "button", class: "linkbtn", "aria-expanded": String(previewOpen), onclick: () => { previewOpen = !previewOpen; drawFoot(); } }, (previewOpen ? "▾ " : "▸ ") + "Preview") : h("span", { class: "hint" }, "Give a column a value and new rows will start with it."));
+      prevBox.hidden = !(previewOpen && n && !r.emptyRefs.length);
+      put(prevBox, ...columns.flatMap((c, k) => (r.values[k] !== "" && r.values[k] != null ? [h("span", { class: "k" }, c), h("span", {}, r.values[k])] : [])));
       put(actsEl, n ? h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: applyEmpty, onchange: (e) => { applyEmpty = e.target.checked; } }), h("span", {}, "only empty cells")) : null,
         n ? h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyDefaults }, "Apply to rows") : null);
     }
-    const refresh = () => { drawHead(); drawOnce(); drawFoot(); };
-    refresh();
-    const others = columns.filter((c) => lk(c) !== "username");
-    return h("div", { class: "cfill", style: "margin-top:8px" }, headEl,
+    drawHead(); drawOnce(); drawFoot();
+    const showFill = (c) => { fillShown.add(lk(c)); keepNote = true; drawAll(); fillEl.querySelector(`input[aria-label="Fill value for ${c}"]`)?.focus(); };
+    const dropFill = (c) => { fillShown.delete(lk(c)); delete defaults[lk(c)]; keepNote = true; drawAll(); };
+    return h("div", {}, headEl,
       defOpen ? h("div", {}, onceEl,
         h("div", { class: "fgrid" },
           h("span", { class: "fl", title: "username" }, "username"),
           h("div", {}, unTa, h("div", { class: "line", style: "margin:4px 0 0" }, h("button", { class: "btn", onclick: doUsernames }, "Add as rows"), unCount)),
-          ...others.flatMap((c) => { const inp = h("input", { class: "mono", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, oninput: (e) => { setDefault(c, e.target.value); refresh(); } });
+          ...shown.flatMap((c) => { const inp = h("input", { class: "mono", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, oninput: (e) => { setDefault(c, e.target.value); drawHead(); drawOnce(); drawFoot(); } });
             const ins = insertMenu({ input: inp, columns: () => others.filter((o) => o !== c && (defaults[lk(o)] ?? "") !== ""), vars: () => templateVars(columns, defaults) });
-            return [h("span", { class: "fl", title: c }, c), h("div", { class: "fin" }, inp, ins)]; })),
-        h("div", { class: "ffoot" }, prevEl, actsEl)) : null);
+            return [h("span", { class: "fl", title: c }, c), h("div", { class: "fin" }, inp, ins, h("button", { type: "button", class: "btn ic", title: "Remove the fill for " + c, "aria-label": `Remove fill for ${c}`, onclick: () => dropFill(c) }, "✕"))]; }),
+          rest.length ? h("span", {}, "") : null,
+          rest.length ? h("select", { "aria-label": "Add a fill value for another column", style: "justify-self:start", onchange: (e) => { const c = e.target.value; if (c) showFill(c); } },
+            h("option", { value: "" }, `+ Add fill for… (${rest.length})`), ...rest.map((c) => h("option", { value: c }, c))) : null),
+        h("div", { class: "ffoot" }, leftEl, actsEl), prevBox) : null);
   }
+  function drawFill() { put(fillEl, defaultsPanel()); }
   function doUsernames() {
     const fv = fillRow(); if (!fv) return;
     const r = addUsernames(columns, rows, unTa.value, hasDefaults() ? fv : null);
@@ -299,8 +308,9 @@ export function createSaviyntCsvView() {
           h("button", { class: "btn ic", title: "Duplicate row", onclick: () => { rows.splice(i + 1, 0, [...r]); drawAll(); } }, "⧉"),
           h("button", { class: "btn ic", title: "Delete row", onclick: () => { rows.splice(i, 1); if (!rows.length) rows.push(columns.map(() => "")); drawAll(); } }, "✕"))))));
     put(gridEl,
-      h("div", { class: "head" }, h("span", { class: "label" }, `Rows (${rows.length})`), h("span", { class: "spacer" }),
+      h("div", { class: "head" }, h("span", { class: "label" }, `Rows (${rows.length})`), checkBadge, h("span", { class: "hint" }, checkHint), h("span", { class: "spacer" }),
         h("button", { class: "btn", onclick: () => { const fv = fillRow(); if (!fv) return; rows.push(fv); drawAll(); } }, "+ Add row")),
+      checkEl,
       pending ? h("div", { class: "banner warn", style: "margin-top:6px" }, h("div", {}, "The first row of what you pasted looks like column headers."),
         h("div", { class: "line", style: "margin-top:6px" },
           h("button", { class: "btn primary", onclick: () => { applyTable(gridToTable(pending.grid)); pending = null; drawAll(); } }, "Use as columns (replaces the grid)"),
@@ -317,15 +327,22 @@ export function createSaviyntCsvView() {
       h("div", { class: "hint", style: "margin-top:2px" }, "Type dates as yyyy-mm-dd — the file gets mm/dd/yyyy. Paste a block from Excel into any cell to fill several cells and rows."));
   }
 
+  // The checks live in the Rows header: a badge that expands to the list. Problems and warnings open it automatically.
+  const checkBadge = h("button", { type: "button", class: "chkbadge", onclick: () => { checksOpen = !checksVisible; drawCheck(lastRes); } }), checkHint = document.createTextNode("");
+  let lastRes = null, checksVisible = false;
   function drawCheck(res) {
+    lastRes = res;
     const lv = { bad: "⛔", warn: "⚠", info: "ℹ" }, order = { bad: 0, warn: 1, info: 2 };
-    const list = [...res.issues].sort((a, b) => order[a.level] - order[b.level]);
-    const shown = list.slice(0, 40);
-    if (!list.length) { put(checkEl, h("div", { class: "line", style: "margin:0" }, h("span", { class: "banner ok", style: "margin:0;padding:3px 10px" }, "✓ No problems found"), h("span", { class: "spacer" }), h("span", { class: "hint" }, `${res.counts.update} with username · ${res.counts.create} without`))); return; }
-    put(checkEl,
-      h("div", { class: "head" }, h("span", { class: "label" }, "Checks"), h("span", { class: "spacer" }),
-        h("span", { class: "hint" }, `${res.counts.update} with username · ${res.counts.create} without`)),
-      list.length ? shown.map((i) => h("div", { class: "chk " + i.level }, `${lv[i.level]} `, i.row != null ? h("b", {}, `Row ${i.row + 1}: `) : null, i.text)) : h("div", { class: "banner ok" }, "✓ No problems found"),
+    const list = [...res.issues].sort((a, b) => order[a.level] - order[b.level]), shown = list.slice(0, 40);
+    const n = (l) => list.filter((i) => i.level === l).length, bad = n("bad"), warn = n("warn"), info = n("info");
+    const level = bad ? "bad" : warn ? "warn" : info ? "info" : "ok";
+    checkBadge.className = "chkbadge " + level;
+    checkBadge.textContent = bad ? `⛔ ${bad} problem${bad === 1 ? "" : "s"}` : warn ? `⚠ ${warn} warning${warn === 1 ? "" : "s"}` : info ? `ℹ ${info} note${info === 1 ? "" : "s"}` : "✓ No problems";
+    checkBadge.title = list.length ? "Show or hide the checks" : "Nothing to flag";
+    checkHint.textContent = res.counts.update + res.counts.create ? `${res.counts.update} with username · ${res.counts.create} without` : "";
+    checksVisible = checksOpen == null ? !!(bad || warn) : checksOpen && list.length > 0;
+    checkBadge.setAttribute("aria-expanded", String(checksVisible)); checkEl.hidden = !checksVisible;
+    put(checkEl, ...shown.map((i) => h("div", { class: "chk " + i.level }, `${lv[i.level]} `, i.row != null ? h("b", {}, `Row ${i.row + 1}: `) : null, i.text)),
       list.length > shown.length ? h("div", { class: "hint" }, `…and ${list.length - shown.length} more`) : null);
   }
 
@@ -336,7 +353,6 @@ export function createSaviyntCsvView() {
     put(outEl,
       h("div", { class: "head" }, h("span", { class: "label" }, "CSV output")),
       h("pre", { style: "max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, preview),
-      fname.el,
       h("details", { class: "fopts", open: optsOpen ? "" : null, ontoggle: (e) => { optsOpen = e.target.open; } }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),
           h("select", { onchange: (e) => { eol = e.target.value; drawOut(); } }, [["\r\n", "Windows (CRLF)"], ["\n", "Unix (LF)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === eol) o.selected = true; return o; })),
@@ -355,14 +371,14 @@ export function createSaviyntCsvView() {
       const bad = res.byRow[i]?.some((x) => x.level === "bad"), warn = res.byRow[i]?.some((x) => x.level === "warn"), m = res.modes[i];
       b.className = "mode " + (m || "empty"); b.textContent = (m == null ? "Empty" : m === "update" ? "Update / create" : "Create new") + (bad ? " ⛔" : warn ? " ⚠" : ""); });
   }
-  function drawAll() { if (!keepNote) { if (undoSnap) status.clear(); importNote = null; undoSnap = null; } keepNote = false; const res = runCheck(); drawBar(); drawCols(); drawGrid(res); drawCheck(res); drawOut(); }
+  function drawAll() { if (!keepNote) { if (undoSnap) status.clear(); importNote = null; undoSnap = null; } keepNote = false; const res = runCheck(); drawBar(); drawCols(); drawFill(); drawGrid(res); drawCheck(res); drawOut(); }
 
   const savedSets = createSavedList("saviynt-csv", "Sets and templates", loadSet);
   savedSets.onChange((texts) => { savedTexts = texts; if (colsEl.isConnected) drawCols(); });
   altArrowMove(colsEl, (rid, d) => moveCol(Number(rid), d, d < 0 ? "left" : "right"), ["ArrowLeft", "ArrowRight"]);
   // Dragging a file over the page shows a drop area across the columns and rows panels; dropping loads it into the import box (opened if closed).
   const dropZone = h("div", { class: "dropzone" }, h("div", { class: "big" }, "Drop CSV here"), h("div", { class: "hint" }, "It imports straight away, or asks whether to replace or add if the table already has rows"));
-  const dropWrap = h("div", { class: "dropwrap" }, colsEl, gridEl, dropZone);
+  const dropWrap = h("div", { class: "dropwrap" }, colsEl, fillEl, gridEl, dropZone);
   let depth = 0;
   const isFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files") && root.offsetParent !== null;   // only while this view is showing
   const over = (on) => dropWrap.classList.toggle("over", on);
@@ -370,7 +386,7 @@ export function createSaviyntCsvView() {
   document.addEventListener("dragover", (e) => { if (isFiles(e)) e.preventDefault(); });
   document.addEventListener("dragleave", (e) => { if (isFiles(e) && --depth <= 0) { depth = 0; over(false); } });
   document.addEventListener("drop", async (e) => { if (!isFiles(e)) return; e.preventDefault(); depth = 0; over(false); const f = e.dataTransfer.files[0]; if (f) await readFile(f); });
-  root.append(barEl, dropWrap, checkEl, outEl);
+  root.append(barEl, dropWrap, outEl);
   const itemsList = createItemsList();
   root.rail = { label: "My sets and templates", saved: [savedSets.el, itemsList.el], saveCopy: (t, n) => savedSets.save(t, n), snippets: CSV_SNIPPETS.map((s) => ({ name: s.name, text: s.text, load: () => loadSet(s.text) })) };
   drawAll();

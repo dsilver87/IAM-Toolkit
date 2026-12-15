@@ -3,8 +3,7 @@ import { shiftDate, isoLocal } from "./lib/template.js";
 import { loadItems, addItem, removeItem } from "./fillitems.js";
 import { itemEditor } from "./fillitemsui.js";
 
-const DATES = [["Today", "{today}"], ["Today + 7 days", "{today+7d}"], ["Today + 30 days", "{today+30d}"], ["Today + 60 days", "{today+60d}"], ["Today + 90 days", "{today+90d}"],
-  ["Today + 3 months", "{today+3m}"], ["Today + 6 months", "{today+6m}"], ["Today + 1 year", "{today+1y}"]];
+const DATES = [["Today", "{today}"], ["+30 days", "{today+30d}"], ["+60 days", "{today+60d}"], ["+90 days", "{today+90d}"]];
 const UNIT = { d: "days", m: "months", y: "years" };
 const preview = (tok, now) => { const m = /^\{today(?:([+-])(\d+)([dmy]))?\}$/.exec(tok); return isoLocal(m && m[1] ? shiftDate(now, m[1], Number(m[2]), m[3]) : now); };
 
@@ -26,7 +25,7 @@ export function insertMenu({ input, columns, vars }) {
 
   async function open() {
     close(); const now = new Date(), items = await loadItems();
-    const customRow = h("div", { class: "imform", hidden: true });
+    const customRow = h("div", { class: "imform" });
     const sign = h("select", { "aria-label": "Plus or minus" }, h("option", { value: "+" }, "+"), h("option", { value: "-" }, "−"));
     const num = h("input", { type: "number", min: "0", value: "1", style: "width:64px", "aria-label": "How many" });
     const unit = h("select", { "aria-label": "Unit" }, ...Object.entries(UNIT).map(([k, v]) => h("option", { value: k }, v)));
@@ -57,8 +56,7 @@ export function insertMenu({ input, columns, vars }) {
     const toggle = (row, focusEl) => () => { row.hidden = !row.hidden; if (!row.hidden) focusEl.focus(); };
     const cols = columns(), vs = vars();
     pop = h("div", { class: "imenu", role: "menu" },
-      head("Dates"), ...DATES.map(([l, t]) => item(l, preview(t, now), () => insert(t))),
-      item("Custom date…", "", toggle(customRow, num)), customRow,
+      head("Dates"), h("div", { class: "imchips" }, ...DATES.map(([l, t]) => h("button", { type: "button", class: "imchip", role: "menuitem", title: preview(t, now), onclick: () => insert(t) }, l))), customRow,
       cols.length ? head("Another column") : null, ...cols.map((c) => item(c, `{${c}}`, () => insert(`{${c}}`))),
       head("Typed value"), ...vs.map((v) => item(v, `{${v}}`, () => insert(`{${v}}`))), item("New value…", "", toggle(newVal, nv)), newVal,
       head("My items"), ...items.map((it) => { const row = h("div", { class: "imi2" },

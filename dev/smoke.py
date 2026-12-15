@@ -1,7 +1,7 @@
 """UI smoke test: loads the unpacked extension in headless Chrome, visits every tab/sub-tab in dark and light,
 checks drafts, examples and the time zone picker, and fails on any console/page error.
 Usage: python3 dev/smoke.py [--shots DIR]   (needs: pip install playwright; a Chrome/Chromium binary)"""
-import asyncio, os, shutil, sys, tempfile
+import asyncio, re, os, shutil, sys, tempfile
 from playwright.async_api import async_playwright
 EXT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CHROME = next((p for p in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser") if os.path.exists(p)), None)
@@ -243,7 +243,7 @@ async def main():
         check(await pg.locator(".dropzone").is_visible(), "CSV import: dragging a file over the page shows the drop area")
         await pg.dispatch_event("main .dropwrap .panel >> nth=1", "drop", {"dataTransfer": dt}); await pg.wait_for_timeout(250)
         check(not await pg.locator(".dropzone").is_visible() and await pg.locator("main textarea").count() == 2, "CSV import: dropping onto a table with rows opens the import box with the file")
-        async with pg.expect_download() as dl: await pg.locator("button", has_text="Download .csv").click()
+        async with pg.expect_download() as dl: await pg.locator("button", has_text=re.compile(r"^Download$")).click()
         check((await dl.value).suggested_filename == "smoke_users-updated.csv", "CSV import: the download is named after the imported file")
         # CSV: clear all columns (with Undo) and named column sets
         await tool(pg, "User import CSV", "Saviynt"); await pg.wait_for_timeout(150)
@@ -278,7 +278,8 @@ async def main():
         addbox = pg.locator("main input[placeholder^='Add a column']")
         for c in ["username", "statuskey", "enddate", "comments", "customproperty60", "customproperty65"]:
             await addbox.fill(c); await addbox.press("Enter"); await pg.wait_for_timeout(60)
-        if not await pg.locator('main input[aria-label="Fill value for enddate"]').count(): await pg.locator("main button", has_text="Column fill").first.click(); await pg.wait_for_timeout(100)
+        for _c in ["enddate", "comments", "customproperty60", "customproperty65"]:
+            if not await pg.locator(f'main input[aria-label="Fill value for {_c}"]').count(): await pg.locator('main select[aria-label="Add a fill value for another column"]').select_option(_c); await pg.wait_for_timeout(80)
         await pg.locator('main input[aria-label="Fill value for enddate"]').fill("{today+60}")
         await pg.locator('main input[aria-label="Fill value for comments"]').fill("User Terminated By - {ticket} - Extending access due to TA/TB split until {enddate}")
         await pg.locator('main input[aria-label="Fill value for customproperty60"]').fill("{ticket} again")
@@ -306,15 +307,16 @@ async def main():
         await pg.locator("#csv-setname").fill("Plain Only"); await pg.locator("main label", has_text="Include fill values").locator("input").uncheck(); await pg.locator("#csv-setname").press("Enter"); await pg.wait_for_timeout(250)
         opts = await pg.locator('main select[aria-label="Load a saved set or template"] option').all_inner_texts()
         check(any("Plain Only" in o and "template" not in o for o in opts) and any("TA TB Extension" in o and "(template)" in o for o in opts), f"Column fill: a template is tagged and a plain set isn't ({opts[-3:]})")
-        cp60 = pg.locator('main input[aria-label="Fill value for customproperty60"]'); ins60 = pg.locator('main .fin:has(input[aria-label="Fill value for customproperty60"]) button')
+        cp60 = pg.locator('main input[aria-label="Fill value for customproperty60"]'); ins60 = pg.locator('main .fin:has(input[aria-label="Fill value for customproperty60"]) button:not(.ic)')
+        if not await cp60.count(): await pg.locator('main select[aria-label="Add a fill value for another column"]').select_option("customproperty60"); await pg.wait_for_timeout(80)
         await cp60.fill(""); await ins60.click(); await pg.wait_for_timeout(150)
         mt = await pg.locator(".imenu").inner_text()
         import re as _re
-        check("Today + 3 months" in mt and "another column" in mt.lower() and "typed value" in mt.lower() and _re.search(r"\d{4}-\d{2}-\d{2}", mt) is not None, "Insert menu: lists dates with their actual date")
-        await pg.locator(".imenu .imi", has_text="Today + 3 months").click(); await pg.wait_for_timeout(100)
-        check(await cp60.input_value() == "{today+3m}" and await pg.locator(".imenu").count() == 0, "Insert menu: picking a date inserts the placeholder and closes")
-        await ins60.click(); await pg.locator(".imenu .imi", has_text="Custom date").click(); await pg.locator('.imenu input[aria-label="How many"]').fill("2"); await pg.locator('.imenu select[aria-label="Unit"]').select_option("y"); await pg.locator(".imenu .imform button", has_text="Insert").first.click(); await pg.wait_for_timeout(100)
-        check(await cp60.input_value() == "{today+3m}{today+2y}", f"Insert menu: custom date inserts at the cursor ({await cp60.input_value()})")
+        check("+90 days" in mt and "another column" in mt.lower() and "typed value" in mt.lower() and _re.search(r"\d{4}-\d{2}-\d{2}", mt) is not None, "Insert menu: lists dates with their actual date")
+        await pg.locator(".imenu .imchip", has_text="+90 days").click(); await pg.wait_for_timeout(100)
+        check(await cp60.input_value() == "{today+90d}" and await pg.locator(".imenu").count() == 0, "Insert menu: picking a date inserts the placeholder and closes")
+        await ins60.click(); await pg.locator('.imenu input[aria-label="How many"]').fill("2"); await pg.locator('.imenu select[aria-label="Unit"]').select_option("y"); await pg.locator(".imenu .imform button", has_text="Insert").first.click(); await pg.wait_for_timeout(100)
+        check(await cp60.input_value() == "{today+90d}{today+2y}", f"Insert menu: custom date inserts at the cursor ({await cp60.input_value()})")
         await cp60.fill(""); await ins60.click(); await pg.locator(".imenu .imi", has_text="New value").click()
         long_txt = "User Terminated By - {ticket} - Extending access due to TA/TB split until {enddate}"
         await pg.locator('.imenu input[aria-label="Name of the new value"]').fill(long_txt); await pg.locator('.imenu input[aria-label="Name of the new value"]').press("Enter"); await pg.wait_for_timeout(100)
