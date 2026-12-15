@@ -62,6 +62,7 @@ export function createSaviyntCsvView() {
     if (!r.add.length && !r.unknown.length) addInput.value = "";
     status.show(bits.join(". "), { kind: r.unknown.length && !r.add.length ? "bad" : undefined, ttl: 5000 });
   }
+  const clearCol = (k) => { undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName, editing }; rows.forEach((r) => { r[k] = ""; }); keepNote = true; drawAll(); status.show(`Cleared the ${columns[k]} column`, { undo: undoImport }); };
   const removeCol = (k) => { columns.splice(k, 1); rows.forEach((r) => r.splice(k, 1)); drawAll(); };
   const moveColTo = (from, to) => { columns.splice(0, columns.length, ...moveIndex(columns, from, to)); rows.forEach((r, ix) => { rows[ix] = moveIndex(r, from, to); }); drawAll(); };
   const moveCol = (k, d, act) => { const j = k + d; if (j < 0 || j >= columns.length) return; moveColTo(k, j); focusRow(colsEl, j, act); };
@@ -104,13 +105,13 @@ export function createSaviyntCsvView() {
   // Remove every column (and the values in them); Undo brings the table back.
   function clearColumns() {
     if (!columns.length) return;
-    undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName };
+    undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName, editing };
     columns = []; rows = [[]]; defaults = {}; tvars = {}; fillShown = new Set(); editing = null; keepNote = true; pending = null;
     drawAll(); status.show("Cleared all columns", { undo: undoImport });
   }
   function loadSet(text) {
+    undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName, editing };
     editing = null;
-    undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName };
     const set = parseSet(text); tvars = {}; columns = set.columns; defaults = set.defaults; fillShown = new Set(); defOpen = hasDefaults();
     rows = [(hasDefaults() && fillRow(true)) || columns.map(() => "")]; keepNote = true; pending = null;
     drawAll(); status.show(hasDefaults() && templateVars(columns, defaults).some((n) => !tvars[n.toLowerCase()]) ? `Template loaded. Enter ${templateVars(columns, defaults).join(", ")}, then add usernames` : hasDefaults() ? "Template loaded" : "Column set loaded", { undo: undoImport });
@@ -207,7 +208,7 @@ export function createSaviyntCsvView() {
   // Column fill: a value per column, filled into every new row. Typed values ({ticket}) are asked for once, at the top. Usernames are pasted here too.
   const unCount = h("span", { class: "hint" });
   const unList = () => { const seen = new Set(); return unTa.value.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())); };
-  const updUn = () => { const n = unList().length; unCount.textContent = n ? `${n} username${n === 1 ? "" : "s"}, duplicates skipped` : "Adds a username column if there isn't one"; };
+  const updUn = () => { const n = unList().length; unCount.textContent = n ? `${n} username${n === 1 ? "" : "s"}, duplicates skipped` : "Adds a username column if there isn't one."; };
   unTa.addEventListener("input", updUn); updUn();
   function defaultsPanel() {
     const headEl = h("div", { class: "head" }), onceEl = h("div", { class: "once" }), leftEl = h("div", { class: "fleft" }), actsEl = h("span", { class: "acts" }), prevBox = h("div", { class: "pvbox" });
@@ -229,7 +230,7 @@ export function createSaviyntCsvView() {
     function drawFoot() {
       const vars = templateVars(columns, defaults), n = nFilled(), r = n ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))) : { values: [], emptyRefs: [] };
       if (r.emptyRefs.length) put(leftEl, h("span", { class: "hint warnt" }, r.emptyRefs.map((e) => `${e.column} uses {${e.ref}}, but ${e.ref} has no fill value`).join(". ") + ". Rows can't be added until it has one."));
-      else put(leftEl, n ? h("button", { type: "button", class: "linkbtn", "aria-expanded": String(previewOpen), onclick: () => { previewOpen = !previewOpen; drawFoot(); } }, (previewOpen ? "▾ " : "▸ ") + "Preview") : h("span", { class: "hint" }, "Give a column a value and new rows will start with it."));
+      else put(leftEl, n ? h("button", { type: "button", class: "linkbtn", "aria-expanded": String(previewOpen), onclick: () => { previewOpen = !previewOpen; drawFoot(); } }, (previewOpen ? "▾ " : "▸ ") + "Preview") : h("span", { class: "hint" }, "Give a column a value and new rows start with it."));
       prevBox.hidden = !(previewOpen && n && !r.emptyRefs.length);
       put(prevBox, ...columns.flatMap((c, k) => (r.values[k] !== "" && r.values[k] != null ? [h("span", { class: "k" }, c), h("span", {}, r.values[k])] : [])));
       put(actsEl, n ? h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: applyEmpty, onchange: (e) => { applyEmpty = e.target.checked; } }), h("span", {}, "only empty cells")) : null,
@@ -272,7 +273,7 @@ export function createSaviyntCsvView() {
   function importText(text, name, mode, order = "mdy", keep = null) {
     const grid = parseCsv(text), t = gridToTable(grid, order);
     if (!t.columns.length) return;
-    const snap = keep || { columns: [...columns], rows: rows.map((r) => [...r]), name: importName };
+    const snap = keep || { columns: [...columns], rows: rows.map((r) => [...r]), name: importName, editing };
     if (keep) { columns = [...keep.columns]; rows = keep.rows.map((r) => [...r]); importName = keep.name; }
     const tidy = tidyHeaders(t.columns), parts = [];
     if (mode === "add" && hasData()) {
@@ -297,7 +298,7 @@ export function createSaviyntCsvView() {
     drawAll();
   }
   const doImport = (mode) => { if (importTa.value.trim()) importText(importTa.value, pendingName, mode); };
-  function undoImport() { if (!undoSnap) return; ({ columns, rows } = { columns: [...undoSnap.columns], rows: undoSnap.rows.map((r) => [...r]) }); importName = undoSnap.name; importNote = null; undoSnap = null; keepNote = false; drawAll(); status.show("Undone", { kind: "neu", ttl: 2000 }); }
+  function undoImport() { if (!undoSnap) return; ({ columns, rows } = { columns: [...undoSnap.columns], rows: undoSnap.rows.map((r) => [...r]) }); importName = undoSnap.name; editing = undoSnap.editing || null; importNote = null; undoSnap = null; keepNote = false; drawAll(); status.show("Undone", { kind: "neu", ttl: 2000 }); }
   const reread = (order) => { const n = importNote; if (n && undoSnap) importText(n.redo.text, n.redo.name, n.redo.mode, order, undoSnap); };
 
   function pasteData(grid, r, k) {
@@ -320,7 +321,7 @@ export function createSaviyntCsvView() {
     const badge = (i) => { const m = res.modes[i], bad = res.byRow[i]?.some((x) => x.level === "bad"), warn = res.byRow[i]?.some((x) => x.level === "warn");
       return h("span", { class: "mode " + (m || "empty"), title: m == null ? "Empty row — left out of the file" : m === "update" ? "Has a username: updates that user, or creates it with that username if it doesn't exist yet" : "No username: always creates a new user" }, m == null ? "Empty" : m === "update" ? "Update / create" : "Create new", bad ? " ⛔" : warn ? " ⚠" : ""); };
     const table = h("table", { class: "csvt" },
-      h("thead", {}, h("tr", {}, h("th", {}, ""), columns.map((c, k) => h("th", { style: `min-width:${Math.min(44, Math.max(14, c.length + 2, ...rows.map((r) => String(r[k] ?? "").length + 2)))}ch` }, c)), h("th", {}, ""))),
+      h("thead", {}, h("tr", {}, h("th", {}, ""), columns.map((c, k) => h("th", { style: `min-width:${Math.min(44, Math.max(14, c.length + 2, ...rows.map((r) => String(r[k] ?? "").length + 2)))}ch` }, c, h("button", { type: "button", class: "clrcol", title: `Clear the ${c} column`, "aria-label": `Clear the ${c} column`, onclick: () => clearCol(k) }, "⌫"))), h("th", {}, ""))),
       h("tbody", {}, rows.map((r, i) => h("tr", {},
         h("td", {}, badge(i)),
         columns.map((_, k) => { const inp = h("input", { class: "mono", value: r[k] ?? "", spellcheck: "false", "aria-label": `${columns[k]} row ${i + 1}`, title: String(r[k] ?? "").length > 24 ? r[k] : "" }); suggestRef(inp, columns[k]);

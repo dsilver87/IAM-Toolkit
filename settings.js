@@ -24,7 +24,7 @@ const TEMPLATE = `
   <section class="grp">
     <h4>Backup</h4>
     <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
-    <p class="sub" data-bkmsg>Backup covers saved items and the theme. Saved items live only in this browser profile.</p>
+    <p class="sub" data-bkmsg>Backup covers saved items, Reference tables dropdown orders and the theme. Saved items live only in this browser profile.</p>
   </section>
   <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div>`;
 
@@ -63,7 +63,7 @@ export async function renderSettings(root, { onDone } = {}) {
   });
   const msg = (t) => { $("[data-bkmsg]").textContent = t; };
   $("[data-export]").addEventListener("click", async () => {
-    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme") }, chrome.runtime.getManifest().version);
+    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     a.download = `iam-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); msg("Backup downloaded.");
   });
@@ -74,6 +74,7 @@ export async function renderSettings(root, { onDone } = {}) {
     if (!r.ok) { msg(r.error); return; }
     const m = mergeSaved(await load(), r.savedRules);
     await chrome.storage.local.set({ savedRules: m.list });
+    if (r.settings.refOrder) { try { const cur = (await chrome.storage.local.get("refOrder")).refOrder || {}; await chrome.storage.local.set({ refOrder: { ...cur, ...r.settings.refOrder } }); } catch {} }
     if (r.settings.theme) { localStorage.setItem("theme", r.settings.theme); document.documentElement.setAttribute("data-theme", r.settings.theme); $("#setTheme").value = r.settings.theme; }
     msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();

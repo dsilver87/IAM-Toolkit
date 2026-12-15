@@ -39,7 +39,7 @@ function rowActions(list, i, id, redraw, make, remap, snap) {
   return [
     h("button", { class: "btn ic", title: "Move up (Alt+↑)", "data-act": "up", disabled: i === 0, onclick: (e) => moveRow(list, id, -1, redraw, remap, e.currentTarget.closest(".panel"), "up", snap) }, "↑"),
     h("button", { class: "btn ic", title: "Move down (Alt+↓)", "data-act": "down", disabled: i === list.length - 1, onclick: (e) => moveRow(list, id, 1, redraw, remap, e.currentTarget.closest(".panel"), "down", snap) }, "↓"),
-    h("button", { class: "btn ic", title: "Insert below", onclick: () => { const n = list.slice(); n.splice(idx() + 1, 0, make()); applyList(list, n, remap, snap); redraw(); } }, "＋"),
+    h("button", { class: "btn ic", title: "Insert below", onclick: () => { const n = list.slice(); n.splice(idx() + 1, 0, make()); applyList(list, n, remap, snap); redraw(); } }, "+"),
     h("button", { class: "btn ic", title: "Delete", onclick: () => { applyList(list, list.filter((r) => !same(r.id, id)), remap, snap); redraw(); } }, "✕"),
   ];
 }
@@ -163,7 +163,7 @@ export function createGraphBatchView() {
   }
   function drawRows() {
     rowsEl.replaceChildren(h("div", { class: "head" }, h("span", { class: "label" }, "Batch requests"), h("span", { class: "spacer" }),
-      h("button", { class: "btn", onclick: () => { undoB.snap(); rows.push(newBatchRow()); drawRows(); } }, "＋ Add request")),
+      h("button", { class: "btn", onclick: () => { undoB.snap(); rows.push(newBatchRow()); drawRows(); } }, "+ Add request")),
       ...rows.map((row, i) => {
         const upd = (patch, rr = false) => { undoB.snap("u:" + row.id); Object.assign(row, patch); rr ? drawRows() : drawOut(); };
         const deps = [["", "no dependsOn"], ...rows.map((r, k) => [String(k + 1), `after #${k + 1}`]).filter((_, k) => k !== i)];
@@ -236,7 +236,7 @@ export function createGraphBatchView() {
   rootB.rail = { label: "Saved items", saved: [savedB.el], saveCopy: (t, n) => savedB.save(t, n),
     snippets: GRAPH_BATCH_SNIPPETS.map((s) => ({ name: s.name, text: buildBatchPayload(s.rows.map((r) => newBatchRow(r))).json, preview: s.rows.map((r) => `${r.method || "GET"} ${r.url}`).join("\n"),
       load: () => { undoB.snap(); rows = s.rows.map((r) => newBatchRow(r)); drawRows(); statusB.show("Loaded " + s.name, { kind: "neu", ttl: 2500 }); } })) };
-  rootB.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: () => { importBox.hidden = !importBox.hidden; if (!importBox.hidden) importTa.focus(); } }, "Import existing batch…"), h("button", { class: "btn", onclick: () => { bulkBox.hidden = !bulkBox.hidden; if (!bulkBox.hidden) bulkListTa.focus(); } }, "Repeat for a list…"), undoB.el, statusB.el, h("span", { class: "spacer" }),
+  rootB.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: () => { importBox.hidden = !importBox.hidden; if (!importBox.hidden) importTa.focus(); } }, "Import existing batch…"), h("button", { class: "btn", onclick: () => { bulkBox.hidden = !bulkBox.hidden; if (!bulkBox.hidden) bulkListTa.focus(); } }, "Repeat for a list…"), h("button", { class: "btn", title: "Remove every request (Undo brings them back)", onclick: () => { undoB.snap(); rows = [newBatchRow()]; drawRows(); } }, "Clear all"), undoB.el, statusB.el, h("span", { class: "spacer" }),
     h("button", { class: "btn", onclick: () => { savedB.save(outPre.dataset.json || ""); statusB.show("Saved", { kind: "neu", ttl: 2000 }); } }, "Save"), copyButton(statusB, () => outPre.dataset.json || "", { title: "Copy the batch payload" }));
   return rootB;
 }

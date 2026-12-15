@@ -90,7 +90,7 @@ export function createEncodeView() {
     return dir === "encode" ? urlEncode(input, urlMode) : urlDecode(input, { plusAsSpace });
   }
   const swapBtn = h("button", { class: "btn", title: "Use the result as the new input and flip direction", onclick: () => { input = last; ta.value = last; dir = dir === "encode" ? "decode" : "encode"; drawOpts(); drawOut(); } }, "⇅ Swap");
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, swapBtn, status.el, h("span", { class: "spacer" }), copyBtn(status, () => last));
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, swapBtn, h("button", { class: "btn", onclick: () => { input = ""; ta.value = ""; drawOut(); ta.focus(); } }, "Clear"), status.el, h("span", { class: "spacer" }), copyBtn(status, () => last));
   function drawOut() {
     const r = compute(); last = r.text || ""; swapBtn.disabled = !last;
     put(outEl, 
@@ -147,6 +147,7 @@ export function createDiffView() {
   const status = createStatus();
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" },
     h("button", { class: "btn", onclick: () => { [a, b] = [b, a]; taA.value = a; taB.value = b; drawOut(); } }, "⇅ Swap"),
+    h("button", { class: "btn", onclick: () => { a = ""; b = ""; taA.value = ""; taB.value = ""; drawOut(); taA.focus(); } }, "Clear"),
     status.el, h("span", { class: "spacer" }), copyBtn(status, () => diffText, "Copy the diff"));
   function drawOut() {
     diffText = "";
@@ -186,7 +187,7 @@ export function createJsonView() {
 
   const status = createStatus();
   const useBtn = h("button", { class: "btn", title: "Replace the input with the result", onclick: () => { if (!last) return; input = last; ta.value = last; drawOut(); } }, "Use as input");
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, useBtn, status.el, h("span", { class: "spacer" }), copyBtn(status, () => last));
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, useBtn, h("button", { class: "btn", onclick: () => { input = ""; ta.value = ""; drawOut(); ta.focus(); } }, "Clear"), status.el, h("span", { class: "spacer" }), copyBtn(status, () => last));
   function drawOut() {
     last = ""; useBtn.disabled = true;
     if (input.trim() === "") { put(outEl, h("div", { class: "hint" }, "Paste some JSON above to format, minify or validate it.")); return; }

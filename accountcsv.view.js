@@ -10,9 +10,9 @@ import { suggestRef } from "./refsuggest.js";
 import { endpointRank } from "./lib/reference.js";
 import { FIXED_COLUMNS, DEFAULT_COLUMNS, STATUS_VALUES, STATUS_LABELS, OWNER_TYPES, OPERATIONS, OWNER_RANKS, headerFor, labelFor, isEntitlement, entKey, customKey, sortColumns, parseAccountGrid, checkAccounts, buildAccountCsv, addUsernameRows, generatedFileName } from "./lib/accountcsv.js";
 
-// Endpoint names from the References page, with each key alongside; a typed number finds the endpoint with that key.
+// Endpoint names from the Reference tables page, with each key alongside; a typed number finds the endpoint with that key.
 const suggestEndpoint = (inp) => attachSuggest(inp, () => refCache.endpoints, { rank: (typed, list) => endpointRank(typed, list), hint: (n) => { const e = refCache.endpoints.find((x) => x.name === n); return e ? (e.system ? e.system + " · " : "") + "key " + e.key : ""; },
-  footer: { label: "Manage endpoints…", empty: "No endpoints saved yet. Add them in References…", onClick: () => openReferenceAt("endpoints") } });
+  footer: { label: "Manage endpoints…", empty: "No endpoints saved yet. Add them in Reference tables…", onClick: () => openReferenceAt("endpoints") } });
 const withEndpoint = (k, inp) => { if (k === "endpoint") suggestEndpoint(inp); else suggestRef(inp, k); return inp; };
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const SELECTS = { status: STATUS_VALUES.map((v) => [v, STATUS_LABELS[v] || v]), ownertype: OWNER_TYPES.map((v) => [v, v]), operation: OPERATIONS.map((v) => [v, v]), ownerrank: OWNER_RANKS.map((v) => [v, v === "26" ? "26 - Primary certifier" : v === "27" ? "27 - Secondary certifier" : v]) };
@@ -51,6 +51,7 @@ export function createAccountCsvView() {
   // Columns: keep them in Saviynt's order, whatever order they were added in.
   function setColumns(next) { const sorted = sortColumns(next), map = sorted.map((k) => columns.indexOf(k)); rows = rows.map((r) => map.map((i) => (i < 0 ? "" : r[i]))); columns = sorted; }
   const addCol = (k) => { if (!k || columns.includes(k)) return; setColumns([...columns, k]); drawAll(); };
+  const clearCol = (k) => { snap(); const i = columns.indexOf(k); rows = rows.map((r) => r.map((v, j) => (j === i ? "" : v))); drawAll(); status.show(`Cleared the ${headerFor(k, style)} column`, { undo, ttl: 6000 }); };
   const removeCol = (k) => { snap(); const keep = columns.filter((c) => c !== k); const map = keep.map((c) => columns.indexOf(c)); rows = rows.map((r) => map.map((i) => r[i])); columns = keep; if (!rows.length) rows = [columns.map(() => "")]; drawAll(); status.show(`Removed ${headerFor(k, style)}`, { undo, ttl: 6000 }); };
 
   async function readFile(file) {
@@ -134,7 +135,7 @@ export function createAccountCsvView() {
     return h("td", {}, inp);
   }
   function drawGrid() {
-    const table = h("table", { class: "csvt" }, h("thead", {}, h("tr", {}, columns.map((k) => h("th", {}, headerFor(k, style))), h("th", {}, ""))),
+    const table = h("table", { class: "csvt" }, h("thead", {}, h("tr", {}, columns.map((k) => h("th", {}, headerFor(k, style), h("button", { type: "button", class: "clrcol", title: `Clear the ${headerFor(k, style)} column`, "aria-label": `Clear the ${headerFor(k, style)} column`, onclick: () => clearCol(k) }, "⌫"))), h("th", {}, ""))),
       h("tbody", {}, rows.map((r, i) => h("tr", {}, columns.map((key, k) => cell(k, i, key)),
         h("td", { class: "ra" },
           h("button", { class: "btn ic", title: "Duplicate row", "aria-label": `Duplicate row ${i + 1}`, onclick: () => { rows.splice(i + 1, 0, [...r]); drawAll(); } }, "⧉"),

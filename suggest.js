@@ -41,7 +41,10 @@ export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc =
   }, true);
   const onScroll = (e) => { if (e.target !== pop && !pop.contains(e.target)) close(); }; // scrolling the list itself, or arrowing through it, keeps it open
   window.addEventListener("scroll", onScroll, true); window.addEventListener("resize", close);
-  const mo = new MutationObserver(() => { if (!inp.isConnected) { pop.remove(); mo.disconnect(); window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", close); } });
+  // Coming back to the window or tab: the box keeps its focus but the list was closed when the window lost it, so open it again.
+  const back = () => { if (document.activeElement === inp && pop.hidden && !document.hidden) open(); };
+  window.addEventListener("focus", back); document.addEventListener("visibilitychange", back);
+  const mo = new MutationObserver(() => { if (!inp.isConnected) { pop.remove(); mo.disconnect(); window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", close); window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); } });
   mo.observe(document.body, { childList: true, subtree: true });
   return inp;
 }

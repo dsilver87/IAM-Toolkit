@@ -1,11 +1,27 @@
 // Storage for the Reference page: entries live in the saved-items list ("savedRules") under the kinds in lib/reference.js.
 import { SECTIONS, TABLE_KIND, ROW_KIND, toEntry, fromSaved, validate, mergeEntries, mine, parseTable, tableEntry, validateTable, customSection, normBinds, readEntry, normCols } from "./lib/reference.js";
-const KEY = "savedRules";
+const KEY = "savedRules", OKEY = "refOrder";
 const all = async () => { try { return (await chrome.storage.local.get(KEY))[KEY] || []; } catch { return []; } };
 const put = async (l) => { try { await chrome.storage.local.set({ [KEY]: l }); } catch {} };
 const sectionsOf = (l) => [...SECTIONS, ...l.filter((x) => x.kind === TABLE_KIND).map(parseTable).filter(Boolean).map(customSection)];
 const sec = async (id) => sectionsOf(await all()).find((s) => s.id === id);
 
+// Dropdown order per table: "listed" (the order of the table, reorderable) or "az". Stored by table id.
+const orders = async () => { try { return (await chrome.storage.local.get(OKEY))[OKEY] || {}; } catch { return {}; } };
+export async function loadOrder(id) { return (await orders())[id] === "az" ? "az" : "listed"; }
+export async function setOrder(id, mode) { try { await chrome.storage.local.set({ [OKEY]: { ...(await orders()), [id]: mode === "az" ? "az" : "listed" } }); } catch {} }
+// Move an entry up (-1) or down (1) within its table, in the listed order.
+export async function moveRef(id, e, dir) {
+  const s = await sec(id), l = await all(), at = l.map((x, i) => (mine(s)(x) ? i : -1)).filter((i) => i >= 0), pos = at.findIndex((i) => { const r = readEntry(s, l[i]) || {}; return r.name === e.name && r.key === e.key; }), j = pos + dir;
+  if (pos < 0 || j < 0 || j >= at.length) return; [l[at[pos]], l[at[j]]] = [l[at[j]], l[at[pos]]]; await put(l);
+}
+// Drop an entry before or after another one, in the listed order.
+export async function moveRefTo(id, e, target, before) {
+  const s = await sec(id), l = await all(), at = l.map((x, i) => (mine(s)(x) ? i : -1)).filter((i) => i >= 0), items = at.map((i) => l[i]);
+  const at2 = (r) => items.findIndex((x) => { const y = readEntry(s, x) || {}; return y.name === r.name && y.key === r.key; }), from = at2(e); let to = at2(target);
+  if (from < 0 || to < 0 || from === to) return; const [it] = items.splice(from, 1); to = at2(target) ; items.splice(before ? to : to + 1, 0, it);
+  at.forEach((i, n) => { l[i] = items[n]; }); await put(l);
+}
 export async function loadSections() { return sectionsOf(await all()); }
 export async function loadRef(id) { const s = await sec(id); return s ? (await all()).filter(mine(s)).map((x) => readEntry(s, x)).filter(Boolean) : []; }
 export async function countRef() { const l = await all(); return Object.fromEntries(sectionsOf(l).map((s) => [s.id, l.filter(mine(s)).length])); }
@@ -55,13 +71,13 @@ async function migrate() {
 export const refCache = { endpoints: [], employeetypes: [], cprops: [], tables: [] };
 const fill = async () => {
   await migrate();
-  const l = await all(), secs = sectionsOf(l), tables = [], cprops = [];
-  for (const s of secs) { const rows = l.filter(mine(s)).map((x) => readEntry(s, x)).filter(Boolean); if (!s.custom) refCache[s.id] = rows; if (s.cprops) cprops.push(...rows); if (s.binds && s.binds.length) tables.push({ id: s.id, title: s.title, binds: s.binds.map((b) => b.toLowerCase()), rows }); }
+  const l = await all(), ord = await orders(), secs = sectionsOf(l), tables = [], cprops = [];
+  for (const s of secs) { const rows = l.filter(mine(s)).map((x) => readEntry(s, x)).filter(Boolean); if (!s.custom) refCache[s.id] = rows; if (s.cprops) cprops.push(...rows); if (s.binds && s.binds.length) tables.push({ id: s.id, title: s.title, binds: s.binds.map((b) => b.toLowerCase()), rows: ord[s.id] === "az" ? [...rows].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })) : rows }); }
   refCache.tables = tables; refCache.cprops = cprops;
 };
 // The tables whose values are suggested for this attribute / column name (built-in and your own).
 export const tablesFor = (attr) => { const a = String(attr ?? "").trim().toLowerCase(); return a ? refCache.tables.filter((t) => t.binds.includes(a)) : []; };
-fill(); try { chrome.storage.onChanged.addListener((c) => { if (c[KEY]) fill(); }); } catch {}
+fill(); try { chrome.storage.onChanged.addListener((c) => { if (c[KEY] || c[OKEY]) fill(); }); } catch {}
 export const customPropLabel = (optionText) => { const m = /^customproperty(\d+)$/i.exec(optionText); const e = m && refCache.cprops.find((x) => x.key === String(Number(m[1]))); return e ? e.name : ""; };
 
 // Which Reference section the page should open on (set by "Manage endpoints…").

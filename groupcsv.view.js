@@ -32,7 +32,7 @@ export function createGroupCsvView() {
 
   // Buttons live in the workspace's button row.
   const copyBtn = h("button", { class: "btn", onclick: (e) => { if (files.length !== 1) return; navigator.clipboard.writeText(buildCsv(files[0])); status.show(`✓ Copied ${files[0].length} members`, { kind: "neu", ttl: 2000 }); } }, "Copy");
-  const dlBtn = h("button", { class: "btn pri", onclick: () => files.forEach((f, i) => setTimeout(() => download(names[i], buildCsv(f)), i * 300)) }, "Download .csv");
+  const dlBtn = h("button", { class: "btn pri", onclick: () => files.forEach((f, i) => setTimeout(() => download(names[i], buildCsv(f)), i * 300)) }, "Download");
   const toolbar = h("div", { class: "line", style: "margin:0;width:100%" },
     h("button", { class: "btn", onclick: () => fileInput.click() }, "Import file…"),
     h("button", { class: "btn", onclick: () => { if (!text) return; undoSnap = { text, fileBase }; text = ""; fileBase = ""; area.value = ""; draw(); status.show("Cleared the list", { undo }); } }, "Clear"),
@@ -46,7 +46,7 @@ export function createGroupCsvView() {
     if (fname.value().trim()) names = numberedFileNames(fname.value(), "", files.length);
     fname.setPlaceholder(files.map((_, i) => fileName(group.trim() || fileBase, mode, i + 1, files.length))[0] || fileName(group.trim() || fileBase, mode, 1, 1));
     preview.textContent = names[0] || fileName(group.trim() || fileBase, mode, 1, 1);
-    copyBtn.hidden = files.length !== 1 || !n; dlBtn.hidden = !n; dlBtn.textContent = files.length > 1 ? `Download all ${files.length}` : "Download .csv";
+    copyBtn.hidden = files.length !== 1 || !n; dlBtn.hidden = !n; dlBtn.textContent = files.length > 1 ? `Download all ${files.length}` : "Download";
     const lines = [];
     if (!text.trim()) lines.push(h("div", { class: "hint", style: "margin-top:6px" }, "Paste or import some members to begin."));
     else {

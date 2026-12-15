@@ -160,7 +160,7 @@ export function createBuilder(cfg) {
           stepper("(", row.groupOpen, (v) => ctx.update({ groupOpen: v }, true)),
           stepper(")", row.groupClose, (v) => ctx.update({ groupClose: v }, true))) : null,
         h("div", { class: "line racts" }, h("span", { class: "spacer" }), ...stepBtns(String(row.id), { row: row.id }),
-          h("button", { class: "btn ic", title: "Insert below", onclick: () => insertAfter(row.id) }, "＋"),
+          h("button", { class: "btn ic", title: "Insert below", onclick: () => insertAfter(row.id) }, "+"),
           h("button", { class: "btn ic", title: "Delete", onclick: () => remove(row.id) }, "✕")));
       if (L.balanced) {
         card.querySelector(".line").prepend(groupHandle(card, { scope: cfg.id, src: { row: row.id } }));
@@ -267,7 +267,7 @@ export function createBuilder(cfg) {
 
   const condPanel = h("div", { class: "panel" },
       h("div", { class: "head" }, h("span", { class: "label" }, cfg.title), h("span", { class: "spacer" }),
-        h("button", { class: "btn", onclick: () => { snap(); rows = [...rows, cfg.newRow()]; renderRows(); } }, "＋ Add condition")),
+        h("button", { class: "btn", onclick: () => { snap(); rows = [...rows, cfg.newRow()]; renderRows(); } }, "+ Add condition")),
       toolsEl, rowsEl, warnEl);
   root.getRows = () => rows;
   root.setRows = (r) => { snap(); rows = r; renderRows(); };

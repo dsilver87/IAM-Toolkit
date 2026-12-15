@@ -2,14 +2,14 @@ import { h } from "./builder.js";
 import { SECTIONS, GROUPS, parseImport, parseImportCols, normTags, normBinds, newColId } from "./lib/reference.js";
 import { SAVIYNT_ATTRIBUTES } from "./lib/saviyntRule.js";
 import { attachSuggest } from "./suggest.js";
-import { loadRef, loadSections, countRef, addRef, updateRef, removeRef, importRef, addTable, updateTable, removeTable } from "./reference.js";
+import { loadRef, loadSections, countRef, addRef, updateRef, removeRef, importRef, addTable, updateTable, removeTable, loadOrder, setOrder, moveRef, moveRefTo } from "./reference.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 
-// The Reference page: your own lookup tables (endpoints, custom property labels), grouped by system, used by suggestion lists in the tools.
+// The Reference tables page: your own lookup tables (endpoints, custom property labels), grouped by system, used by suggestion lists in the tools.
 export function createReferenceView() {
   const groups = GROUPS.filter((g) => SECTIONS.some((s) => s.group === g));
-  let all = [...SECTIONS], tableForm = null, filterOpen = false, tagFilter = new Set(), addOpen = null, sortBy = "name", sortDir = 1, cur = SECTIONS[0].id, query = "", editing = null, importOpen = false, note = "", noteBad = false;
+  let all = [...SECTIONS], tableForm = null, filterOpen = false, orderOpen = false, dragE = null, tagFilter = new Set(), addOpen = null, sortBy = "", sortTable = "", sortDir = 1, cur = SECTIONS[0].id, query = "", editing = null, importOpen = false, note = "", noteBad = false;
   const root = h("div", { class: "refview" }), topEl = h("div", { class: "panel" }), bodyEl = h("div", { class: "panel" });
   const sec = () => all.find((s) => s.id === cur) || all[0];
   const copy = (text, el) => { try { navigator.clipboard.writeText(text); } catch {} const old = el.textContent; el.classList.add("copied"); setTimeout(() => el.classList.remove("copied"), 700); el.title = "Copied"; setTimeout(() => (el.title = "Click to copy"), 900); void old; };
@@ -36,17 +36,31 @@ export function createReferenceView() {
   const tagPill = (t) => h("button", { type: "button", class: "tagpill" + (tagFilter.has(t.toLowerCase()) ? " on" : ""), title: "Filter by " + t, onclick: () => toggleTag(t) }, t);
   const tagList = (list) => { const all = new Map(); for (const e of list) for (const t of e.tags) all.set(t.toLowerCase(), all.get(t.toLowerCase()) || t); return [...all.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" })); };
   const filterBtn = (list) => { const tags = tagList(list);
-    const btn = h("button", { type: "button", class: "btn" + (tagFilter.size ? " on" : ""), "aria-haspopup": "true", "aria-expanded": String(filterOpen), onclick: (ev) => { ev.stopPropagation(); filterOpen = !filterOpen; drawBody(); } }, tagFilter.size ? `Filter · ${tagFilter.size}` : "Filter");
+    const btn = h("button", { type: "button", class: "btn" + (tagFilter.size ? " on" : ""), "aria-haspopup": "true", "aria-expanded": String(filterOpen), onclick: (ev) => { ev.stopPropagation(); filterOpen = !filterOpen; orderOpen = false; drawBody(); } }, tagFilter.size ? `Filter · ${tagFilter.size}` : "Filter");
     const pop = filterOpen ? h("div", { class: "fpop", role: "menu", onclick: (ev) => ev.stopPropagation() }, h("div", { class: "hint", style: "margin:0 0 6px" }, "Show entries with all of these tags"),
       ...(tags.length ? tags.map((t) => h("label", { class: "fopt" }, h("input", { type: "checkbox", checked: tagFilter.has(t.toLowerCase()), onchange: () => toggleTag(t) }), t)) : [h("div", { class: "hint" }, "No tags yet. Add some when you add or edit an entry.")]),
       tagFilter.size ? h("button", { type: "button", class: "linkbtn", style: "margin-top:6px", onclick: () => { tagFilter = new Set(); drawBody(); } }, "Clear filter") : null) : null;
     return h("span", { class: "fwrap" }, btn, pop); };
   const sortTh = (k, label) => { const on = curSort === k; return h("th", { "aria-sort": on ? (sortDir > 0 ? "ascending" : "descending") : "none" }, h("button", { type: "button", class: "sorth" + (on ? " on" : ""), title: "Sort by " + label.toLowerCase(), onclick: () => { if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = 1; } drawBody(); } }, label, h("span", { "aria-hidden": "true" }, on ? (sortDir > 0 ? " ▲" : " ▼") : ""))); };
+  const clearDrop = () => bodyEl.querySelectorAll(".dropbefore,.dropafter").forEach((n) => n.classList.remove("dropbefore", "dropafter"));
+  const grip = (e, canMove, order) => {
+    const sid = sec().id, td = h("td", { class: "gcol" });
+    if (order !== "listed") return td;
+    const g = h("span", { class: "rgrip" + (canMove ? "" : " off"), title: canMove ? "Drag to reorder (Alt+↑/↓ with the keyboard)" : "Clear the sort or filter to reorder", draggable: canMove ? "true" : null, tabindex: canMove ? "0" : null, role: "button", "aria-label": `Reorder ${e.name}`,
+      ondragstart: (ev) => { dragE = e; ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", e.name); g.closest("tr").classList.add("dragging"); },
+      ondragend: () => { dragE = null; g.closest("tr")?.classList.remove("dragging"); clearDrop(); },
+      onkeydown: async (ev) => { if (ev.altKey && (ev.key === "ArrowUp" || ev.key === "ArrowDown")) { ev.preventDefault(); await moveRef(sid, e, ev.key === "ArrowUp" ? -1 : 1); await drawBody(); [...bodyEl.querySelectorAll(".rgrip")].find((x) => x.getAttribute("aria-label") === `Reorder ${e.name}`)?.focus(); } } }, "⠿");
+    td.append(g); return td;
+  };
   async function drawBody() {
     if (query.trim()) return drawResults();
     if (tableForm) return drawTableForm();
-    const s = sec(), fl = fieldsOf(s), allItems = await loadRef(s.id), sf = fl.find((f) => f.id === sortBy) || fl.find((f) => f.id === (s.valueCol || "name")) || fl[0]; curSort = sf.id;
-    const items = allItems.filter((e) => [...tagFilter].every((t) => e.tags.some((x) => x.toLowerCase() === t))).sort((a, b) => sortDir * String(sf.get(a)).localeCompare(String(sf.get(b)), undefined, { numeric: true, sensitivity: "base" }));
+    const s = sec(), fl = fieldsOf(s), allItems = await loadRef(s.id), order = await loadOrder(s.id);
+    if (sortTable !== s.id) { sortTable = s.id; sortBy = ""; sortDir = 1; }
+    const valF = fl.find((f) => f.id === (s.valueCol || "name")) || fl[0], sf = [...fl, { id: "tags", get: (e) => e.tags.join(", ") }].find((f) => f.id === sortBy) || (order === "az" ? valF : null); curSort = sf ? sf.id : "";
+    const filtered = allItems.filter((e) => [...tagFilter].every((t) => e.tags.some((x) => x.toLowerCase() === t)));
+    const items = sf ? [...filtered].sort((a, b) => sortDir * String(sf.get(a)).localeCompare(String(sf.get(b)), undefined, { numeric: true, sensitivity: "base" })) : filtered;
+    const canMove = order === "listed" && !sf && !tagFilter.size;
     const showAdd = addOpen ?? !allItems.length;
     const inputs = fl.map((f, i) => { const el = h("input", { class: f.mono ? "mono" : "", placeholder: f.required ? f.label : `${f.label} (optional)`, "aria-label": `New ${f.label.toLowerCase()}`, style: i === 0 ? "width:190px" : "flex:1;min-width:110px;max-width:240px", spellcheck: "false" }); if (f.id === "system") attachSuggest(el, () => [...new Set(allItems.map((x) => x.system).filter(Boolean))]); return [f.id, el]; });
     const tg = s.tags ? h("input", { placeholder: "Tags (comma separated)", "aria-label": "New tags", style: "width:170px", spellcheck: "false" }) : null;
@@ -58,14 +72,18 @@ export function createReferenceView() {
       const r = await importRef(s.id, rows); const why = r.problems.slice(0, 5).map((x) => `${x.row}: ${x.why}`).join(" • ") + (r.problems.length > 5 ? ` • and ${r.problems.length - 5} more` : ""); say(`Imported: ${r.added} added, ${r.updated} updated${r.skipped ? `, ${r.skipped} skipped. ${why}` : ""}.`, false); importOpen = false; drawTop(); drawBody(); };
     put(bodyEl, h("div", { class: "head" }, h("span", { class: "label" }, s.title), h("span", { class: "spacer" }),
       s.custom ? h("button", { class: "btn", onclick: () => { tableForm = { id: s.id, title: s.title, binds: [...s.binds], heads: { ...s.heads }, cols: (s.cols || []).map((c) => ({ ...c })), valueCol: s.valueCol || "", hintCol: s.hintCol || "", cprops: s.cprops }; say(""); redraw(); } }, "Edit table") : null,
+      h("span", { class: "fwrap" }, h("button", { type: "button", class: "btn", "aria-haspopup": "true", "aria-expanded": String(orderOpen), title: "The order the dropdowns list these in", onclick: (ev) => { ev.stopPropagation(); orderOpen = !orderOpen; filterOpen = false; drawBody(); } }, `Dropdown order: ${order === "az" ? "A–Z" : "as listed"} ▾`),
+        orderOpen ? h("div", { class: "fpop", style: "min-width:230px", role: "menu", onclick: (ev) => ev.stopPropagation() }, ...[["listed", "As listed (drag to reorder)"], ["az", "A–Z"]].map(([m, l]) => h("button", { type: "button", role: "menuitemradio", "aria-checked": String(order === m), class: "fopt linkbtn", style: "display:flex;gap:8px;width:100%;text-align:left;white-space:nowrap;align-items:center", onclick: async () => { await setOrder(s.id, m); sortBy = ""; orderOpen = false; drawBody(); } }, h("span", { style: "width:14px;flex:none" }, order === m ? "✓" : ""), l))) : null),
+      sf && order === "listed" ? h("button", { class: "btn", title: "Show the table in its own order again (to reorder it)", onclick: () => { sortBy = ""; drawBody(); } }, "Listed order") : null,
       s.tags ? filterBtn(allItems) : null, h("button", { class: "btn", onclick: () => { addOpen = !showAdd; importOpen = false; drawBody(); } }, showAdd ? "Hide add" : "Add"), h("button", { class: "btn", onclick: () => { importOpen = !importOpen; drawBody(); } }, "Import…")),
       h("div", { class: "hint", style: "margin:0 0 8px" }, s.hint),
       importOpen ? h("div", { style: "margin-bottom:8px" }, importTa, h("div", { class: "line", style: "margin-top:6px" }, h("button", { class: "btn primary", onclick: doImport }, "Add or update"), h("button", { class: "btn", onclick: () => { importOpen = false; drawBody(); } }, "Cancel"), h("span", { class: "hint" }, "Matching entries are updated, the rest added."))) : null,
       showAdd ? h("div", { class: "line refadd" }, ...inputs.map((x) => x[1]), tg, h("button", { class: "btn", onclick: doAdd }, "Add")) : null, msgEl,
-      items.length ? h("table", { class: "reft" }, h("thead", {}, h("tr", {}, ...fl.map((f) => sortTh(f.id, f.label)), s.tags ? h("th", {}, "Tags") : null, h("th", {}, ""))),
-        h("tbody", {}, ...items.map((e) => editing && editing.name === e.name && editing.key === e.key ? editRow(s, e, fl) : h("tr", {}, ...fl.map((f, i) => (i === 0 ? cell(f.get(e)) : f.mono ? cell(f.get(e), true) : h("td", { class: f.id === "note" ? "note" : "" }, f.get(e)))), s.tags ? h("td", {}, ...e.tags.map(tagPill)) : null,
+      items.length ? h("table", { class: "reft" }, h("thead", {}, h("tr", {}, h("th", { class: "gcol" }), ...fl.map((f) => sortTh(f.id, f.label)), s.tags ? sortTh("tags", "Tags") : null, h("th", {}, ""))),
+        h("tbody", { ondragover: (ev) => { const tr = dragE && ev.target.closest("tr[data-i]"); if (!tr) return; ev.preventDefault(); const r = tr.getBoundingClientRect(); clearDrop(); tr.classList.add(ev.clientY < r.top + r.height / 2 ? "dropbefore" : "dropafter"); },
+            ondrop: async (ev) => { const tr = dragE && ev.target.closest("tr[data-i]"); if (!tr) return; ev.preventDefault(); const r = tr.getBoundingClientRect(), before = ev.clientY < r.top + r.height / 2, from = dragE; dragE = null; clearDrop(); await moveRefTo(s.id, from, items[Number(tr.dataset.i)], before); drawBody(); } }, ...items.map((e) => editing && editing.name === e.name && editing.key === e.key ? editRow(s, e, fl) : h("tr", { "data-i": String(items.indexOf(e)) }, grip(e, canMove, order), ...fl.map((f, i) => (i === 0 ? cell(f.get(e)) : f.mono ? cell(f.get(e), true) : h("td", { class: f.id === "note" ? "note" : "" }, f.get(e)))), s.tags ? h("td", {}, ...e.tags.map(tagPill)) : null,
           h("td", { class: "ra" }, h("button", { class: "btn", onclick: () => { editing = e; say(""); drawBody(); } }, "Edit"),
-            h("button", { class: "btn ic", title: "Delete", "aria-label": `Delete ${e.name}`, onclick: async () => { await removeRef(s.id, e); drawTop(); drawBody(); } }, "✕")))))) : h("div", { class: "hint", style: "margin-top:10px" }, allItems.length ? "No entries have all of those tags." : "Nothing here yet. Add one, or use Import."));
+            h("button", { class: "btn ic", title: "Delete", "aria-label": `Delete ${e.name}`, onclick: async () => { await removeRef(s.id, e); drawTop(); drawBody(); } }, "✕")))))) : h("div", { class: "hint", style: "margin-top:10px" }, allItems.length ? "No entries have all of those tags." : `Nothing here yet. Add one, or paste rows with Import. Columns, in order: ${[...fl.map((f) => f.label), ...(s.tags ? ["Tags"] : [])].join(", ")}.`));
     drawMsg();
   }
   function editRow(s, e, fl) {
@@ -75,7 +93,7 @@ export function createReferenceView() {
     const save = async () => { const r = await updateRef(s.id, e, assemble(s, Object.fromEntries(inputs.map(([id, el]) => [id, el.value])), tg?.value)); if (r === "ok") { editing = null; drawTop(); drawBody(); } else msg.textContent = r; };
     [...inputs.map((x) => x[1]), tg].filter(Boolean).forEach((i) => i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); save(); } else if (ev.key === "Escape") { editing = null; drawBody(); } }));
     setTimeout(() => inputs[0][1].focus(), 0);
-    return h("tr", { class: "editing" }, ...inputs.map(([, el], i) => h("td", {}, el, i === inputs.length - 1 && !tg ? msg : null)), tg ? h("td", {}, tg, msg) : null, h("td", { class: "ra" }, h("button", { class: "btn primary", onclick: save }, "Save"), h("button", { class: "btn", onclick: () => { editing = null; drawBody(); } }, "Cancel")));
+    return h("tr", { class: "editing" }, h("td", { class: "gcol" }), ...inputs.map(([, el], i) => h("td", {}, el, i === inputs.length - 1 && !tg ? msg : null)), tg ? h("td", {}, tg, msg) : null, h("td", { class: "ra" }, h("button", { class: "btn primary", onclick: save }, "Save"), h("button", { class: "btn", onclick: () => { editing = null; drawBody(); } }, "Cancel")));
   }
   async function drawResults() {
     const q = query.trim().toLowerCase(), rows = [], more = (s, e) => [e.system, ...(s.cols ? s.cols.filter((c) => c.id !== s.valueCol && c.id !== s.hintCol).map((c) => (e.cells || {})[c.id]) : []), e.note].filter(Boolean).join(" · ");
@@ -120,8 +138,8 @@ export function createReferenceView() {
       msg, h("div", { class: "line", style: "margin-top:12px" }, h("button", { class: "btn primary", onclick: save }, isNew ? "Create table" : "Save"), h("button", { class: "btn", onclick: () => { tableForm = null; redraw(); } }, "Cancel"), h("span", { class: "spacer" }), isNew ? null : h("button", { class: "btn danger", onclick: del }, "Delete table")));
     drawChips(); drawCols(); setTimeout(() => nm.focus(), 0);
   }
-  document.addEventListener("click", () => { if (filterOpen && root.isConnected) { filterOpen = false; drawBody(); } });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && filterOpen && root.isConnected) { filterOpen = false; drawBody(); } });
+  document.addEventListener("click", () => { if ((filterOpen || orderOpen) && root.isConnected) { filterOpen = false; orderOpen = false; drawBody(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (filterOpen || orderOpen) && root.isConnected) { filterOpen = false; orderOpen = false; drawBody(); } });
   root.append(topEl, bodyEl);
   loadSections().then(async (l) => { all = l; const r = await chrome.storage.local.get("refLast"); if (r.refLast && all.some((s) => s.id === r.refLast.id)) cur = r.refLast.id; redraw(); }).catch(redraw);
   try { chrome.storage.onChanged.addListener((c) => { if (c.savedRules && root.isConnected && !editing && !importOpen && !tableForm) redraw(); if (c.refLast && root.isConnected && c.refLast.newValue) { cur = c.refLast.newValue.id; tableForm = null; redraw(); } }); } catch {}

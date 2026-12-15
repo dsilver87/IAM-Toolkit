@@ -191,8 +191,8 @@ const SECTIONS = [
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],
 ];
 const TOOLS = SECTIONS.flatMap(([sec, items]) => items.map(([name, ic, desc, make, wide]) => ({ sec, name, ic, desc, make, wide: !!wide, id: (sec + "-" + name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") })));
-// References isn't a tool, so it has no sidebar row: open it from the Settings menu (or Find a tool).
-TOOLS.push({ sec: "Reference", name: "References", ic: "book", desc: "Your own names and keys, suggested as you type in the tools", make: createReferenceView, wide: false, id: "reference" });
+// Reference tables isn't a tool, so it has no sidebar row: open it from the Settings menu (or Find a tool).
+TOOLS.push({ sec: "Reference", name: "Reference tables", ic: "book", desc: "Your own names and keys, suggested as you type in the tools", make: createReferenceView, wide: false, id: "reference" });
 const nav = document.getElementById("tools"), main = document.getElementById("main"), acts = document.getElementById("acts");
 const made = {};
 SECTIONS.forEach(([sec, items], si) => {
