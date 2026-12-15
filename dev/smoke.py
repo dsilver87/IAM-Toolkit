@@ -21,6 +21,9 @@ async def drag_to_row(pg, src, target, frac=0.85):
     t = await target.bounding_box()
     await pg.mouse.move(t["x"] + 60, t["y"] + t["height"] * frac, steps=6); await pg.wait_for_timeout(100); await pg.mouse.up()
 
+async def add_fill(pg, col):
+    b = pg.locator('main input[aria-label="Add a fill value for another column"]'); await b.fill(col); await b.press("Enter")
+
 def tool(pg, name, sec=None):
     return pg.locator(f'#tools .tool[data-name^="{name}"]' + (f'[data-sec="{sec}"]' if sec else "")).first.click()
 
@@ -283,7 +286,7 @@ async def main():
         for c in ["username", "statuskey", "enddate", "comments", "customproperty60", "customproperty65"]:
             await addbox.fill(c); await addbox.press("Enter"); await pg.wait_for_timeout(60)
         for _c in ["enddate", "comments", "customproperty60", "customproperty65"]:
-            if not await pg.locator(f'main input[aria-label="Fill value for {_c}"]').count(): await pg.locator('main select[aria-label="Add a fill value for another column"]').select_option(_c); await pg.wait_for_timeout(80)
+            if not await pg.locator(f'main input[aria-label="Fill value for {_c}"]').count(): await add_fill(pg, _c); await pg.wait_for_timeout(80)
         await pg.locator('main input[aria-label="Fill value for enddate"]').fill("{today+60}")
         await pg.locator('main input[aria-label="Fill value for comments"]').fill("User Terminated By - {ticket} - Extending access due to TA/TB split until {enddate}")
         await pg.locator('main input[aria-label="Fill value for customproperty60"]').fill("{ticket} again")
@@ -312,7 +315,7 @@ async def main():
         opts = await pg.locator('main select[aria-label="Load a saved set or template"] option').all_inner_texts()
         check(any("Plain Only" in o and "template" not in o for o in opts) and any("TA TB Extension" in o and "(template)" in o for o in opts), f"Column fill: a template is tagged and a plain set isn't ({opts[-3:]})")
         cp60 = pg.locator('main input[aria-label="Fill value for customproperty60"]'); ins60 = pg.locator('main .fin:has(input[aria-label="Fill value for customproperty60"]) button:not(.ic)')
-        if not await cp60.count(): await pg.locator('main select[aria-label="Add a fill value for another column"]').select_option("customproperty60"); await pg.wait_for_timeout(80)
+        if not await cp60.count(): await add_fill(pg, "customproperty60"); await pg.wait_for_timeout(80)
         await cp60.fill(""); await ins60.click(); await pg.wait_for_timeout(150)
         mt = await pg.locator(".imenu").inner_text()
         import re as _re

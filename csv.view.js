@@ -43,6 +43,10 @@ export function createSaviyntCsvView() {
   const addInput = h("input", { class: "mono grow", placeholder: "Add a column (e.g. customproperty14)", spellcheck: "false" });
   addInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addCol(addInput.value); });
   attachSuggest(addInput, () => SAVIYNT_ATTRIBUTES, { onPick: (v) => addCol(v), clearOnEsc: true });
+  // The dashed "add a column to fill" box at the end of Column fill: one input, kept for the life of the view, suggesting only columns with no fill yet.
+  let fillRest = [];
+  const fillAdd = h("input", { class: "fadd", placeholder: "+ Add a column to fill…", spellcheck: "false", "aria-label": "Add a fill value for another column" }), fillAddWrap = h("div", { class: "faddw" }, fillAdd);
+  attachSuggest(fillAdd, () => fillRest, { clearOnEsc: true, onPick: (c) => { fillAdd.value = ""; fillShown.add(lk(c)); keepNote = true; drawAll(); fillEl.querySelector(`input[aria-label="Fill value for ${c}"]`)?.focus(); } });
   addInput.addEventListener("paste", (e) => { const t = e.clipboardData?.getData("text") || ""; if (/[,;\t\r\n]/.test(t.trim())) { e.preventDefault(); addCol(t); } });
 
   function addCol(text) {
@@ -213,7 +217,7 @@ export function createSaviyntCsvView() {
         n ? h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyDefaults }, "Apply to rows") : null);
     }
     drawHead(); drawOnce(); drawFoot();
-    const showFill = (c) => { fillShown.add(lk(c)); keepNote = true; drawAll(); fillEl.querySelector(`input[aria-label="Fill value for ${c}"]`)?.focus(); };
+    fillRest = rest;
     const dropFill = (c) => { fillShown.delete(lk(c)); delete defaults[lk(c)]; keepNote = true; drawAll(); };
     return h("div", {}, headEl,
       defOpen ? h("div", {}, onceEl,
@@ -224,8 +228,7 @@ export function createSaviyntCsvView() {
             const ins = insertMenu({ input: inp, columns: () => others.filter((o) => o !== c && (defaults[lk(o)] ?? "") !== ""), vars: () => templateVars(columns, defaults) });
             return [h("span", { class: "fl", title: c }, c), h("div", { class: "fin" }, inp, ins, h("button", { type: "button", class: "btn ic", title: "Remove the fill for " + c, "aria-label": `Remove fill for ${c}`, onclick: () => dropFill(c) }, "✕"))]; }),
           rest.length ? h("span", {}, "") : null,
-          rest.length ? h("select", { "aria-label": "Add a fill value for another column", style: "justify-self:start", onchange: (e) => { const c = e.target.value; if (c) showFill(c); } },
-            h("option", { value: "" }, `+ Add fill for… (${rest.length})`), ...rest.map((c) => h("option", { value: c }, c))) : null),
+          rest.length ? fillAddWrap : null),
         h("div", { class: "ffoot" }, leftEl, actsEl), prevBox) : null);
   }
   function drawFill() { put(fillEl, defaultsPanel()); }
