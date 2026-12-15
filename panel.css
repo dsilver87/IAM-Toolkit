@@ -395,3 +395,8 @@ input.val,textarea{color:var(--acc-t)}
 /* positions and sizes local to IAM Toolkit */
 dialog{max-width:340px}
 .menu{right:0;top:30px}
+
+/* suggestion list for attribute and column boxes (suggest.js) */
+.sug{position:fixed;z-index:60;overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:var(--btn-radius);box-shadow:var(--shadow);padding:3px;box-sizing:border-box;max-width:min(420px,calc(100vw - 8px))}
+.sug .opt{padding:4px 8px;border-radius:4px;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sug .opt:hover,.sug .opt.on{background:var(--accent-soft);color:var(--accent-text)}

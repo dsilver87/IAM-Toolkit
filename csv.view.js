@@ -5,6 +5,7 @@ import { CSV_SNIPPETS } from "./lib/snippets.js";
 import { moveIndex } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
 import { SAVIYNT_ATTRIBUTES } from "./lib/saviyntRule.js";
+import { attachSuggest } from "./suggest.js";
 import { fileNameField } from "./filenamefield.js";
 import { safeName, resolveFileName } from "./lib/filename.js";
 import { parseCsv, toCsv, gridToTable, dateReport, mergeTables, checkTable, fillColumn, addUsernames, matchHeader, looksLikeHeaderRow, tidyHeaders } from "./lib/csv.js";
@@ -36,8 +37,9 @@ export function createSaviyntCsvView() {
   }
   const fileInput = h("input", { type: "file", accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { await readFile(e.target.files[0]); e.target.value = ""; } });
   const importTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste a CSV, or rows copied from Excel (first row = column names), or choose or drop a file" });
-  const addInput = h("input", { class: "mono grow", list: "csv-attrs", placeholder: "Add a column (e.g. customproperty14)", spellcheck: "false" });
+  const addInput = h("input", { class: "mono grow", placeholder: "Add a column (e.g. customproperty14)", spellcheck: "false" });
   addInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addCol(addInput.value); });
+  attachSuggest(addInput, () => SAVIYNT_ATTRIBUTES, { onPick: (v) => addCol(v) });
 
   function addCol(name) {
     name = (name || "").trim(); if (!name) return;
@@ -95,7 +97,8 @@ export function createSaviyntCsvView() {
       h("div", { class: "head" }, h("span", { class: "label" }, "Quick-add groups"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Saves as you type")),
       ...quick.map((q, k) => {
         const known = (c) => SAVIYNT_ATTRIBUTES.some((a) => a.toLowerCase() === c.toLowerCase());
-        const addInp = h("input", { class: "qadd", list: "csv-attrs", placeholder: "Add column…", spellcheck: "false", "aria-label": `Add a column to ${q.name || "this group"}` });
+        const addInp = h("input", { class: "qadd", placeholder: "Add column…", spellcheck: "false", "aria-label": `Add a column to ${q.name || "this group"}` });
+        attachSuggest(addInp, () => SAVIYNT_ATTRIBUTES);
         const hint = h("span", { class: "hint qhint" });
         const add = () => {
           const v = addInp.value.trim(); if (!v) return;
@@ -133,7 +136,6 @@ export function createSaviyntCsvView() {
     const sets = h("select", { "aria-label": "Load a saved column set", title: "Load a saved column set", onchange: (e) => { const t = savedTexts[+e.target.value]; e.target.value = ""; if (t) loadSet(t.text); } },
       h("option", { value: "" }, savedTexts.length ? "Load a saved column set…" : "No saved column sets yet"), ...savedTexts.map((t, i) => { const cols = t.text.length > 50 ? t.text.slice(0, 47) + "…" : t.text; return h("option", { value: String(i), title: t.text }, t.name ? `${t.name} — ${cols}` : cols); }));
     put(colsEl,
-      h("datalist", { id: "csv-attrs" }, SAVIYNT_ATTRIBUTES.map((a) => h("option", { value: a }))),
       h("div", { class: "head" }, h("span", { class: "label" }, "Columns"), h("span", { class: "spacer" }), sets,
         h("button", { class: "btn", disabled: !columns.length, title: "Remove every column (and the values in them)", onclick: clearColumns }, "Clear columns"),
         h("button", { class: "btn", disabled: !columns.length, title: "Save these column names as a named set you can load later", onclick: () => { saveOpen = !saveOpen; keepNote = true; drawAll(); if (saveOpen) document.getElementById("csv-setname")?.focus(); } }, "Save column set")),
