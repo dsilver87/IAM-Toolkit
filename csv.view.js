@@ -62,13 +62,13 @@ export function createSaviyntCsvView() {
   // Import, Clear rows, Copy and Download live in the workspace's button row; the import box opens under it.
   const importBtn = h("button", { class: "btn", onclick: () => { importOpen = !importOpen; drawBar(); } }, "Import CSV…");
   const outCsv = () => toCsv(columns, rows, { eol, bom });
-  const copyBtn = h("button", { class: "btn", onclick: (e) => { navigator.clipboard.writeText(toCsv(columns, rows, { eol: "\n", bom: false })); status.show(`✓ Copied ${rows.filter((r) => r.some((v) => String(v ?? "").trim() !== "")).length} row${rows.filter((r) => r.some((v) => String(v ?? "").trim() !== "")).length === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy");
+  const copyBtn = h("button", { class: "btn", title: "Copy the CSV (LF line endings, no BOM)", onclick: (e) => { navigator.clipboard.writeText(toCsv(columns, rows, { eol: "\n", bom: false })); status.show(`✓ Copied ${rows.filter((r) => r.some((v) => String(v ?? "").trim() !== "")).length} row${rows.filter((r) => r.some((v) => String(v ?? "").trim() !== "")).length === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy CSV");
   const generatedName = () => (importName ? importName.replace(/\.[^.]+$/, "") + "-updated" : "saviynt-users");
   const fname = fileNameField({ compact: true });
   const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([outCsv()], { type: "text/csv;charset=utf-8" })), download: resolveFileName(fname.value(), generatedName()) }); document.body.append(a); a.click(); a.remove(); } }, "Download");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, importBtn,
     h("button", { class: "btn", onclick: () => { rows = [columns.map(() => "")]; drawAll(); } }, "Clear rows"),
-    status.el, h("span", { class: "spacer" }), copyBtn, h("span", { class: "dlgroup" }, fname.el, dlBtn));
+    status.el, h("span", { class: "spacer" }), h("span", { class: "dlgroup" }, fname.el, dlBtn));
   function drawBar() {
     importBtn.textContent = importOpen ? "Close import" : "Import CSV…";
     barEl.hidden = !importOpen;
@@ -351,7 +351,7 @@ export function createSaviyntCsvView() {
     const csv = toCsv(columns, rows, { eol, bom }), lines = csv.split(/\r?\n/);
     const preview = lines.length > 40 ? lines.slice(0, 40).join("\n") + `\n… (${rows.length} data rows in total)` : csv;
     put(outEl,
-      h("div", { class: "head" }, h("span", { class: "label" }, "CSV output")),
+      h("div", { class: "head" }, h("span", { class: "label" }, "CSV output"), h("span", { class: "spacer" }), copyBtn),
       h("pre", { style: "max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, preview),
       h("details", { class: "fopts", open: optsOpen ? "" : null, ontoggle: (e) => { optsOpen = e.target.open; } }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),
