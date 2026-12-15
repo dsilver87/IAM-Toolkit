@@ -139,7 +139,7 @@ export function createGraphQueryView() {
   outEl.append(h("div", { class: "head" }, h("span", { class: "label" }, "Generated request URL"), h("span", { class: "spacer" }), h("span", { class: "hint", style: "margin:0" }, "Show as"), encSw), urlPre, hdrEl, noteEl);
   drawTop(); drawSelect(); drawProps(); ready = true; drawOut();
   const rootQ = h("div", {}, propsEl, topEl, selEl, filt, optsEl, outEl);
-  rootQ.rail = { label: "My queries", saved: [savedQ.el], saveCopy: (t, n) => savedQ.save(t, n), snippets: GRAPH_SNIPPETS.map((s) => ({ name: s.name, text: assembleWithGroups(s.rows.map((r) => newGraphFilterRow(r)), buildGraphCondition),
+  rootQ.rail = { label: "Saved items", saved: [savedQ.el], saveCopy: (t, n) => savedQ.save(t, n), snippets: GRAPH_SNIPPETS.map((s) => ({ name: s.name, text: assembleWithGroups(s.rows.map((r) => newGraphFilterRow(r)), buildGraphCondition),
     load: () => filt.setRows(s.rows.map((r) => newGraphFilterRow(r))) })) };
   rootQ.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, filt.undoEl, statusQ.el, h("span", { class: "spacer" }), saveBtn, copyButton(statusQ, () => buildUrl(encoded), { title: "Copy the request URL" }));
   return rootQ;
@@ -233,7 +233,7 @@ export function createGraphBatchView() {
   const rootB = h("div", {}, urlList, importBox, bulkBox, rowsEl, h("div", { class: "panel" },
     h("div", { class: "head" }, h("span", { class: "label" }, "Generated batch payload")),
     h("div", { class: "hint" }, "POST to https://graph.microsoft.com/v1.0/$batch with this as the body."), outPre));
-  rootB.rail = { label: "My batches", saved: [savedB.el], saveCopy: (t, n) => savedB.save(t, n),
+  rootB.rail = { label: "Saved items", saved: [savedB.el], saveCopy: (t, n) => savedB.save(t, n),
     snippets: GRAPH_BATCH_SNIPPETS.map((s) => ({ name: s.name, text: buildBatchPayload(s.rows.map((r) => newBatchRow(r))).json, preview: s.rows.map((r) => `${r.method || "GET"} ${r.url}`).join("\n"),
       load: () => { undoB.snap(); rows = s.rows.map((r) => newBatchRow(r)); drawRows(); statusB.show("Loaded " + s.name, { kind: "neu", ttl: 2500 }); } })) };
   rootB.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: () => { importBox.hidden = !importBox.hidden; if (!importBox.hidden) importTa.focus(); } }, "Import existing batch…"), h("button", { class: "btn", onclick: () => { bulkBox.hidden = !bulkBox.hidden; if (!bulkBox.hidden) bulkListTa.focus(); } }, "Repeat for a list…"), undoB.el, statusB.el, h("span", { class: "spacer" }),

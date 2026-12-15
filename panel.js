@@ -270,7 +270,7 @@ function applyRail() {
 }
 function drawRail() {
   if (!railData) return;
-  const label = railData.label || "My items", ex = showExamples ? railData.snippets || [] : [];
+  const label = railData.label || "Saved items", ex = showExamples ? railData.snippets || [] : [];
   const q = h("input", { class: "rsearch", placeholder: "Search " + label.toLowerCase() + "…", "aria-label": "Search " + label.toLowerCase(), spellcheck: "false" });
   const holder = h("div", {}, ...railData.saved), empty = h("div", { class: "muted rempty" }, "Nothing saved yet. Use Save in the button row.");
   let touched = false;
@@ -283,7 +283,7 @@ function drawRail() {
       railData.saveCopy ? h("button", { class: "btn", title: "Add a copy to " + label, onclick: (e) => { railData.saveCopy(s.text, s.name); e.target.textContent = "Added"; setTimeout(() => (e.target.textContent = "Add to " + label.toLowerCase()), 900); } }, "Add to " + label.toLowerCase()) : null),
       h("code", {}, s.preview || s.text)))) : null;
   const upd = () => {
-    const n = holder.querySelectorAll(".saved:not(.item)").length, t = label + (n ? " (" + n + ")" : "");
+    const n = holder.querySelectorAll(".saved:not(.item)").length, t = label;
     rtTitle.textContent = t; railBtn.textContent = t; empty.hidden = n > 0;
     if (det && !touched) det.open = n === 0;
   };

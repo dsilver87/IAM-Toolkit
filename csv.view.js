@@ -390,7 +390,7 @@ export function createSaviyntCsvView() {
   document.addEventListener("drop", async (e) => { if (!isFiles(e)) return; e.preventDefault(); depth = 0; over(false); const f = e.dataTransfer.files[0]; if (f) await readFile(f); });
   root.append(barEl, dropWrap, outEl);
   const itemsList = createItemsList();
-  root.rail = { label: "My sets and templates", saved: [savedTpl.el, savedSets.el, itemsList.el], saveCopy: (t, n) => savedSets.save(t, n), snippets: CSV_SNIPPETS.map((s) => ({ name: s.name, text: s.text, load: () => loadSet(s.text) })) };
+  root.rail = { label: "Saved items", saved: [savedTpl.el, savedSets.el, itemsList.el], saveCopy: (t, n) => savedSets.save(t, n), snippets: CSV_SNIPPETS.map((s) => ({ name: s.name, text: s.text, load: () => loadSet(s.text) })) };
   drawAll();
   return root;
 }

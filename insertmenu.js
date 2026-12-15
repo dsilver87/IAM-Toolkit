@@ -10,7 +10,7 @@ const preview = (tok, now) => { const m = /^\{today(?:([+-])(\d+)([dmy]))?\}$/.e
 // An "Insert ▾" button that puts a placeholder or saved snippet into `input` at the cursor.
 // columns(): other columns that have a fill value; vars(): typed values in use. Calls nothing back: the input's own "input" event carries the change.
 export function insertMenu({ input, columns, vars }) {
-  const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", title: "Insert a date, another column's value, a typed value or a saved item" }, "Insert ▾");
+  const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", title: "Insert a date, another column's value, a typed value or a snippet" }, "Insert ▾");
   let pop = null;
   const close = () => { if (!pop) return; pop.remove(); pop = null; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("mousedown", away, true); document.removeEventListener("keydown", esc, true); };
   const away = (e) => { if (pop && !pop.contains(e.target) && e.target !== btn) close(); };
@@ -43,7 +43,7 @@ export function insertMenu({ input, columns, vars }) {
     nv.addEventListener("input", () => { nvErr.hidden = true; });
     nv.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addNv(); } });
     newVal.append(nv, h("button", { type: "button", class: "btn", onclick: addNv }, "Insert"), nvErr);
-    const saveRow = h("div", { class: "imform", hidden: true }), sn = h("input", { placeholder: "name this item", style: "width:150px", "aria-label": "Name for the saved item" });
+    const saveRow = h("div", { class: "imform", hidden: true }), sn = h("input", { placeholder: "name this snippet", style: "width:150px", "aria-label": "Name for the snippet" });
     const snErr = h("div", { class: "imerr", hidden: true });
     const doSave = async () => {
       const n = sn.value.trim();
@@ -59,12 +59,12 @@ export function insertMenu({ input, columns, vars }) {
       head("Dates"), h("div", { class: "imchips" }, ...DATES.map(([l, t]) => h("button", { type: "button", class: "imchip", role: "menuitem", title: preview(t, now), onclick: () => insert(t) }, l))), customRow,
       cols.length ? head("Another column") : null, ...cols.map((c) => item(c, `{${c}}`, () => insert(`{${c}}`))),
       head("Typed value"), ...vs.map((v) => item(v, `{${v}}`, () => insert(`{${v}}`))), item("New value…", "", toggle(newVal, nv)), newVal,
-      head("My items"), ...items.map((it) => { const row = h("div", { class: "imi2" },
+      head("My snippets"), ...items.map((it) => { const row = h("div", { class: "imi2" },
         h("button", { type: "button", class: "imi", role: "menuitem", title: it.text, onclick: () => insert(it.text) }, h("span", {}, it.name || it.text)),
         h("button", { type: "button", class: "btn ic", title: "Edit this item", "aria-label": `Edit ${it.name}`, onclick: () => { const ed = itemEditor(it, { onDone: (saved) => { if (saved) { close(); input.focus(); } else ed.replaceWith(row); } }); row.replaceWith(ed); ed.querySelector("input").focus(); } }, "✎"),
         h("button", { type: "button", class: "btn ic", title: "Delete this item", "aria-label": `Delete ${it.name}`, onclick: async (e) => { await removeItem(it.name, it.text); e.target.closest(".imi2").remove(); } }, "✕")); return row; }),
       items.length ? null : h("div", { class: "imh2" }, "Nothing saved yet"),
-      input.value.trim() ? item("Save this box as an item…", "", toggle(saveRow, sn)) : null, saveRow);
+      input.value.trim() ? item("Save this box as a snippet…", "", toggle(saveRow, sn)) : null, saveRow);
     document.body.append(pop);
     const r = btn.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 320 && r.top > below;
     pop.style.left = `${Math.max(4, Math.min(r.right - 300, window.innerWidth - 308))}px`;

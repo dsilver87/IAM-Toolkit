@@ -1,6 +1,6 @@
 // Settings form, shared by the pop-up in panel.html and the extension options page.
 // Styled like Runbook Recorder's Settings: section headings, full-width selects, Cancel / Save.
-const KINDS = [["saviynt", "Saviynt rules"], ["entra", "Entra user rules"], ["entra-device", "Entra device rules"], ["graph-query", "MS Graph queries"], ["graph-batch", "MS Graph batches"], ["saviynt-csv", "Saviynt CSV sets and templates"], ["fill-item", "Column fill items"]];
+const KINDS = [["saviynt", "Saviynt rules"], ["entra", "Entra user rules"], ["entra-device", "Entra device rules"], ["graph-query", "MS Graph queries"], ["graph-batch", "MS Graph batches"], ["saviynt-csv", "Saviynt CSV sets and templates"], ["account-csv","Account import column sets"],["fill-item", "Snippets"]];
 import { buildBackup, parseBackup, mergeSaved } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 

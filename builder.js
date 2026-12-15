@@ -291,7 +291,7 @@ export function createBuilder(cfg) {
   altArrowMove(rowsEl, (rid, d) => step(rid, d, null));
   undoer.keys(root);
   renderRows();
-  if (savedList) root.rail = { label: "My rules", saved: [savedList.el], saveCopy: (t, n) => savedList.save(t, n),
+  if (savedList) root.rail = { label: "Saved items", saved: [savedList.el], saveCopy: (t, n) => savedList.save(t, n),
     snippets: (cfg.snippets || []).map((s) => ({ name: s.name, text: assembleWithGroups(s.rows.map((r) => cfg.newRow(r)), cfg.build, cfg.needsWrap), load: () => root.setRows(s.rows.map((r) => cfg.newRow(r))) })) };
   return root;
 }

@@ -1,4 +1,4 @@
-// "My items": snippets of fill text you save from the Insert menu. Kept in the same storage list as saved sets, kind "fill-item".
+// "My snippets": snippets of fill text you save from the Insert menu. Kept in the same storage list as saved sets, kind "fill-item".
 const KEY = "savedRules", KIND = "fill-item";
 const all = async () => { try { return (await chrome.storage.local.get(KEY))[KEY] || []; } catch { return []; } };
 const put = async (l) => { try { await chrome.storage.local.set({ [KEY]: l }); } catch {} };

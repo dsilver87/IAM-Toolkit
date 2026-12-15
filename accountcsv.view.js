@@ -2,7 +2,8 @@ import { h } from "./builder.js";
 import { createStatus } from "./status.js";
 import { fileNameField } from "./filenamefield.js";
 import { resolveFileName } from "./lib/filename.js";
-import { parseCsv } from "./lib/csv.js";
+import { parseCsv, toCsv } from "./lib/csv.js";
+import { createSavedList } from "./saved.js";
 import { FIXED_COLUMNS, DEFAULT_COLUMNS, STATUS_VALUES, STATUS_LABELS, OWNER_TYPES, OPERATIONS, OWNER_RANKS, headerFor, labelFor, isEntitlement, entKey, customKey, sortColumns, parseAccountGrid, checkAccounts, buildAccountCsv, addUsernameRows, generatedFileName } from "./lib/accountcsv.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
@@ -12,6 +13,22 @@ export function createAccountCsvView() {
   let columns = [...DEFAULT_COLUMNS], rows = [columns.map(() => "")], style = "docs", eol = "\r\n", bom = false, importOpen = false, unOpen = false, sameName = true;
   let fillCol = "", fillVal = "", fillEmpty = false, undoSnap = null, importName = "";
   const status = createStatus();
+  let saveOpen = false, saveName = "";
+  // Saved column sets: one line of headers, loaded back through the same header reader the importer uses.
+  const loadSet = (text) => {
+    const t = parseAccountGrid(parseCsv(text));
+    if (!t.columns.length) { status.show("That column set has no Saviynt account columns", { kind: "bad", ttl: 4000 }); return; }
+    snap(); columns = t.columns; rows = [columns.map(() => "")]; drawAll(); status.show("Column set loaded", { undo, ttl: 6000 });
+  };
+  const savedSets = createSavedList("account-csv", "Column sets", loadSet, { section: true });
+  const saveEl = h("div", { class: "panel", hidden: true });
+  const doSave = () => { savedSets.save(toCsv(columns.map((k) => headerFor(k, "docs")), [], { eol: "\n" }).trim(), saveName); saveOpen = false; saveName = ""; drawSave(); status.show("Column set saved", { ttl: 3000 }); };
+  function drawSave() {
+    saveEl.hidden = !saveOpen;
+    const inp = h("input", { placeholder: "name this column set", value: saveName, style: "width:220px", "aria-label": "Name for the column set", oninput: (e) => { saveName = e.target.value; }, onkeydown: (e) => { if (e.key === "Enter") doSave(); else if (e.key === "Escape") { saveOpen = false; drawSave(); } } });
+    put(saveEl, h("div", { class: "line", style: "margin:0" }, inp, h("button", { class: "btn primary", onclick: doSave }, "Save"), h("button", { class: "btn", onclick: () => { saveOpen = false; drawSave(); } }, "Cancel"), h("span", { class: "hint" }, "Saves the column list (not the rows). Open it again from Saved items.")));
+    if (saveOpen) inp.focus();
+  }
   const root = h("div", { class: "csvview" }), barEl = h("div", { class: "panel" }), colsEl = h("div", { class: "panel" }), gridEl = h("div", { class: "panel" }), checkEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" });
   const importTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste a CSV, or rows copied from Excel (first row = column names), or choose a file" });
   const unTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "One user name per line" });
@@ -75,6 +92,7 @@ export function createAccountCsvView() {
     const addEnt = () => { const n = entInp.value.trim(); if (!n) return; if (columns.some((c) => headerFor(c, style).toLowerCase() === n.toLowerCase())) { status.show(`${n} is already a column`, { kind: "bad", ttl: 4000 }); return; } addCol(entKey(n)); };
     entInp.addEventListener("keydown", (e) => { if (e.key === "Enter") addEnt(); });
     put(colsEl, h("div", { class: "head" }, h("span", { class: "label" }, "Columns"), h("span", { class: "spacer" }),
+        h("button", { class: "btn", title: "Save this list of columns to Saved items", onclick: () => { saveOpen = !saveOpen; drawSave(); } }, "Save…"),
         h("span", { class: "hint" }, "Headers"),
         h("select", { "aria-label": "Header style", title: "How the header row is written", onchange: (e) => { style = e.target.value; drawAll(); } },
           [["docs", "Spaced (ACCOUNT NAME, ENDPOINT NAME)"], ["compact", "No spaces (ACCOUNTNAME, ENDPOINTNAME)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === style) o.selected = true; return o; }))),
@@ -161,7 +179,8 @@ export function createAccountCsvView() {
   function drawCheckAndOut() { drawCheck(checkAccounts(columns, rows)); drawOut(); }
   function drawAll() { drawBar(); drawCols(); drawGrid(); drawCheckAndOut(); }
 
-  root.append(barEl, colsEl, gridEl, checkEl, outEl);
+  root.append(barEl, colsEl, saveEl, gridEl, checkEl, outEl);
+  root.rail = { label: "Saved items", saved: [savedSets.el], saveCopy: (t, n) => savedSets.save(t, n) };
   drawAll();
   return root;
 }

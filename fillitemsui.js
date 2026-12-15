@@ -17,9 +17,9 @@ export function itemEditor(it, { onDone }) {
     h("div", { class: "line", style: "margin:6px 0 0" }, h("button", { type: "button", class: "btn primary", onclick: save }, "Save"), h("button", { type: "button", class: "btn", onclick: () => onDone(false) }, "Cancel")));
 }
 
-// The "My items" section for the side panel: each saved fill item with Edit, Copy and delete.
+// The "My snippets" section for the side panel: each saved fill snippet with Edit, Copy and delete.
 export function createItemsList() {
-  const list = h("div"), cnt = h("span", { class: "cnt" }), el = h("div", { class: "panel showlabel" }, h("span", { class: "label" }, "My items", cnt), list); let editing = null;
+  const list = h("div"), cnt = h("span", { class: "cnt" }), el = h("div", { class: "panel showlabel" }, h("span", { class: "label" }, "My snippets", cnt), list); let editing = null;
   async function refresh() {
     const items = await loadItems(); cnt.textContent = items.length ? " " + items.length : "";
     list.replaceChildren(...(items.length ? items.map((it) => {
@@ -30,7 +30,7 @@ export function createItemsList() {
         h("button", { class: "btn", onclick: (e) => { navigator.clipboard.writeText(it.text); e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 900); } }, "Copy"),
         h("button", { class: "btn ic", title: "Delete", "aria-label": `Delete ${it.name}`, onclick: async () => { await removeItem(it.name, it.text); refresh(); } }, "✕")),
         h("code", { class: "clamp" }, it.text));
-    }) : [h("div", { class: "hint" }, "None yet. In a fill box, open Insert and choose Save this box as an item.")]));
+    }) : [h("div", { class: "hint" }, "None yet. In a fill box, open Insert and choose Save this box as a snippet.")]));
   }
   try { chrome.storage.onChanged.addListener((c) => { if (c.savedRules && el.isConnected) refresh(); }); } catch {}
   refresh(); return { el };
