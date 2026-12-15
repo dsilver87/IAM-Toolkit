@@ -1,11 +1,8 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
-  { version: "1.2.2", date: "2026-12-15", items: [
-    "Default values: the Ticket box (and Apply to all rows) now appears as soon as you type a default that uses {ticket}, instead of after the next redraw."] },
-  { version: "1.2.1", date: "2026-12-15", items: [
-    "User import CSV: pasting a header row (username,enddate,comments...) into the Add a column box now adds each name as its own column. Only Saviynt attributes are added, each once, and names already in the table are skipped; anything not recognised is reported and left in the box."] },
   { version: "1.2.0", date: "2026-12-15", items: [
-    "User import CSV: column sets can carry default values. Open Default values under the columns, give a column a value (placeholders: {today+60}, {enddate}, or a value you type once like {ticket}), and save the set. New rows from Add usernames and + Add row start with those values; Apply to all rows fills rows already there. Existing saved sets are unchanged."] },
+    "User import CSV: column sets can carry default values. Open Default values under the columns, give a column a value (placeholders: {today+60}, {enddate}, or a value you type once like {ticket}), and save the set. New rows from Add usernames and + Add row start with those values; Apply to all rows fills rows already there. Existing saved sets are unchanged.",
+    "Pasting a header row (username,enddate,comments...) into the Add a column box adds each name as its own column. Only Saviynt attributes are added, each once, and names already in the table are skipped; anything not recognised is reported and left in the box."] },
   { version: "1.1.3", date: "2026-12-15", items: [
     "Settings: Clear all now sits under the Saved items rows (in red), instead of inside the Backup box."] },
   { version: "1.1.2", date: "2026-12-15", items: [
