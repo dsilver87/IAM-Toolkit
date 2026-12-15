@@ -1,9 +1,8 @@
 import { h } from "./builder.js";
 import { shiftDate, isoLocal } from "./lib/template.js";
-import { loadItems, addItem, removeItem } from "./fillitems.js";
-import { itemEditor } from "./fillitemsui.js";
+import { loadItems, addItem } from "./fillitems.js";
 
-const DATES = [["Today", "{today}"], ["+30 days", "{today+30d}"], ["+60 days", "{today+60d}"], ["+90 days", "{today+90d}"]];
+const DATES = [["Today", "{today}"], ["+30d", "{today+30d}"], ["+60d", "{today+60d}"], ["+90d", "{today+90d}"]];
 const UNIT = { d: "days", m: "months", y: "years" };
 const preview = (tok, now) => { const m = /^\{today(?:([+-])(\d+)([dmy]))?\}$/.exec(tok); return isoLocal(m && m[1] ? shiftDate(now, m[1], Number(m[2]), m[3]) : now); };
 
@@ -25,19 +24,19 @@ export function insertMenu({ input, columns, vars }) {
 
   async function open() {
     close(); const now = new Date(), items = await loadItems();
-    const customRow = h("div", { class: "imform" });
+    const customRow = h("div", { class: "imbuild" }), resultRow = h("div", { class: "imresult" });
     const sign = h("select", { "aria-label": "Plus or minus" }, h("option", { value: "+" }, "+"), h("option", { value: "-" }, "−"));
-    const num = h("input", { type: "number", min: "0", value: "1", style: "width:64px", "aria-label": "How many" });
+    const num = h("input", { type: "number", min: "0", value: "1", "aria-label": "How many" });
     const unit = h("select", { "aria-label": "Unit" }, ...Object.entries(UNIT).map(([k, v]) => h("option", { value: k }, v)));
     const tok = () => `{today${sign.value}${Math.max(0, Math.floor(Number(num.value) || 0))}${unit.value}}`;
-    const prev = h("span", { class: "r" });
-    const upd = () => { prev.textContent = preview(tok(), now); }; [sign, num, unit].forEach((e) => e.addEventListener("input", upd)); upd();
-    customRow.append(sign, num, unit, prev, h("button", { type: "button", class: "btn", onclick: () => insert(tok()) }, "Insert"));
+    const prev = h("span", { class: "r" }, "");
+    const upd = () => { prev.textContent = "= " + preview(tok(), now); }; [sign, num, unit].forEach((e) => e.addEventListener("input", upd)); upd();
+    customRow.append(sign, num, unit); resultRow.append(prev, h("button", { type: "button", class: "btn", onclick: () => insert(tok()) }, "Insert"));
     const newVal = h("div", { class: "imform", hidden: true }), nv = h("input", { placeholder: "name, e.g. reason", style: "width:150px", "aria-label": "Name of the new value" });
     const nvErr = h("div", { class: "imerr", hidden: true });
     const addNv = () => {
       const n = nv.value.trim();
-      if (!/^[A-Za-z0-9 _-]{1,30}$/.test(n)) { nvErr.hidden = false; nvErr.textContent = n.length > 30 || /[{}]/.test(n) ? "That's text, not a name. A name is a short word like ticket or reason. To keep a whole message, use Save this box as an item." : "Use letters, numbers, spaces, - or _ (up to 30 characters)."; return; }
+      if (!/^[A-Za-z0-9 _-]{1,30}$/.test(n)) { nvErr.hidden = false; nvErr.textContent = n.length > 30 || /[{}]/.test(n) ? "That's text, not a name. A name is a short word like ticket or reason. To keep a whole message, use Save this box as a snippet." : "Use letters, numbers, spaces, - or _ (up to 30 characters)."; return; }
       insert(`{${n}}`);
     };
     nv.addEventListener("input", () => { nvErr.hidden = true; });
@@ -47,7 +46,7 @@ export function insertMenu({ input, columns, vars }) {
     const snErr = h("div", { class: "imerr", hidden: true });
     const doSave = async () => {
       const n = sn.value.trim();
-      if (!n || n.length > 60) { snErr.hidden = false; snErr.textContent = n ? "Item names can be up to 60 characters. The text you save is not limited." : "Give the item a name."; return; }
+      if (!n || n.length > 60) { snErr.hidden = false; snErr.textContent = n ? "Snippet names can be up to 60 characters. The text you save is not limited." : "Give the snippet a name."; return; }
       if (await addItem(n, input.value)) { close(); input.focus(); }
     };
     sn.addEventListener("input", () => { snErr.hidden = true; });
@@ -56,14 +55,12 @@ export function insertMenu({ input, columns, vars }) {
     const toggle = (row, focusEl) => () => { row.hidden = !row.hidden; if (!row.hidden) focusEl.focus(); };
     const cols = columns(), vs = vars();
     pop = h("div", { class: "imenu", role: "menu" },
-      head("Dates"), h("div", { class: "imchips" }, ...DATES.map(([l, t]) => h("button", { type: "button", class: "imchip", role: "menuitem", title: preview(t, now), onclick: () => insert(t) }, l))), customRow,
+      head("Dates"), h("div", { class: "imchips" }, ...DATES.map(([l, t]) => h("button", { type: "button", class: "imchip", role: "menuitem", title: preview(t, now), onclick: () => insert(t) }, l))), customRow, resultRow,
       cols.length ? head("Another column") : null, ...cols.map((c) => item(c, `{${c}}`, () => insert(`{${c}}`))),
       head("Typed value"), ...vs.map((v) => item(v, `{${v}}`, () => insert(`{${v}}`))), item("New value…", "", toggle(newVal, nv)), newVal,
-      head("My snippets"), ...items.map((it) => { const row = h("div", { class: "imi2" },
-        h("button", { type: "button", class: "imi", role: "menuitem", title: it.text, onclick: () => insert(it.text) }, h("span", {}, it.name || it.text)),
-        h("button", { type: "button", class: "btn ic", title: "Edit this item", "aria-label": `Edit ${it.name}`, onclick: () => { const ed = itemEditor(it, { onDone: (saved) => { if (saved) { close(); input.focus(); } else ed.replaceWith(row); } }); row.replaceWith(ed); ed.querySelector("input").focus(); } }, "✎"),
-        h("button", { type: "button", class: "btn ic", title: "Delete this item", "aria-label": `Delete ${it.name}`, onclick: async (e) => { await removeItem(it.name, it.text); e.target.closest(".imi2").remove(); } }, "✕")); return row; }),
+      head("My snippets"), ...items.map((it) => item(it.name || it.text, "", () => insert(it.text), it.text)),
       items.length ? null : h("div", { class: "imh2" }, "Nothing saved yet"),
+      items.length ? h("div", { class: "imh2" }, "Edit or delete snippets in Saved items") : null,
       input.value.trim() ? item("Save this box as a snippet…", "", toggle(saveRow, sn)) : null, saveRow);
     document.body.append(pop);
     const r = btn.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 320 && r.top > below;

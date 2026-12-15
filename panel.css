@@ -397,7 +397,7 @@ dialog{max-width:340px}
 .menu{right:0;top:30px}
 
 /* suggestion list for attribute and column boxes (suggest.js) */
-.sug{position:fixed;z-index:60;overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:var(--btn-radius);box-shadow:var(--shadow);padding:3px;box-sizing:border-box;max-width:min(420px,calc(100vw - 8px))}
+.sug{position:fixed;z-index:60;overflow-y:auto;overflow-x:hidden;background:var(--surface);border:1px solid var(--border2);border-radius:var(--btn-radius);box-shadow:var(--shadow);padding:3px;box-sizing:border-box;max-width:min(420px,calc(100vw - 8px))}
 .sug .opt{padding:4px 8px;border-radius:4px;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sug .opt:hover,.sug .opt.on{background:var(--accent-soft);color:var(--accent-text)}
 
@@ -461,3 +461,10 @@ button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
 .cfill input.fadd::placeholder{color:var(--muted)}
 .cfill input.fadd:hover{border-color:var(--accent-line);color:var(--accent-text)}
 .cfill input.fadd:focus{border-style:solid;border-color:var(--accent-line)}
+
+.imenu .imchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:4px 8px}
+.imenu .imchip{padding:3px 0;text-align:center}
+.imenu .imbuild{display:grid;grid-template-columns:52px 60px minmax(0,1fr);gap:6px;padding:6px 8px 0}
+.imenu .imbuild select,.imenu .imbuild input{min-width:0;width:100%;box-sizing:border-box}
+.imenu .imresult{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 4px}
+.imenu .imresult .r{color:var(--muted);font:11px ui-monospace,Menlo,Consolas,monospace}
