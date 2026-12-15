@@ -131,7 +131,13 @@ dialog::backdrop { background: #000a; }
 .sform .seg button.on{background:var(--accent);color:var(--on-accent);font-weight:500}
 .reft th .sorth{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
 .reft th .sorth:hover,.reft th .sorth.on{color:var(--accent-text)}
-.tagbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 0}
 .tagpill{border:1px solid var(--border2);border-radius:999px;background:none;color:var(--text2);font:inherit;font-size:11px;padding:1px 9px;margin:0 4px 0 0;cursor:pointer}
-.tagbar .tagpill{margin:0}
 .tagpill:hover{background:var(--accent-soft)}.tagpill.on{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent-line)}
+.fwrap{position:relative;display:inline-block}
+.fpop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:200px;max-height:260px;overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px #0006}
+.fopt{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;color:var(--text);cursor:pointer}
+.btn.on{border-color:var(--accent-line);color:var(--accent-text);background:var(--accent-soft)}
+.refpill.add{border-style:dashed;color:var(--muted)}
+.bchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border2);border-radius:999px;padding:1px 4px 1px 10px;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--text)}
+.bchip button{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:0 4px}
+.bchip button:hover{color:var(--danger-text)}

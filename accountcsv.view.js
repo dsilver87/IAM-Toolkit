@@ -6,13 +6,14 @@ import { parseCsv, toCsv } from "./lib/csv.js";
 import { createSavedList } from "./saved.js";
 import { attachSuggest } from "./suggest.js";
 import { refCache, openReferenceAt } from "./reference.js";
+import { suggestRef } from "./refsuggest.js";
 import { endpointRank } from "./lib/reference.js";
 import { FIXED_COLUMNS, DEFAULT_COLUMNS, STATUS_VALUES, STATUS_LABELS, OWNER_TYPES, OPERATIONS, OWNER_RANKS, headerFor, labelFor, isEntitlement, entKey, customKey, sortColumns, parseAccountGrid, checkAccounts, buildAccountCsv, addUsernameRows, generatedFileName } from "./lib/accountcsv.js";
 
-// Endpoint names from the Reference page, with each key alongside; a typed number finds the endpoint with that key.
+// Endpoint names from the References page, with each key alongside; a typed number finds the endpoint with that key.
 const suggestEndpoint = (inp) => attachSuggest(inp, () => refCache.endpoints, { rank: (typed, list) => endpointRank(typed, list), hint: (n) => { const e = refCache.endpoints.find((x) => x.name === n); return e ? (e.system ? e.system + " · " : "") + "key " + e.key : ""; },
-  footer: { label: "Manage endpoints…", empty: "No endpoints saved yet. Add them in Reference…", onClick: () => openReferenceAt("endpoints") } });
-const withEndpoint = (k, inp) => { if (k === "endpoint") suggestEndpoint(inp); return inp; };
+  footer: { label: "Manage endpoints…", empty: "No endpoints saved yet. Add them in References…", onClick: () => openReferenceAt("endpoints") } });
+const withEndpoint = (k, inp) => { if (k === "endpoint") suggestEndpoint(inp); else suggestRef(inp, k); return inp; };
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const SELECTS = { status: STATUS_VALUES.map((v) => [v, STATUS_LABELS[v] || v]), ownertype: OWNER_TYPES.map((v) => [v, v]), operation: OPERATIONS.map((v) => [v, v]), ownerrank: OWNER_RANKS.map((v) => [v, v === "26" ? "26 - Primary certifier" : v === "27" ? "27 - Secondary certifier" : v]) };
 

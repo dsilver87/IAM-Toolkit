@@ -28,6 +28,7 @@ export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc =
     pop.hidden = false; inp.setAttribute("aria-expanded", "true");
     active = typed.trim() ? 0 : -1; mark();
   }
+  pop.addEventListener("mousedown", (e) => e.preventDefault()); // using the list (scrollbar, padding) must not blur the box and close it
   inp.addEventListener("input", open); inp.addEventListener("focus", open); inp.addEventListener("click", () => { if (pop.hidden) open(); });
   inp.addEventListener("blur", close);
   inp.addEventListener("keydown", (e) => {
@@ -38,7 +39,9 @@ export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc =
     else if (e.key === "Escape") { if (clearOnEsc && inp.value) { inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); } close(); e.stopPropagation(); }
     else if (e.key === "Tab") close();
   }, true);
-  window.addEventListener("scroll", close, true); window.addEventListener("resize", close);
-  new MutationObserver(() => { if (!inp.isConnected) { pop.remove(); } }).observe(document.body, { childList: true, subtree: true });
+  const onScroll = (e) => { if (e.target !== pop && !pop.contains(e.target)) close(); }; // scrolling the list itself, or arrowing through it, keeps it open
+  window.addEventListener("scroll", onScroll, true); window.addEventListener("resize", close);
+  const mo = new MutationObserver(() => { if (!inp.isConnected) { pop.remove(); mo.disconnect(); window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", close); } });
+  mo.observe(document.body, { childList: true, subtree: true });
   return inp;
 }

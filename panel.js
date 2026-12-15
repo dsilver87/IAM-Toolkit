@@ -13,6 +13,7 @@ import { createAccountCsvView } from "./accountcsv.view.js";
 import { createListsView, createEncodeView, createDiffView, createJsonView } from "./tools.view.js";
 import { renderSettings } from "./settings.js";
 import { createReferenceView } from "./reference.view.js";
+import { suggestRef } from "./refsuggest.js";
 
 // ---- header: settings menu ----
 const menu = document.getElementById("menu"), cog = document.getElementById("cog");
@@ -69,7 +70,7 @@ const saviynt = () => createBuilder({
     const lines = [h("div", { class: "line" },
       select(ops, row.op, (v) => ctx.update({ op: v }, true), "grow"),
       DATE_OPS.has(row.op) ? select(DATE_MODES.map((m) => [m.id, m.label]), row.dateMode, (v) => ctx.update({ dateMode: v }, true))
-        : NEEDS_VALUE.has(row.op) ? inp({ value: row.value, placeholder: ["in", "notin"].includes(row.op) ? "val1,val2" : "value", oninput: (e) => ctx.update({ value: e.target.value }) })
+        : NEEDS_VALUE.has(row.op) ? (["in", "notin"].includes(row.op) ? (x) => x : (x) => suggestRef(x, row.attr))(inp({ value: row.value, placeholder: ["in", "notin"].includes(row.op) ? "val1,val2" : "value", oninput: (e) => ctx.update({ value: e.target.value }) }))
         : h("span", { class: "hint" }, "—"))];
     if (DATE_OPS.has(row.op)) {
       const f = [];
@@ -190,8 +191,8 @@ const SECTIONS = [
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],
 ];
 const TOOLS = SECTIONS.flatMap(([sec, items]) => items.map(([name, ic, desc, make, wide]) => ({ sec, name, ic, desc, make, wide: !!wide, id: (sec + "-" + name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") })));
-// Reference isn't a tool, so it has no sidebar row: open it from the Settings menu (or Find a tool).
-TOOLS.push({ sec: "Reference", name: "Reference", ic: "book", desc: "Your own names and keys, suggested as you type in the tools", make: createReferenceView, wide: false, id: "reference" });
+// References isn't a tool, so it has no sidebar row: open it from the Settings menu (or Find a tool).
+TOOLS.push({ sec: "Reference", name: "References", ic: "book", desc: "Your own names and keys, suggested as you type in the tools", make: createReferenceView, wide: false, id: "reference" });
 const nav = document.getElementById("tools"), main = document.getElementById("main"), acts = document.getElementById("acts");
 const made = {};
 SECTIONS.forEach(([sec, items], si) => {

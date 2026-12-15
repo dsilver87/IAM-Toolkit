@@ -10,6 +10,7 @@ import { insertMenu } from "./insertmenu.js";
 import { createItemsList } from "./fillitemsui.js";
 import { trackFill } from "./fillitems.js";
 import { customPropLabel } from "./reference.js";
+import { suggestRef } from "./refsuggest.js";
 import { attachSuggest } from "./suggest.js";
 import { fileNameField } from "./filenamefield.js";
 import { safeName, resolveFileName } from "./lib/filename.js";
@@ -242,7 +243,7 @@ export function createSaviyntCsvView() {
         h("div", { class: "fgrid" },
           h("span", { class: "fl", title: "username" }, "username"),
           h("div", {}, unTa, h("div", { class: "line", style: "margin:4px 0 0" }, h("button", { class: "btn", onclick: doUsernames }, "Add as rows"), unCount)),
-          ...shown.flatMap((c) => { const inp = h("input", { class: "mono", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, onfocus: (e) => trackFill(e.target), oninput: (e) => { setDefault(c, e.target.value); drawHead(); drawOnce(); drawFoot(); } });
+          ...shown.flatMap((c) => { const inp = h("input", { class: "mono", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, onfocus: (e) => trackFill(e.target), oninput: (e) => { setDefault(c, e.target.value); drawHead(); drawOnce(); drawFoot(); } }); suggestRef(inp, c);
             const ins = insertMenu({ input: inp, columns: () => others.filter((o) => o !== c && (defaults[lk(o)] ?? "") !== ""), vars: () => templateVars(columns, defaults) });
             return [h("span", { class: "fl", title: c }, c), h("div", { class: "fin" }, inp, ins, h("button", { type: "button", class: "btn ic", title: "Remove the fill for " + c, "aria-label": `Remove fill for ${c}`, onclick: () => dropFill(c) }, "✕"))]; }),
           rest.length ? h("span", {}, "") : null,
@@ -322,7 +323,7 @@ export function createSaviyntCsvView() {
       h("thead", {}, h("tr", {}, h("th", {}, ""), columns.map((c, k) => h("th", { style: `min-width:${Math.min(44, Math.max(14, c.length + 2, ...rows.map((r) => String(r[k] ?? "").length + 2)))}ch` }, c)), h("th", {}, ""))),
       h("tbody", {}, rows.map((r, i) => h("tr", {},
         h("td", {}, badge(i)),
-        columns.map((_, k) => { const inp = h("input", { class: "mono", value: r[k] ?? "", spellcheck: "false", "aria-label": `${columns[k]} row ${i + 1}`, title: String(r[k] ?? "").length > 24 ? r[k] : "" });
+        columns.map((_, k) => { const inp = h("input", { class: "mono", value: r[k] ?? "", spellcheck: "false", "aria-label": `${columns[k]} row ${i + 1}`, title: String(r[k] ?? "").length > 24 ? r[k] : "" }); suggestRef(inp, columns[k]);
           inp.addEventListener("input", () => { r[k] = inp.value; if (importNote) { importNote = null; undoSnap = null; gridEl.querySelector(".impnote")?.remove(); } drawCheckAndOut(); });
           inp.addEventListener("paste", (e) => pasteInto(e, i, k)); return h("td", {}, inp); }),
         h("td", { class: "ra" },
