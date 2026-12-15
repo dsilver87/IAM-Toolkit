@@ -18,12 +18,12 @@ const TEMPLATE = `
   <section class="grp">
     <h4>Saved items</h4>
     <div data-saved-list></div>
+    <div class="clearall"><span class="sub">Removes every saved item above.</span><button type="button" class="btn danger" data-clear>Clear all</button></div>
   </section>
   <section class="grp">
     <h4>Backup</h4>
     <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
     <p class="sub" data-bkmsg>Backup covers saved items and the theme. Saved items live only in this browser profile.</p>
-    <div class="line"><button type="button" class="btn" data-clear>Clear all saved items</button></div>
   </section>
   <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div>`;
 

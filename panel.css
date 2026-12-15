@@ -400,3 +400,9 @@ dialog{max-width:340px}
 .sug{position:fixed;z-index:60;overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:var(--btn-radius);box-shadow:var(--shadow);padding:3px;box-sizing:border-box;max-width:min(420px,calc(100vw - 8px))}
 .sug .opt{padding:4px 8px;border-radius:4px;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sug .opt:hover,.sug .opt.on{background:var(--accent-soft);color:var(--accent-text)}
+
+/* settings: clear-all sits under the saved-items rows */
+.clearall{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding-top:10px;border-top:1px solid var(--border)}
+.clearall .sub{margin:0}
+button.btn.danger{color:var(--danger-text);border-color:var(--danger-text)}
+button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
