@@ -1,7 +1,9 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.2.0", date: "2026-12-15", items: [
-    "User import CSV: new Column fill panel under the columns. Give a column a value (placeholders: {today+60}, {enddate}, or a value you type once like {ticket}); new rows start with it, and Apply to rows fills the rows already there (optionally only empty cells). It replaces the old Fill column bar. Save… keeps the columns as a column set, or with Include fill values ticked as a template. Existing saved sets are unchanged.",
+    "User import CSV: new Column fill panel under the columns. Give a column a value and new rows start with it; Apply to rows fills the rows already there (optionally only empty cells). It replaces the old Fill column bar. Paste usernames into the username box in the same panel. Each box has an Insert menu: dates with d, m and y steps ({today+60d}, {today+2m}, {today-1y}), another column's value, a typed value such as {ticket} (asked for once, at the top), and your own saved items. Save... keeps the columns as a column set, or with Include fill values ticked as a template. Existing saved sets are unchanged.",
+    "Backups now keep the names of saved sets, which were being dropped, and include saved fill items.",
+    "The \"no row has a username\" warning stays quiet while rows hold only fill values. Long values in the rows grid get a wider column and a tooltip.",
     "Pasting a header row (username,enddate,comments...) into the Add a column box adds each name as its own column. Only Saviynt attributes are added, each once, and names already in the table are skipped; anything not recognised is reported and left in the box."] },
   { version: "1.1.3", date: "2026-12-15", items: [
     "Settings: Clear all now sits under the Saved items rows (in red), instead of inside the Backup box."] },

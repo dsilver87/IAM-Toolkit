@@ -6,6 +6,7 @@ import { moveIndex } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
 import { SAVIYNT_ATTRIBUTES } from "./lib/saviyntRule.js";
 import { parseSet, serializeSet, templateVars, expandDefaults } from "./lib/template.js";
+import { insertMenu } from "./insertmenu.js";
 import { attachSuggest } from "./suggest.js";
 import { fileNameField } from "./filenamefield.js";
 import { safeName, resolveFileName } from "./lib/filename.js";
@@ -17,10 +18,10 @@ const QKEY = "csvQuickAdds";
 
 
 export function createSaviyntCsvView() {
-  let columns = ["username", "enddate"], rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, defaults = {}, applyEmpty = false, saveFill = false, tvars = {}, defOpen = false;
+  let columns = ["username", "enddate"], rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, defaults = {}, applyEmpty = false, saveFill = false, tvars = {}, defOpen = true;
   const status = createStatus();
   let quick = DEFAULT_QUICK.map((q) => ({ ...q })), quickOpen = false, optsOpen = false, saveOpen = false, saveName = "", savedTexts = [], importName = "", importNote = null, undoSnap = null, keepNote = false, pendingName = "";   // file name for the download, the note under the grid, the table before the last import
-  const unTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "One username per line" });
+  const unTa = h("textarea", { rows: 3, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste usernames, one per line" });
   const root = h("div", { class: "csvview" }), barEl = h("div", { class: "panel" }), colsEl = h("div", { class: "panel" }), gridEl = h("div", { class: "panel" }), checkEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" });
   const fileHint = h("span", { class: "hint" }, "Replace discards the current rows; Add keeps them");
   const hasData = () => rows.some((r) => r.some((v) => String(v ?? "").trim() !== ""));
@@ -178,39 +179,44 @@ export function createSaviyntCsvView() {
         h("button", { class: "btn", onclick: () => { if (columns.some((x, j) => j !== k && x.toLowerCase() === m.to.toLowerCase())) { drawAll(); status.show(`${m.to} is already a column`, { kind: "bad" }); return; } columns[k] = m.to; drawAll(); } }, "Rename"))),
       quickEl, quickEdit);
   }
-  // Default values per column: saved with the set, filled into every new row. Typed values ({ticket}) are asked for once, here.
+  // Column fill: a value per column, filled into every new row. Typed values ({ticket}) are asked for once, at the top. Usernames are pasted here too.
+  const unCount = h("span", { class: "hint" });
+  const unList = () => { const seen = new Set(); return unTa.value.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && !seen.has(x.toLowerCase()) && seen.add(x.toLowerCase())); };
+  const updUn = () => { const n = unList().length; unCount.textContent = n ? `${n} username${n === 1 ? "" : "s"}, duplicates skipped` : "Adds a username column if there isn't one"; };
+  unTa.addEventListener("input", updUn); updUn();
   function defaultsPanel() {
-    if (!columns.length) return null;
-    const headEl = h("div", { class: "line", style: "margin:0" }), prevEl = h("div", { class: "hint", style: "margin-top:4px" });
-    // The button row and the preview are redrawn in place as you type, so a {ticket} box appears the moment a default uses it, without losing focus.
-    function drawHead() {
-      const vars = templateVars(columns, defaults), n = columns.filter((c) => (defaults[lk(c)] ?? "") !== "").length;
-      put(headEl,
-        h("button", { class: "btn", "aria-expanded": String(defOpen), title: "Values for each column: new rows start with them, and Apply to rows writes them into the rows already there", onclick: () => { defOpen = !defOpen; keepNote = true; drawAll(); } }, (defOpen ? "▾ " : "▸ ") + "Column fill" + (n ? ` (${n})` : "")),
-        ...vars.map((v) => h("label", { class: "line", style: "margin:0;gap:6px" }, h("span", { class: "hint" }, v + ":"),
-          h("input", { class: "mono", style: "width:150px", value: tvars[v.toLowerCase()] || "", placeholder: "enter once", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; drawPrev(); } }))),
-        n ? h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyDefaults }, "Apply to rows") : null,
-        n ? h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: applyEmpty, onchange: (e) => { applyEmpty = e.target.checked; } }), h("span", {}, "only empty cells")) : null);
-      drawPrev();
+    const headEl = h("div", { class: "line", style: "margin:0" }), onceEl = h("div", { class: "once" }), prevEl = h("span", { class: "hint" }), actsEl = h("span", { class: "acts" });
+    const nFilled = () => columns.filter((c) => (defaults[lk(c)] ?? "") !== "").length;
+    // These parts redraw in place as you type, so the Ticket box appears the moment a value uses {ticket} and no box loses focus.
+    function drawHead() { const n = nFilled(); put(headEl, h("button", { class: "btn", "aria-expanded": String(defOpen), title: "A value for each column: new rows start with it, and Apply to rows writes it into the rows already there", onclick: () => { defOpen = !defOpen; keepNote = true; drawAll(); } }, (defOpen ? "▾ " : "▸ ") + "Column fill" + (n ? ` (${n})` : ""))); }
+    function drawOnce() {
+      const vars = templateVars(columns, defaults); onceEl.hidden = !vars.length;
+      put(onceEl, h("b", {}, "Enter once"), ...vars.map((v) => h("label", { class: "line", style: "margin:0;gap:6px" }, h("span", {}, v),
+        h("input", { class: "mono", style: "width:170px", value: tvars[v.toLowerCase()] || "", placeholder: "needed before rows are added", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; drawFoot(); } }))));
     }
-    function drawPrev() {
-      const vars = templateVars(columns, defaults), pv = hasDefaults() ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))).values : [];
-      prevEl.hidden = !pv.some((x) => x !== "");
-      prevEl.textContent = "A new row gets: " + columns.map((c, k) => (pv[k] !== "" ? `${c} = ${pv[k]}` : null)).filter(Boolean).join(" · ");
+    function drawFoot() {
+      const vars = templateVars(columns, defaults), n = nFilled(), pv = n ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))).values : [];
+      prevEl.textContent = n ? "A new row gets: " + columns.map((c, k) => (pv[k] !== "" ? `${c} = ${pv[k]}` : null)).filter(Boolean).join(" · ") : "Give a column a value and new rows will start with it.";
+      put(actsEl, n ? h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: applyEmpty, onchange: (e) => { applyEmpty = e.target.checked; } }), h("span", {}, "only empty cells")) : null,
+        n ? h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyDefaults }, "Apply to rows") : null);
     }
-    drawHead();
-    return h("div", { style: "margin-top:8px" }, headEl,
-      defOpen ? h("div", { style: "margin-top:6px" },
-        ...columns.map((c) => h("div", { class: "line", style: "margin:2px 0;gap:8px" },
-          h("span", { class: "mono", style: "width:160px;flex:none;overflow:hidden;text-overflow:ellipsis", title: c }, c),
-          h("input", { class: "mono grow", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, oninput: (e) => { setDefault(c, e.target.value); drawHead(); } }))),
-        h("div", { class: "hint", style: "margin-top:4px" }, "Placeholders: {today}, {today+60}, {today-7} (yyyy-mm-dd), {enddate} (another column's default), or any {name} you type once, like {ticket}. Use Save… with “Include fill values” to keep them as a template."),
-        prevEl) : null);
+    const refresh = () => { drawHead(); drawOnce(); drawFoot(); };
+    refresh();
+    const others = columns.filter((c) => lk(c) !== "username");
+    return h("div", { class: "cfill", style: "margin-top:8px" }, headEl,
+      defOpen ? h("div", {}, onceEl,
+        h("div", { class: "fgrid" },
+          h("span", { class: "fl", title: "username" }, "username"),
+          h("div", {}, unTa, h("div", { class: "line", style: "margin:4px 0 0" }, h("button", { class: "btn", onclick: doUsernames }, "Add as rows"), unCount)),
+          ...others.flatMap((c) => { const inp = h("input", { class: "mono", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, oninput: (e) => { setDefault(c, e.target.value); refresh(); } });
+            const ins = insertMenu({ input: inp, columns: () => others.filter((o) => o !== c && (defaults[lk(o)] ?? "") !== ""), vars: () => templateVars(columns, defaults) });
+            return [h("span", { class: "fl", title: c }, c), h("div", { class: "fin" }, inp, ins)]; })),
+        h("div", { class: "ffoot" }, prevEl, actsEl)) : null);
   }
   function doUsernames() {
     const fv = fillRow(); if (!fv) return;
     const r = addUsernames(columns, rows, unTa.value, hasDefaults() ? fv : null);
-    columns = r.columns; rows = r.rows; unTa.value = ""; unOpen = false;
+    columns = r.columns; rows = r.rows; unTa.value = ""; updUn();
     drawAll(); status.show(`Added ${r.added} user${r.added === 1 ? "" : "s"}${r.skipped ? `, skipped ${r.skipped} duplicate${r.skipped === 1 ? "" : "s"}` : ""}`, { ttl: 5000 });
   }
   // Load a parsed table as the new columns/rows; capitalisation-only header mismatches are fixed, the rest reported.
@@ -276,10 +282,10 @@ export function createSaviyntCsvView() {
     const badge = (i) => { const m = res.modes[i], bad = res.byRow[i]?.some((x) => x.level === "bad"), warn = res.byRow[i]?.some((x) => x.level === "warn");
       return h("span", { class: "mode " + (m || "empty"), title: m == null ? "Empty row — left out of the file" : m === "update" ? "Has a username: updates that user, or creates it with that username if it doesn't exist yet" : "No username: always creates a new user" }, m == null ? "Empty" : m === "update" ? "Update / create" : "Create new", bad ? " ⛔" : warn ? " ⚠" : ""); };
     const table = h("table", { class: "csvt" },
-      h("thead", {}, h("tr", {}, h("th", {}, ""), columns.map((c) => h("th", {}, c)), h("th", {}, ""))),
+      h("thead", {}, h("tr", {}, h("th", {}, ""), columns.map((c, k) => h("th", { style: `min-width:${Math.min(44, Math.max(14, c.length + 2, ...rows.map((r) => String(r[k] ?? "").length + 2)))}ch` }, c)), h("th", {}, ""))),
       h("tbody", {}, rows.map((r, i) => h("tr", {},
         h("td", {}, badge(i)),
-        columns.map((_, k) => { const inp = h("input", { class: "mono", value: r[k] ?? "", spellcheck: "false", "aria-label": `${columns[k]} row ${i + 1}` });
+        columns.map((_, k) => { const inp = h("input", { class: "mono", value: r[k] ?? "", spellcheck: "false", "aria-label": `${columns[k]} row ${i + 1}`, title: String(r[k] ?? "").length > 24 ? r[k] : "" });
           inp.addEventListener("input", () => { r[k] = inp.value; if (importNote) { importNote = null; undoSnap = null; gridEl.querySelector(".impnote")?.remove(); } drawCheckAndOut(); });
           inp.addEventListener("paste", (e) => pasteInto(e, i, k)); return h("td", {}, inp); }),
         h("td", { class: "ra" },
@@ -287,10 +293,7 @@ export function createSaviyntCsvView() {
           h("button", { class: "btn ic", title: "Delete row", onclick: () => { rows.splice(i, 1); if (!rows.length) rows.push(columns.map(() => "")); drawAll(); } }, "✕"))))));
     put(gridEl,
       h("div", { class: "head" }, h("span", { class: "label" }, `Rows (${rows.length})`), h("span", { class: "spacer" }),
-        h("button", { class: "btn", title: "Add one row per username from a pasted list", onclick: () => { unOpen = !unOpen; keepNote = true; drawAll(); } }, unOpen ? "Close usernames" : "Add usernames…"),
         h("button", { class: "btn", onclick: () => { const fv = fillRow(); if (!fv) return; rows.push(fv); drawAll(); } }, "+ Add row")),
-      unOpen ? h("div", {}, unTa, h("div", { class: "line", style: "margin-top:6px" },
-        h("button", { class: "btn", onclick: doUsernames }, "Add as rows"), h("span", { class: "hint" }, "Adds a username column if there isn't one; duplicates are skipped"))) : null,
       pending ? h("div", { class: "banner warn", style: "margin-top:6px" }, h("div", {}, "The first row of what you pasted looks like column headers."),
         h("div", { class: "line", style: "margin-top:6px" },
           h("button", { class: "btn primary", onclick: () => { applyTable(gridToTable(pending.grid)); pending = null; drawAll(); } }, "Use as columns (replaces the grid)"),
@@ -333,13 +336,19 @@ export function createSaviyntCsvView() {
           h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: bom, onchange: (e) => { bom = e.target.checked; drawOut(); } }), h("span", {}, "UTF-8 BOM (for Excel)")))),
       h("div", { class: "hint", style: "margin-top:4px" }, "Copy uses LF line endings. Nothing leaves this window."));
   }
-  function drawCheckAndOut() { const res = checkTable(columns, rows); drawCheck(res); drawOut(); refreshBadges(res); }
+  // Rows holding nothing but the column fill values are still waiting for usernames, so the "no row has a username" warning stays quiet for them.
+  function runCheck() {
+    let quiet = false;
+    if (hasDefaults()) { const fv = fillRow(true); quiet = !!fv && rows.every((r) => r.every((v, k) => String(v ?? "").trim() === "" || v === fv[k])); }
+    return checkTable(columns, rows, { quietNoUsername: quiet });
+  }
+  function drawCheckAndOut() { const res = runCheck(); drawCheck(res); drawOut(); refreshBadges(res); }
   function refreshBadges(res) {
     gridEl.querySelectorAll("tbody tr").forEach((tr, i) => { const b = tr.querySelector(".mode"); if (!b) return;
       const bad = res.byRow[i]?.some((x) => x.level === "bad"), warn = res.byRow[i]?.some((x) => x.level === "warn"), m = res.modes[i];
       b.className = "mode " + (m || "empty"); b.textContent = (m == null ? "Empty" : m === "update" ? "Update / create" : "Create new") + (bad ? " ⛔" : warn ? " ⚠" : ""); });
   }
-  function drawAll() { if (!keepNote) { if (undoSnap) status.clear(); importNote = null; undoSnap = null; } keepNote = false; const res = checkTable(columns, rows); drawBar(); drawCols(); drawGrid(res); drawCheck(res); drawOut(); }
+  function drawAll() { if (!keepNote) { if (undoSnap) status.clear(); importNote = null; undoSnap = null; } keepNote = false; const res = runCheck(); drawBar(); drawCols(); drawGrid(res); drawCheck(res); drawOut(); }
 
   const savedSets = createSavedList("saviynt-csv", "Saved column sets", loadSet);
   savedSets.onChange((texts) => { savedTexts = texts; if (colsEl.isConnected) drawCols(); });

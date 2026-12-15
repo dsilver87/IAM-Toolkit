@@ -406,3 +406,21 @@ dialog{max-width:340px}
 .clearall .sub{margin:0}
 button.btn.danger{color:var(--danger-text);border-color:var(--danger-text)}
 button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
+
+/* Insert menu and column fill panel */
+.imenu{position:fixed;z-index:70;width:300px;overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:var(--btn-radius);box-shadow:var(--shadow);padding:4px;box-sizing:border-box}
+.imenu .imh{padding:6px 8px 2px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.imenu .imh2{padding:4px 8px;font-size:12px;color:var(--muted)}
+.imenu .imi{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-radius:4px;padding:5px 8px;font:inherit;font-size:12px;color:var(--text);cursor:pointer}
+.imenu .imi:hover,.imenu .imi:focus-visible{background:var(--accent-soft);color:var(--accent-text);outline:none}
+.imenu .imi .r,.imenu .imform .r{color:var(--muted);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11px}
+.imenu .imform{display:flex;align-items:center;gap:6px;padding:4px 8px 6px}
+.imenu .imform[hidden]{display:none}
+.imenu .imi2{display:flex;align-items:center;gap:4px}.imenu .imi2 .imi{flex:1;min-width:0}
+.cfill .once{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--accent-soft);border-radius:8px;padding:8px 10px;margin:8px 0}
+.cfill .once b{font-weight:500;color:var(--accent-text)}
+.cfill .fgrid{display:grid;grid-template-columns:minmax(110px,170px) minmax(0,1fr);gap:6px 10px;align-items:start}
+.cfill .fgrid>.fl{padding-top:6px;overflow:hidden;text-overflow:ellipsis;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.cfill .fin{display:flex;gap:6px}.cfill .fin input{flex:1;min-width:0}
+.cfill .ffoot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.cfill .ffoot .acts{display:flex;align-items:center;gap:10px;margin-left:auto}
