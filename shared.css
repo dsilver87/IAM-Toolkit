@@ -129,3 +129,9 @@ dialog::backdrop { background: #000a; }
 .sform .seg button+button{border-left:1px solid var(--border2)}
 .sform .seg button:hover{background:var(--surface2)}
 .sform .seg button.on{background:var(--accent);color:var(--on-accent);font-weight:500}
+.reft th .sorth{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.reft th .sorth:hover,.reft th .sorth.on{color:var(--accent-text)}
+.tagbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 0}
+.tagpill{border:1px solid var(--border2);border-radius:999px;background:none;color:var(--text2);font:inherit;font-size:11px;padding:1px 9px;margin:0 4px 0 0;cursor:pointer}
+.tagbar .tagpill{margin:0}
+.tagpill:hover{background:var(--accent-soft)}.tagpill.on{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent-line)}

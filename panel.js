@@ -22,6 +22,7 @@ document.addEventListener("click", closeMenu);
 document.addEventListener("keydown", (e) => e.key === "Escape" && closeMenu());
 const settingsDlg = document.getElementById("settings");
 async function openSettings() { await renderSettings(document.getElementById("settingsBody"), { onDone: () => settingsDlg.close() }); settingsDlg.showModal(); { const t = settingsDlg.querySelector(".stitle"); t.tabIndex = -1; t.focus(); } }
+document.getElementById("mReference").addEventListener("click", () => { closeMenu(); go("reference"); });
 document.getElementById("mSettings").addEventListener("click", () => { closeMenu(); openSettings(); });
 document.getElementById("mGuide").addEventListener("click", () => { closeMenu(); chrome.tabs.create({ url: chrome.runtime.getURL("guide.html") }); });
 const mNew = document.getElementById("mNew");
@@ -189,10 +190,8 @@ const SECTIONS = [
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],
 ];
 const TOOLS = SECTIONS.flatMap(([sec, items]) => items.map(([name, ic, desc, make, wide]) => ({ sec, name, ic, desc, make, wide: !!wide, id: (sec + "-" + name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") })));
-// Reference isn't a tool, so it isn't in the list: it's a pinned entry just above Settings.
+// Reference isn't a tool, so it has no sidebar row: open it from the Settings menu (or Find a tool).
 TOOLS.push({ sec: "Reference", name: "Reference", ic: "book", desc: "Your own names and keys, suggested as you type in the tools", make: createReferenceView, wide: false, id: "reference" });
-const refBtn = h("button", { class: "tool", id: "refBtn", "data-id": "reference", title: "Reference", onclick: () => go("reference") }, icon("book"), h("span", {}, "Reference"));
-document.querySelector(".sfoot").before(h("div", { class: "sref" }, refBtn));
 const nav = document.getElementById("tools"), main = document.getElementById("main"), acts = document.getElementById("acts");
 const made = {};
 SECTIONS.forEach(([sec, items], si) => {
@@ -221,7 +220,7 @@ const ID_ALIAS = { "saviynt-csv": "saviynt-user-import-csv", "tools-password": "
 function show(id) {
   id = ID_ALIAS[id] || id;
   const t = TOOLS.find((x) => x.id === id) || TOOLS[0];
-  [...nav.querySelectorAll(".tool")].forEach((b) => b.classList.toggle("on", b.dataset.id === t.id)); refBtn.classList.toggle("on", t.id === "reference");
+  [...nav.querySelectorAll(".tool")].forEach((b) => b.classList.toggle("on", b.dataset.id === t.id));
   curSec = t.sec; applyFold();
   document.getElementById("tTitle").textContent = t.name; document.getElementById("tDesc").textContent = t.desc; document.title = t.name + " · IAM Toolkit";
   const v = (made[t.id] ||= t.make());

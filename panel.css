@@ -479,8 +479,6 @@ button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
 .sug .opt.foot{display:block;margin-top:3px;border-top:1px solid var(--border2);border-radius:0 0 4px 4px;padding-top:6px;font-family:inherit;color:var(--accent-text)}
 
 /* Reference: pinned sidebar entry and page */
-.sref{flex:none;padding:6px 0 0}
-body.sb-collapsed .sref{padding:6px 0 0}
 .refview .panel{margin-bottom:12px}
 .refsearch{width:200px}
 .reftabs{display:flex;gap:18px;border-bottom:1px solid var(--border2);margin:2px 0 10px}

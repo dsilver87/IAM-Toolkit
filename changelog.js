@@ -1,7 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.2.0", date: "2026-12-15", items: [
-    "Reference page (above Settings in the sidebar): your own tables of Saviynt endpoints (name, key, security system, note) and custom property labels. Add, edit, import (paste comma or tab text) and search them; click a name or key to copy. Endpoint names are suggested with their key in Account import CSV, a typed key finds its name, and Manage endpoints… opens the table. Custom property labels show next to customproperty65 and similar in column suggestions. Backups include them.",
+    "Reference page (Settings menu, or Find a tool): your own tables of Saviynt endpoints (endpoint name, key, system name, tags, note) and custom property labels. Sort by any column, filter endpoints by tag, hide the add bar once the list is built, import (paste comma or tab text) and search; click a name or key to copy. Endpoint names are suggested with their key in Account import CSV, a typed key finds its name, and Manage endpoints… opens the table. Custom property labels show next to customproperty65 and similar in column suggestions. Backups include them.",
     "Saved items rows are the same in every tool: grip, expand arrow and name on one row, with Load (Insert for snippets), Edit, Copy and ✕. Double-click a name to rename it. Rows expand in place.",
     "Edit on a template or column set loads it into the builder with an Editing bar: Update overwrites it, Save as new… keeps the original, Cancel leaves.",
     "Account import CSV now matches User import CSV: file name and Download in the toolbar, Copy CSV in the output header, a Column fill panel with a dashed add box, and Checks as a badge in the Rows header.",
