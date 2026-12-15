@@ -53,32 +53,39 @@ export async function removeTable(id) {
   const tid = id.replace(/^c:/, ""); await put((await all()).filter((x) => !(x.kind === TABLE_KIND && (parseTable(x) || {}).id === tid) && !(x.kind === ROW_KIND && (fromSaved(x) || {}).t === tid)));
 }
 
-// Custom property labels used to be a built-in table. Move any saved ones into a table of your own, once.
+// Custom property labels were briefly kept in a table of your own (1.2.0). They are a built-in table again: move any such table's rows into it, once.
+// A table of your own that already uses a built-in table's name is renamed so the names stay distinct.
 let migrating = false;
 async function migrate() {
-  if (migrating) return; const l = await all(), old = l.filter((x) => x.kind === "ref-customprop"); if (!old.length) return;
+  if (migrating) return; const l = await all(), tables = tablesOf(l), old = tables.filter((t) => t.cprops), taken = SECTIONS.map((x) => x.title.toLowerCase()), clash = tables.filter((t) => !t.cprops && taken.includes(t.title.toLowerCase()));
+  if (!old.length && !clash.length) return;
   migrating = true;
   try {
-    const tables = tablesOf(l); let def = tables.find((t) => t.cprops);
-    const rest = l.filter((x) => x.kind !== "ref-customprop");
-    if (!def) { def = { id: Math.random().toString(36).slice(2, 10), title: tables.some((t) => t.title.toLowerCase() === "custom properties") ? "Custom property labels" : "Custom properties", binds: [], cprops: true, heads: {} }; rest.push(tableEntry(def)); }
-    for (const o of old) { const e = fromSaved(o); if (e) rest.push(toEntry(ROW_KIND, e, def.id)); }
-    await put(rest);
+    const have = new Set(l.filter((x) => x.kind === "ref-customprop").map((x) => String((fromSaved(x) || {}).key)));
+    const out = [];
+    for (const x of l) {
+      if (x.kind === TABLE_KIND) { const t = parseTable(x); if (t && t.cprops) continue; if (t && clash.some((c) => c.id === t.id)) { out.push(tableEntry({ ...t, title: `${t.title} (own)` })); continue; } }
+      if (x.kind === ROW_KIND && old.some((t) => t.id === (fromSaved(x) || {}).t)) { const e = fromSaved(x); if (e && e.key && !have.has(e.key)) { have.add(e.key); out.push(toEntry("ref-customprop", e)); } continue; }
+      out.push(x);
+    }
+    await put(out);
   } finally { migrating = false; }
 }
 
 // A small in-memory copy for the suggestion lists, which need answers straight away. Kept current by storage changes.
-export const refCache = { endpoints: [], employeetypes: [], cprops: [], tables: [] };
+export const refCache = { endpoints: [], employeetypes: [], customprops: [], extattrs: [], tables: [] };
 const fill = async () => {
   await migrate();
-  const l = await all(), ord = await orders(), secs = sectionsOf(l), tables = [], cprops = [];
-  for (const s of secs) { const rows = l.filter(mine(s)).map((x) => readEntry(s, x)).filter(Boolean); if (!s.custom) refCache[s.id] = rows; if (s.cprops) cprops.push(...rows); if (s.binds && s.binds.length) tables.push({ id: s.id, title: s.title, binds: s.binds.map((b) => b.toLowerCase()), rows: ord[s.id] === "az" ? [...rows].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })) : rows }); }
-  refCache.tables = tables; refCache.cprops = cprops;
+  const l = await all(), ord = await orders(), secs = sectionsOf(l), tables = [];
+  for (const s of secs) { const rows = l.filter(mine(s)).map((x) => readEntry(s, x)).filter(Boolean); if (!s.custom) refCache[s.id] = rows; if (s.binds && s.binds.length) tables.push({ id: s.id, title: s.title, binds: s.binds.map((b) => b.toLowerCase()), rows: ord[s.id] === "az" ? [...rows].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })) : rows }); }
+  refCache.tables = tables;
 };
 // The tables whose values are suggested for this attribute / column name (built-in and your own).
 export const tablesFor = (attr) => { const a = String(attr ?? "").trim().toLowerCase(); return a ? refCache.tables.filter((t) => t.binds.includes(a)) : []; };
 fill(); try { chrome.storage.onChanged.addListener((c) => { if (c[KEY] || c[OKEY]) fill(); }); } catch {}
-export const customPropLabel = (optionText) => { const m = /^customproperty(\d+)$/i.exec(optionText); const e = m && refCache.cprops.find((x) => x.key === String(Number(m[1]))); return e ? e.name : ""; };
+// The label you gave customproperty65 / extensionAttribute3 (shown beside the attribute in suggestion lists), or "".
+export const attrLabel = (optionText) => { const m = /^(customproperty|extensionattribute)(\d+)$/i.exec(String(optionText ?? "")); if (!m) return ""; const rows = refCache[m[1].toLowerCase() === "customproperty" ? "customprops" : "extattrs"], e = rows.find((x) => x.key === String(Number(m[2]))); return e ? e.name : ""; };
+export const customPropLabel = attrLabel;
 
 // Which Reference section the page should open on (set by "Manage endpoints…").
 export const openReferenceAt = (id) => { try { chrome.storage.local.set({ refLast: { id } }); } catch {} location.hash = "reference"; };

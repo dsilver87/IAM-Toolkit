@@ -518,3 +518,11 @@ button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
 .omenu .otxt b{font-weight:600;font-size:13px}
 .omenu .otxt span{color:var(--muted);font-size:12px}
 .vnote{display:flex;gap:10px;align-items:center;margin:0 0 8px;padding:6px 10px;border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:6px;font-size:12px;color:var(--text2)}
+.vnote.warn{border-color:var(--warn-bd);background:var(--warn-bg)}
+.reft td.bad,.reft td.dup{box-shadow:inset 3px 0 0 var(--warn)}
+.reft td.bad::before,.reft td.dup::before{content:"⚠ ";color:var(--warn)}
+.reft td.bad{background:var(--warn-bg)}
+.colrow .rgrip{cursor:grab;color:var(--muted);user-select:none;padding:0 4px;border-radius:4px}
+.colrow .rgrip:focus-visible{outline:2px solid var(--acc)}
+.colrow{position:relative}.colrow.dragging{opacity:.5}
+.colrow.dropbefore{box-shadow:0 -2px 0 var(--acc)}.colrow.dropafter{box-shadow:0 2px 0 var(--acc)}

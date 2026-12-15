@@ -9,7 +9,7 @@ import { parseSet, serializeSet, templateVars, expandDefaults } from "./lib/temp
 import { insertMenu } from "./insertmenu.js";
 import { createItemsList } from "./fillitemsui.js";
 import { trackFill } from "./fillitems.js";
-import { customPropLabel } from "./reference.js";
+import { attrLabel as customPropLabel } from "./reference.js";
 import { suggestRef } from "./refsuggest.js";
 import { attachSuggest } from "./suggest.js";
 import { fileNameField } from "./filenamefield.js";

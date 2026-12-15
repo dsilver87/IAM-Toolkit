@@ -1,4 +1,5 @@
 import { attachSuggest } from "./suggest.js";
+import { attrLabel } from "./reference.js";
 import { createDraft } from "./lib/drafts.js";
 import { reorderBy } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow, groupHandle, dropZone } from "./reorder.js";
@@ -152,7 +153,7 @@ export function createBuilder(cfg) {
             onchange: (e) => { e.target.checked ? picked.add(row.id) : picked.delete(row.id); card.classList.toggle("picked", e.target.checked); refreshTools(); } }),
           showJoiner ? mixFlag(select(cfg.joiners, row.joiner, (v) => setJoiner(row.id, v), "joiner"), row.id) : h("span", { style: "width:64px" }),
           clearable(attachSuggest(showAllOptions(h("input", { class: "grow mono", value: row.attr, spellcheck: "false",
-            oninput: (e) => ctx.update({ attr: e.target.value }), onchange: () => renderRows() })), () => (cfg.attrs && cfg.attrs.length ? cfg.attrs : [...(document.getElementById(cfg.attrListId)?.options || [])].map((o) => o.value)))),
+            oninput: (e) => ctx.update({ attr: e.target.value }), onchange: () => renderRows() })), () => (cfg.attrs && cfg.attrs.length ? cfg.attrs : [...(document.getElementById(cfg.attrListId)?.options || [])].map((o) => o.value)), { hint: attrLabel })),
           ...(cfg.rowExtras ? cfg.rowExtras(row, ctx, h, select) : [])),
         (() => { const f = cfg.renderFields(row, ctx, h, select); f.classList.add("fields"); return f; })(),
         L.badCloseRows.has(i) ? h("div", { class: "err" }, "Extra ) here — there is no matching ( before this row.") : null,

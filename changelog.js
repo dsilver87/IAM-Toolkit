@@ -1,5 +1,13 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
+  { version: "1.3.0", date: "2026-12-16", items: [
+    "Reference tables: Custom properties is now a built-in table (Saviynt tab), so there is no checkbox to find. A custom properties table you made in 1.2.0 is moved into it automatically.",
+    "New Microsoft tab with an Extension attributes table: name extensionAttribute1–15 and the label is shown next to the attribute in the Entra user and device rule builders.",
+    "Reference tables: a column can take its values from another table. Typing in it suggests that table's values, and a value that isn't in it is flagged.",
+    "Reference tables: entries that share a key are marked, with a note above the table, and adding or saving one tells you which entry already uses the key.",
+    "Reference tables: columns in the New table / Edit table form are reordered by dragging their grip (Alt+↑/↓ on the grip with the keyboard), like the rows.",
+    "Reference tables: Export downloads a table as a CSV file that Import reads back.",
+  ] },
   { version: "1.2.0", date: "2026-12-15", items: [
     "Reference tables: build your own tables (+ New table). Name it, choose the Saviynt attributes it belongs to, and its values are suggested wherever one of those is a column or condition: User import CSV cells and fill boxes, Account import CSV, and the Saviynt rule builder's value box. Employee types is a built-in table bound to employeeType.",
     "Suggestion lists no longer close when you scroll them with the mouse wheel or press their scrollbar.",
