@@ -312,6 +312,12 @@ async def main():
         check(await cp60.input_value() == "{today+3m}" and await pg.locator(".imenu").count() == 0, "Insert menu: picking a date inserts the placeholder and closes")
         await ins60.click(); await pg.locator(".imenu .imi", has_text="Custom date").click(); await pg.locator('.imenu input[aria-label="How many"]').fill("2"); await pg.locator('.imenu select[aria-label="Unit"]').select_option("y"); await pg.locator(".imenu .imform button", has_text="Insert").first.click(); await pg.wait_for_timeout(100)
         check(await cp60.input_value() == "{today+3m}{today+2y}", f"Insert menu: custom date inserts at the cursor ({await cp60.input_value()})")
+        await cp60.fill(""); await ins60.click(); await pg.locator(".imenu .imi", has_text="New value").click()
+        long_txt = "User Terminated By - {ticket} - Extending access due to TA/TB split until {enddate}"
+        await pg.locator('.imenu input[aria-label="Name of the new value"]').fill(long_txt); await pg.locator('.imenu input[aria-label="Name of the new value"]').press("Enter"); await pg.wait_for_timeout(100)
+        check(await pg.locator(".imenu .imerr:visible").count() == 1 and await cp60.input_value() == "" and await pg.locator('.imenu input[aria-label="Name of the new value"]').input_value() == long_txt, "Insert menu: a long text in New value is kept and explained, not cut off")
+        await pg.locator('.imenu input[aria-label="Name of the new value"]').fill("reason"); await pg.locator('.imenu input[aria-label="Name of the new value"]').press("Enter"); await pg.wait_for_timeout(100)
+        check(await cp60.input_value() == "{reason}", "Insert menu: a short name inserts {reason}")
         await cp60.fill("Leaver - {ticket}"); await ins60.click(); await pg.locator(".imenu .imi", has_text="Save this box").click(); await pg.locator('.imenu input[aria-label="Name for the saved item"]').fill("Leaver note"); await pg.locator('.imenu input[aria-label="Name for the saved item"]').press("Enter"); await pg.wait_for_timeout(200)
         await cp60.fill(""); await ins60.click(); await pg.wait_for_timeout(150)
         check("Leaver note" in await pg.locator(".imenu").inner_text(), "Insert menu: a saved item appears under My items")

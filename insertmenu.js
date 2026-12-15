@@ -33,14 +33,26 @@ export function insertMenu({ input, columns, vars }) {
     const prev = h("span", { class: "r" });
     const upd = () => { prev.textContent = preview(tok(), now); }; [sign, num, unit].forEach((e) => e.addEventListener("input", upd)); upd();
     customRow.append(sign, num, unit, prev, h("button", { type: "button", class: "btn", onclick: () => insert(tok()) }, "Insert"));
-    const newVal = h("div", { class: "imform", hidden: true }), nv = h("input", { placeholder: "name, e.g. reason", style: "width:150px", "aria-label": "Name of the new value", maxlength: "30" });
-    const addNv = () => { const n = nv.value.trim().replace(/[{}]/g, ""); if (n) insert(`{${n}}`); };
+    const newVal = h("div", { class: "imform", hidden: true }), nv = h("input", { placeholder: "name, e.g. reason", style: "width:150px", "aria-label": "Name of the new value" });
+    const nvErr = h("div", { class: "imerr", hidden: true });
+    const addNv = () => {
+      const n = nv.value.trim();
+      if (!/^[A-Za-z0-9 _-]{1,30}$/.test(n)) { nvErr.hidden = false; nvErr.textContent = n.length > 30 || /[{}]/.test(n) ? "That's text, not a name. A name is a short word like ticket or reason. To keep a whole message, use Save this box as an item." : "Use letters, numbers, spaces, - or _ (up to 30 characters)."; return; }
+      insert(`{${n}}`);
+    };
+    nv.addEventListener("input", () => { nvErr.hidden = true; });
     nv.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addNv(); } });
-    newVal.append(nv, h("button", { type: "button", class: "btn", onclick: addNv }, "Insert"));
-    const saveRow = h("div", { class: "imform", hidden: true }), sn = h("input", { placeholder: "name this item", style: "width:150px", "aria-label": "Name for the saved item", maxlength: "60" });
-    const doSave = async () => { if (await addItem(sn.value, input.value)) { close(); input.focus(); } };
+    newVal.append(nv, h("button", { type: "button", class: "btn", onclick: addNv }, "Insert"), nvErr);
+    const saveRow = h("div", { class: "imform", hidden: true }), sn = h("input", { placeholder: "name this item", style: "width:150px", "aria-label": "Name for the saved item" });
+    const snErr = h("div", { class: "imerr", hidden: true });
+    const doSave = async () => {
+      const n = sn.value.trim();
+      if (!n || n.length > 60) { snErr.hidden = false; snErr.textContent = n ? "Item names can be up to 60 characters. The text you save is not limited." : "Give the item a name."; return; }
+      if (await addItem(n, input.value)) { close(); input.focus(); }
+    };
+    sn.addEventListener("input", () => { snErr.hidden = true; });
     sn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doSave(); } });
-    saveRow.append(sn, h("button", { type: "button", class: "btn", onclick: doSave }, "Save"));
+    saveRow.append(sn, h("button", { type: "button", class: "btn", onclick: doSave }, "Save"), snErr);
     const toggle = (row, focusEl) => () => { row.hidden = !row.hidden; if (!row.hidden) focusEl.focus(); };
     const cols = columns(), vs = vars();
     pop = h("div", { class: "imenu", role: "menu" },
