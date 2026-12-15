@@ -1,6 +1,6 @@
 import { createStatus } from "./status.js";
 import { h } from "./builder.js";
-import { createSavedList } from "./saved.js";
+import { createSavedList, replaceSaved } from "./saved.js";
 import { CSV_SNIPPETS } from "./lib/snippets.js";
 import { moveIndex } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
@@ -8,6 +8,8 @@ import { SAVIYNT_ATTRIBUTES } from "./lib/saviyntRule.js";
 import { parseSet, serializeSet, templateVars, expandDefaults } from "./lib/template.js";
 import { insertMenu } from "./insertmenu.js";
 import { createItemsList } from "./fillitemsui.js";
+import { trackFill } from "./fillitems.js";
+import { customPropLabel } from "./reference.js";
 import { attachSuggest } from "./suggest.js";
 import { fileNameField } from "./filenamefield.js";
 import { safeName, resolveFileName } from "./lib/filename.js";
@@ -19,7 +21,7 @@ const QKEY = "csvQuickAdds";
 
 
 export function createSaviyntCsvView() {
-  let columns = ["username", "enddate"], fillShown = new Set(), previewOpen = false, checksOpen = null, rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, defaults = {}, applyEmpty = false, saveFill = false, tvars = {}, defOpen = true;
+  let columns = ["username", "enddate"], fillShown = new Set(), editing = null, previewOpen = false, checksOpen = null, rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, defaults = {}, applyEmpty = false, saveFill = false, tvars = {}, defOpen = true;
   const status = createStatus();
   let quick = DEFAULT_QUICK.map((q) => ({ ...q })), quickOpen = false, optsOpen = false, saveOpen = false, saveName = "", savedTexts = [], importName = "", importNote = null, undoSnap = null, keepNote = false, pendingName = "";   // file name for the download, the note under the grid, the table before the last import
   const unTa = h("textarea", { rows: 3, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste usernames, one per line" });
@@ -42,11 +44,11 @@ export function createSaviyntCsvView() {
   const importTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste a CSV, or rows copied from Excel (first row = column names), or choose or drop a file" });
   const addInput = h("input", { class: "mono grow", placeholder: "Add a column (e.g. customproperty14)", spellcheck: "false" });
   addInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addCol(addInput.value); });
-  attachSuggest(addInput, () => SAVIYNT_ATTRIBUTES, { onPick: (v) => addCol(v), clearOnEsc: true });
+  attachSuggest(addInput, () => SAVIYNT_ATTRIBUTES, { onPick: (v) => addCol(v), clearOnEsc: true, hint: customPropLabel });
   // The dashed "add a column to fill" box at the end of Column fill: one input, kept for the life of the view, suggesting only columns with no fill yet.
   let fillRest = [];
   const fillAdd = h("input", { class: "fadd", placeholder: "+ Add a column to fill…", spellcheck: "false", "aria-label": "Add a fill value for another column" }), fillAddWrap = h("div", { class: "faddw" }, fillAdd);
-  attachSuggest(fillAdd, () => fillRest, { clearOnEsc: true, onPick: (c) => { fillAdd.value = ""; fillShown.add(lk(c)); keepNote = true; drawAll(); fillEl.querySelector(`input[aria-label="Fill value for ${c}"]`)?.focus(); } });
+  attachSuggest(fillAdd, () => fillRest, { clearOnEsc: true, hint: customPropLabel, onPick: (c) => { fillAdd.value = ""; fillShown.add(lk(c)); keepNote = true; drawAll(); fillEl.querySelector(`input[aria-label="Fill value for ${c}"]`)?.focus(); } });
   addInput.addEventListener("paste", (e) => { const t = e.clipboardData?.getData("text") || ""; if (/[,;\t\r\n]/.test(t.trim())) { e.preventDefault(); addCol(t); } });
 
   function addCol(text) {
@@ -97,19 +99,35 @@ export function createSaviyntCsvView() {
     const v = fillRow(); if (!v) return;
     rows = rows.map((r) => r.map((x, k) => (v[k] !== "" && (!applyEmpty || String(x ?? "").trim() === "") ? v[k] : x))); drawAll(); status.show(applyEmpty ? "Column fill applied to empty cells" : "Column fill applied to every row", { ttl: 4000 });
   }
-  function doSaveSet() { savedSets.save(serializeSet(columns, saveFill ? defaults : {}), saveName); saveOpen = false; saveName = ""; drawAll(); status.show(saveFill && hasDefaults() ? "Template saved" : "Column set saved", { ttl: 3000 }); }
+  function doSaveSet() { savedSets.save(serializeSet(columns, saveFill ? defaults : {}), saveName); saveOpen = false; saveName = ""; editing = null; drawAll(); status.show(saveFill && hasDefaults() ? "Template saved" : "Column set saved", { ttl: 3000 }); }
   // Remove every column (and the values in them); Undo brings the table back.
   function clearColumns() {
     if (!columns.length) return;
     undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName };
-    columns = []; rows = [[]]; defaults = {}; tvars = {}; fillShown = new Set(); keepNote = true; pending = null;
+    columns = []; rows = [[]]; defaults = {}; tvars = {}; fillShown = new Set(); editing = null; keepNote = true; pending = null;
     drawAll(); status.show("Cleared all columns", { undo: undoImport });
   }
   function loadSet(text) {
+    editing = null;
     undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName };
     const set = parseSet(text); tvars = {}; columns = set.columns; defaults = set.defaults; fillShown = new Set(); defOpen = hasDefaults();
     rows = [(hasDefaults() && fillRow(true)) || columns.map(() => "")]; keepNote = true; pending = null;
     drawAll(); status.show(hasDefaults() && templateVars(columns, defaults).some((n) => !tvars[n.toLowerCase()]) ? `Template loaded. Enter ${templateVars(columns, defaults).join(", ")}, then add usernames` : hasDefaults() ? "Template loaded" : "Column set loaded", { undo: undoImport });
+  }
+  // Editing a saved set or template: Edit loads it, then Update overwrites it in place, Save as new… keeps the original.
+  const editBarEl = h("div", { class: "editbar", hidden: true });
+  function editSet(text, name) { loadSet(text); editing = { name, text }; keepNote = true; drawAll(); }
+  async function updateEdited() {
+    if (!editing) return; const wasTpl = editing.text.includes("\n");
+    const ok = await replaceSaved("saviynt-csv", editing.name, editing.text, editing.name, serializeSet(columns, wasTpl ? defaults : {}));
+    const n = editing.name; editing = null; drawAll(); status.show(ok ? `Updated ${n || "the set"}` : "That saved item has changed or been deleted. Use Save as new…", { kind: ok ? "ok" : "bad", ttl: 4000 });
+  }
+  function drawEditBar() {
+    editBarEl.hidden = !editing; if (!editing) return;
+    put(editBarEl, h("span", {}, "Editing ", h("b", {}, editing.name || editing.text.split("\n")[0])), h("span", { class: "spacer" }),
+      h("button", { class: "btn primary", onclick: updateEdited }, "Update"),
+      h("button", { class: "btn", onclick: () => { saveOpen = true; saveFill = hasDefaults(); keepNote = true; drawAll(); } }, "Save as new…"),
+      h("button", { class: "btn", onclick: () => { editing = null; keepNote = true; drawAll(); } }, "Cancel"));
   }
   // Quick-add groups: the + chips under the column box, editable and saved in the browser.
   const quickEl = h("div", { class: "tg quick" }), quickEdit = h("div");
@@ -224,7 +242,7 @@ export function createSaviyntCsvView() {
         h("div", { class: "fgrid" },
           h("span", { class: "fl", title: "username" }, "username"),
           h("div", {}, unTa, h("div", { class: "line", style: "margin:4px 0 0" }, h("button", { class: "btn", onclick: doUsernames }, "Add as rows"), unCount)),
-          ...shown.flatMap((c) => { const inp = h("input", { class: "mono", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, oninput: (e) => { setDefault(c, e.target.value); drawHead(); drawOnce(); drawFoot(); } });
+          ...shown.flatMap((c) => { const inp = h("input", { class: "mono", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, onfocus: (e) => trackFill(e.target), oninput: (e) => { setDefault(c, e.target.value); drawHead(); drawOnce(); drawFoot(); } });
             const ins = insertMenu({ input: inp, columns: () => others.filter((o) => o !== c && (defaults[lk(o)] ?? "") !== ""), vars: () => templateVars(columns, defaults) });
             return [h("span", { class: "fl", title: c }, c), h("div", { class: "fin" }, inp, ins, h("button", { type: "button", class: "btn ic", title: "Remove the fill for " + c, "aria-label": `Remove fill for ${c}`, onclick: () => dropFill(c) }, "✕"))]; }),
           rest.length ? h("span", {}, "") : null,
@@ -374,16 +392,16 @@ export function createSaviyntCsvView() {
       const bad = res.byRow[i]?.some((x) => x.level === "bad"), warn = res.byRow[i]?.some((x) => x.level === "warn"), m = res.modes[i];
       b.className = "mode " + (m || "empty"); b.textContent = (m == null ? "Empty" : m === "update" ? "Update / create" : "Create new") + (bad ? " ⛔" : warn ? " ⚠" : ""); });
   }
-  function drawAll() { if (!keepNote) { if (undoSnap) status.clear(); importNote = null; undoSnap = null; } keepNote = false; const res = runCheck(); drawBar(); drawCols(); drawFill(); drawGrid(res); drawCheck(res); drawOut(); }
+  function drawAll() { if (!keepNote) { if (undoSnap) status.clear(); importNote = null; undoSnap = null; } keepNote = false; const res = runCheck(); drawBar(); drawEditBar(); drawCols(); drawFill(); drawGrid(res); drawCheck(res); drawOut(); }
 
   const isTpl = (t) => t.includes("\n");
-  const savedTpl = createSavedList("saviynt-csv", "Templates", loadSet, { match: isTpl, section: true });
-  const savedSets = createSavedList("saviynt-csv", "Column sets", loadSet, { match: (t) => !isTpl(t), section: true });
+  const savedTpl = createSavedList("saviynt-csv", "Templates", loadSet, { match: isTpl, section: true, onEdit: editSet });
+  const savedSets = createSavedList("saviynt-csv", "Column sets", loadSet, { match: (t) => !isTpl(t), section: true, onEdit: editSet });
   savedSets.onChange((texts) => { savedTexts = texts; if (colsEl.isConnected) drawCols(); });
   altArrowMove(colsEl, (rid, d) => moveCol(Number(rid), d, d < 0 ? "left" : "right"), ["ArrowLeft", "ArrowRight"]);
   // Dragging a file over the page shows a drop area across the columns and rows panels; dropping loads it into the import box (opened if closed).
   const dropZone = h("div", { class: "dropzone" }, h("div", { class: "big" }, "Drop CSV here"), h("div", { class: "hint" }, "It imports straight away, or asks whether to replace or add if the table already has rows"));
-  const dropWrap = h("div", { class: "dropwrap" }, colsEl, fillEl, gridEl, dropZone);
+  const dropWrap = h("div", { class: "dropwrap" }, editBarEl, colsEl, fillEl, gridEl, dropZone);
   let depth = 0;
   const isFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files") && root.offsetParent !== null;   // only while this view is showing
   const over = (on) => dropWrap.classList.toggle("over", on);

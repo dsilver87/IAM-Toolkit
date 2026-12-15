@@ -468,3 +468,34 @@ button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
 .imenu .imbuild select,.imenu .imbuild input{min-width:0;width:100%;box-sizing:border-box}
 .imenu .imresult{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 4px}
 .imenu .imresult .r{color:var(--muted);font:11px ui-monospace,Menlo,Consolas,monospace}
+
+.editbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border-radius:var(--btn-radius);background:var(--accent-soft);color:var(--accent-text);font-size:var(--fs-sm)}
+.editbar[hidden]{display:none}.editbar .spacer{flex:1}
+.saved .ihead .rename{height:26px}
+.saved .ihead>.btn{flex:none}
+
+.sug .opt{display:flex;justify-content:space-between;gap:12px}
+.sug .opt .hn{color:var(--muted);font-size:11px;flex:none}
+.sug .opt.foot{display:block;margin-top:3px;border-top:1px solid var(--border2);border-radius:0 0 4px 4px;padding-top:6px;font-family:inherit;color:var(--accent-text)}
+
+/* Reference: pinned sidebar entry and page */
+.sref{flex:none;padding:6px 0 0}
+body.sb-collapsed .sref{padding:6px 0 0}
+.refview .panel{margin-bottom:12px}
+.refsearch{width:200px}
+.reftabs{display:flex;gap:18px;border-bottom:1px solid var(--border2);margin:2px 0 10px}
+.reftab{background:none;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;padding:6px 2px;font:inherit;font-size:var(--fs-sm);color:var(--muted);cursor:pointer}
+.reftab:hover{color:var(--text)}.reftab.on{color:var(--accent-text);border-bottom-color:var(--accent-text);font-weight:600}
+.refpills{display:flex;gap:6px;flex-wrap:wrap}
+.refpill{border:1px solid var(--border2);border-radius:999px;background:none;color:var(--text);font:inherit;font-size:12px;padding:3px 11px;cursor:pointer}
+.refpill:hover{background:var(--accent-soft)}.refpill.on{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent-line)}
+.refpill span{color:var(--muted);margin-left:5px}.refpill.on span{color:var(--accent-text)}
+.refadd{flex-wrap:wrap}.refadd input{height:var(--btn-h-sm,28px)}
+.reft{width:100%;border-collapse:collapse;margin-top:10px;font-size:12px}
+.reft th{text-align:left;font-weight:600;font-size:11px;color:var(--muted);padding:4px 6px}
+.reft td{padding:5px 6px;border-top:1px solid var(--border2);vertical-align:middle}
+.reft td.m{font-family:ui-monospace,Menlo,Consolas,monospace}
+.reft td.cp{cursor:pointer}.reft td.cp:hover{color:var(--accent-text)}.reft td.cp.copied{background:var(--accent-soft);color:var(--accent-text)}
+.reft td.note{color:var(--muted)}.reft td.ra{text-align:right;white-space:nowrap}.reft td.ra .btn{margin-left:4px}
+.reft tr.editing input{width:100%;box-sizing:border-box}
+.refview .linkbtn{background:none;border:0;padding:0;color:var(--accent-text);font:inherit;cursor:pointer}

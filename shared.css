@@ -116,3 +116,16 @@ dialog::backdrop { background: #000a; }
 .segmented button:hover:not(.on) { background: var(--hover); }
 .segmented button.on { background: var(--accent); color: var(--on-accent); }
 .compact .segmented button { height: calc(var(--btn-h-sm) - 2px); padding: 0 8px; font-size: var(--fs-sm); }
+
+/* Settings rows: title + description left, control right */
+.sform .srow2{display:flex;align-items:center;gap:16px;padding:9px 0;border-top:1px solid var(--border2)}
+.sform h4+.srow2{border-top:0}
+.sform .srow2 .st{text-align:left;align-items:flex-start;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--text)}
+.sform .srow2 .st b{font-weight:500}
+.sform .srow2 .st .sub{margin:0}
+.sform .srow2 select{width:150px;margin:0;flex:none}
+.sform .seg{display:inline-flex;flex:none;border:1px solid var(--border2);border-radius:6px;overflow:hidden}
+.sform .seg button{border:0;background:none;color:var(--text2);font:inherit;font-size:12px;padding:5px 14px;cursor:pointer}
+.sform .seg button+button{border-left:1px solid var(--border2)}
+.sform .seg button:hover{background:var(--surface2)}
+.sform .seg button.on{background:var(--accent);color:var(--on-accent);font-weight:500}

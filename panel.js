@@ -12,6 +12,7 @@ import { createGroupCsvView } from "./groupcsv.view.js";
 import { createAccountCsvView } from "./accountcsv.view.js";
 import { createListsView, createEncodeView, createDiffView, createJsonView } from "./tools.view.js";
 import { renderSettings } from "./settings.js";
+import { createReferenceView } from "./reference.view.js";
 
 // ---- header: settings menu ----
 const menu = document.getElementById("menu"), cog = document.getElementById("cog");
@@ -151,6 +152,7 @@ const entraBuilder = (obj) => { const dev = obj === "device"; return createBuild
 
 // ---- tools: one entry per page, grouped into sidebar sections ----
 const I = {   // 24x24 outline icons, drawn inline (the extension can't load an icon font)
+  book: "M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z M5 17a3 3 0 013-3h11",
   filter: "M4 5h16l-6.5 7.5V19l-3 1.5v-8z", table: "M4 5h16v14H4z M4 11h16 M10 5v14", users: "M9 8a3 3 0 106 0 3 3 0 00-6 0 M5 20a7 7 0 0114 0",
   laptop: "M5 6h14v9H5z M3 19h18", search: "M11 4a7 7 0 100 14 7 7 0 000-14z M20 20l-4-4", stack: "M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4",
   group: "M7 9a2.5 2.5 0 105 0 2.5 2.5 0 00-5 0 M3 19a5.5 5.5 0 0111 0 M15 6.5a2.5 2.5 0 010 5 M17 14a5 5 0 014 5", hash: "M5 9h14 M5 15h14 M10 4L8 20 M16 4l-2 16",
@@ -187,6 +189,10 @@ const SECTIONS = [
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],
 ];
 const TOOLS = SECTIONS.flatMap(([sec, items]) => items.map(([name, ic, desc, make, wide]) => ({ sec, name, ic, desc, make, wide: !!wide, id: (sec + "-" + name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") })));
+// Reference isn't a tool, so it isn't in the list: it's a pinned entry just above Settings.
+TOOLS.push({ sec: "Reference", name: "Reference", ic: "book", desc: "Your own names and keys, suggested as you type in the tools", make: createReferenceView, wide: false, id: "reference" });
+const refBtn = h("button", { class: "tool", id: "refBtn", "data-id": "reference", title: "Reference", onclick: () => go("reference") }, icon("book"), h("span", {}, "Reference"));
+document.querySelector(".sfoot").before(h("div", { class: "sref" }, refBtn));
 const nav = document.getElementById("tools"), main = document.getElementById("main"), acts = document.getElementById("acts");
 const made = {};
 SECTIONS.forEach(([sec, items], si) => {
@@ -215,7 +221,7 @@ const ID_ALIAS = { "saviynt-csv": "saviynt-user-import-csv", "tools-password": "
 function show(id) {
   id = ID_ALIAS[id] || id;
   const t = TOOLS.find((x) => x.id === id) || TOOLS[0];
-  [...nav.querySelectorAll(".tool")].forEach((b) => b.classList.toggle("on", b.dataset.id === t.id));
+  [...nav.querySelectorAll(".tool")].forEach((b) => b.classList.toggle("on", b.dataset.id === t.id)); refBtn.classList.toggle("on", t.id === "reference");
   curSec = t.sec; applyFold();
   document.getElementById("tTitle").textContent = t.name; document.getElementById("tDesc").textContent = t.desc; document.title = t.name + " · IAM Toolkit";
   const v = (made[t.id] ||= t.make());

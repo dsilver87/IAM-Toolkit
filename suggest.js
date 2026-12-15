@@ -2,7 +2,8 @@ import { rankOptions } from "./lib/suggest.js";
 
 // A suggestion list for a text box, replacing the browser's own <datalist> (which matches in its own way and differs between browsers).
 // getOptions: () => string[]; onPick(value) runs when an option is chosen (default: put it in the box and fire an input event).
-export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc = false } = {}) {
+// getOptions(typed) may use the typed text (to match by key, say). hint(option) adds a muted note on the right; footer {label, onClick} adds a link row at the end.
+export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc = false, hint = null, footer = null, rank = null } = {}) {
   const pop = document.createElement("div");
   pop.className = "sug"; pop.setAttribute("role", "listbox"); pop.hidden = true; pop.id = "sug" + Math.random().toString(36).slice(2, 8);
   document.body.append(pop);
@@ -14,9 +15,13 @@ export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc =
   function open() {
     if (!inp.isConnected) return close();
     const typed = inp.dataset.held ? "" : inp.value;
-    items = rankOptions(typed, getOptions(), max);
-    if (!items.length) return close();
-    pop.replaceChildren(...items.map((o, i) => { const d = document.createElement("div"); d.className = "opt"; d.id = `${pop.id}-${i}`; d.setAttribute("role", "option"); d.textContent = o; d.addEventListener("mousedown", (e) => { e.preventDefault(); pick(o); }); return d; }));
+    items = rank ? rank(typed, getOptions(typed)).slice(0, max) : rankOptions(typed, getOptions(typed), max);
+    if (!items.length && !footer) return close();
+    pop.replaceChildren(...items.map((o, i) => { const d = document.createElement("div"); d.className = "opt"; d.id = `${pop.id}-${i}`; d.setAttribute("role", "option");
+      const t = document.createElement("span"); t.textContent = o; d.append(t); const hn = hint && hint(o);
+      if (hn) { const k = document.createElement("span"); k.className = "hn"; k.textContent = hn; d.append(k); }
+      d.addEventListener("mousedown", (e) => { e.preventDefault(); pick(o); }); return d; }),
+      ...(footer ? [(() => { const d = document.createElement("div"); d.className = "opt foot"; d.textContent = items.length ? footer.label : footer.empty || footer.label; d.addEventListener("mousedown", (e) => { e.preventDefault(); close(); footer.onClick(); }); return d; })()] : []));
     const r = inp.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 200 && r.top > below;
     pop.style.left = `${Math.max(4, Math.min(r.left, window.innerWidth - 244))}px`; pop.style.minWidth = `${Math.max(220, r.width)}px`;
     pop.style.top = up ? "" : `${r.bottom + 2}px`; pop.style.bottom = up ? `${window.innerHeight - r.top + 2}px` : ""; pop.style.maxHeight = `${Math.max(120, Math.min(280, (up ? r.top : below) - 12))}px`;

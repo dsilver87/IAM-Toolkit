@@ -22,3 +22,16 @@ export async function moveItem(from, to) {
   if (from < 0 || from >= items.length || to < 0 || to >= items.length || from === to) return;
   const [m] = items.splice(from, 1); items.splice(to, 0, m); idx.forEach((i, k) => { l[i] = items[k]; }); await put(l);
 }
+
+// Insert a snippet into the fill box you were last in (found again by its label, since boxes are redrawn); with none, copy it instead.
+let lastFill = "";
+export const trackFill = (el) => { lastFill = el.getAttribute("aria-label") || ""; };
+export function insertSnippet(text) {
+  const el = lastFill ? [...document.querySelectorAll("input[aria-label]")].find((x) => x.getAttribute("aria-label") === lastFill) : null;
+  if (el && el.isConnected) {
+    const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? a;
+    el.value = el.value.slice(0, a) + text + el.value.slice(b); el.focus(); el.setSelectionRange(a + text.length, a + text.length); el.dispatchEvent(new Event("input", { bubbles: true })); return "Inserted";
+  }
+  try { navigator.clipboard.writeText(text); } catch {}
+  return "Copied";
+}

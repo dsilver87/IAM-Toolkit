@@ -1,19 +1,20 @@
 // Settings form, shared by the pop-up in panel.html and the extension options page.
 // Styled like Runbook Recorder's Settings: section headings, full-width selects, Cancel / Save.
-const KINDS = [["saviynt", "Saviynt rules"], ["entra", "Entra user rules"], ["entra-device", "Entra device rules"], ["graph-query", "MS Graph queries"], ["graph-batch", "MS Graph batches"], ["saviynt-csv", "Saviynt CSV sets and templates"], ["account-csv","Account import column sets"],["fill-item", "Snippets"]];
+const KINDS = [["saviynt", "Saviynt rules"], ["entra", "Entra user rules"], ["entra-device", "Entra device rules"], ["graph-query", "MS Graph queries"], ["graph-batch", "MS Graph batches"], ["saviynt-csv", "Saviynt CSV sets and templates"], ["account-csv","Account import column sets"],["ref-endpoint","Reference: endpoints"],["ref-customprop","Reference: custom property labels"],["fill-item", "Snippets"]];
 import { buildBackup, parseBackup, mergeSaved } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
 const TEMPLATE = `
   <section class="grp">
     <h4>Appearance</h4>
-    <label class="fld">Theme
-      <select id="setTheme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select>
-    </label>
+    <div class="srow2"><div class="st"><b>Theme</b><span class="sub">Follow the system, or pick light or dark.</span></div>
+      <select id="setTheme" aria-label="Theme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
   </section>
   <section class="grp">
     <h4>Side panel</h4>
-    <label class="line" style="gap:8px"><input type="checkbox" id="setExamples" checked> Show examples in the side panel</label>
+    <div class="srow2"><div class="st"><b>Show examples in the side panel</b><span class="sub">Example rules and snippets beside each builder.</span></div>
+      <input type="checkbox" id="setExamples" checked hidden>
+      <div class="seg" role="radiogroup" aria-label="Show examples in the side panel" data-seg="setExamples"><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
   </section>
   <section class="grp">
     <h4>Saved items</h4>
@@ -31,6 +32,10 @@ export async function renderSettings(root, { onDone } = {}) {
   root.classList.add("sform");
   root.replaceChildren(...new DOMParser().parseFromString(TEMPLATE, "text/html").body.childNodes); // static markup, no user data
   const $ = (s) => root.querySelector(s);
+  // On/Off segmented switches drive a hidden checkbox, so the rest of the form reads one value as before.
+  const paintSegs = () => root.querySelectorAll("[data-seg]").forEach((g) => { const on = $("#" + g.dataset.seg).checked; g.querySelectorAll("button").forEach((b) => { const sel = (b.dataset.v === "1") === on; b.classList.toggle("on", sel); b.setAttribute("aria-checked", String(sel)); }); });
+  root.querySelectorAll("[data-seg] button").forEach((b) => b.addEventListener("click", () => { $("#" + b.closest("[data-seg]").dataset.seg).checked = b.dataset.v === "1"; paintSegs(); }));
+  paintSegs();
 
   async function refreshSaved() {
     const all = await load(), box = $("[data-saved-list]");
@@ -50,7 +55,7 @@ export async function renderSettings(root, { onDone } = {}) {
   }
 
   $("#setTheme").value = localStorage.getItem("theme") || "system";
-  chrome.storage.local.get("showExamples").then((r) => { $("#setExamples").checked = r.showExamples !== false; }).catch(() => {});
+  chrome.storage.local.get("showExamples").then((r) => { $("#setExamples").checked = r.showExamples !== false; paintSegs(); }).catch(() => {});
 
   $("[data-clear]").addEventListener("click", async () => {
     if (!confirm("Delete ALL saved items?")) return;

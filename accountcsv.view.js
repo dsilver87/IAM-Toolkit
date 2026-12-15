@@ -4,14 +4,21 @@ import { fileNameField } from "./filenamefield.js";
 import { resolveFileName } from "./lib/filename.js";
 import { parseCsv, toCsv } from "./lib/csv.js";
 import { createSavedList } from "./saved.js";
+import { attachSuggest } from "./suggest.js";
+import { refCache, openReferenceAt } from "./reference.js";
+import { endpointRank } from "./lib/reference.js";
 import { FIXED_COLUMNS, DEFAULT_COLUMNS, STATUS_VALUES, STATUS_LABELS, OWNER_TYPES, OPERATIONS, OWNER_RANKS, headerFor, labelFor, isEntitlement, entKey, customKey, sortColumns, parseAccountGrid, checkAccounts, buildAccountCsv, addUsernameRows, generatedFileName } from "./lib/accountcsv.js";
 
+// Endpoint names from the Reference page, with each key alongside; a typed number finds the endpoint with that key.
+const suggestEndpoint = (inp) => attachSuggest(inp, () => refCache.endpoints, { rank: (typed, list) => endpointRank(typed, list), hint: (n) => { const e = refCache.endpoints.find((x) => x.name === n); return e ? (e.system ? e.system + " · " : "") + "key " + e.key : ""; },
+  footer: { label: "Manage endpoints…", empty: "No endpoints saved yet. Add them in Reference…", onClick: () => openReferenceAt("endpoints") } });
+const withEndpoint = (k, inp) => { if (k === "endpoint") suggestEndpoint(inp); return inp; };
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const SELECTS = { status: STATUS_VALUES.map((v) => [v, STATUS_LABELS[v] || v]), ownertype: OWNER_TYPES.map((v) => [v, v]), operation: OPERATIONS.map((v) => [v, v]), ownerrank: OWNER_RANKS.map((v) => [v, v === "26" ? "26 - Primary certifier" : v === "27" ? "27 - Secondary certifier" : v]) };
 
 export function createAccountCsvView() {
-  let columns = [...DEFAULT_COLUMNS], rows = [columns.map(() => "")], style = "docs", eol = "\r\n", bom = false, importOpen = false, unOpen = false, sameName = true;
-  let fillCol = "", fillVal = "", fillEmpty = false, undoSnap = null, importName = "";
+  let columns = [...DEFAULT_COLUMNS], rows = [columns.map(() => "")], style = "docs", eol = "\r\n", bom = false, importOpen = false, sameName = true;
+  let fills = {}, fillShown = new Set(), fillOpen = true, fillRest = [], checksOpen = null, checksVisible = false, lastRes = null, fillEmpty = false, undoSnap = null, importName = "";
   const status = createStatus();
   let saveOpen = false, saveName = "";
   // Saved column sets: one line of headers, loaded back through the same header reader the importer uses.
@@ -29,13 +36,14 @@ export function createAccountCsvView() {
     put(saveEl, h("div", { class: "line", style: "margin:0" }, inp, h("button", { class: "btn primary", onclick: doSave }, "Save"), h("button", { class: "btn", onclick: () => { saveOpen = false; drawSave(); } }, "Cancel"), h("span", { class: "hint" }, "Saves the column list (not the rows). Open it again from Saved items.")));
     if (saveOpen) inp.focus();
   }
-  const root = h("div", { class: "csvview" }), barEl = h("div", { class: "panel" }), colsEl = h("div", { class: "panel" }), gridEl = h("div", { class: "panel" }), checkEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" });
+  const root = h("div", { class: "csvview" }), barEl = h("div", { class: "panel" }), colsEl = h("div", { class: "panel" }), fillEl = h("div", { class: "panel cfill" }), gridEl = h("div", { class: "panel" }), checkEl = h("div", { class: "chkbox" }), outEl = h("div", { class: "panel" });
   const importTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste a CSV, or rows copied from Excel (first row = column names), or choose a file" });
   const unTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "One user name per line" });
   const fileInput = h("input", { type: "file", accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { await readFile(e.target.files[0]); e.target.value = ""; } });
   const fileHint = h("span", { class: "hint" }, "Replace discards the current rows; Add keeps them");
-  const fname = fileNameField();
+  const fname = fileNameField({ compact: true });
   const hasData = () => rows.some((r) => r.some((v) => String(v ?? "").trim() !== ""));
+  const newRow = () => columns.map((k) => fills[k] ?? "");
   const snap = () => { undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]) }; };
   function undo() { if (!undoSnap) return; ({ columns, rows } = { columns: [...undoSnap.columns], rows: undoSnap.rows.map((r) => [...r]) }); undoSnap = null; drawAll(); status.show("Undone", { kind: "neu", ttl: 2000 }); }
 
@@ -70,11 +78,11 @@ export function createAccountCsvView() {
   const csvText = (o = {}) => buildAccountCsv(columns, rows, { style, eol, bom, ...o });
   const generated = () => generatedFileName(columns, rows);
   const importBtn = h("button", { class: "btn", onclick: () => { importOpen = !importOpen; drawBar(); } }, "Import CSV…");
-  const copyBtn = h("button", { class: "btn", onclick: () => { navigator.clipboard.writeText(csvText({ eol: "\n", bom: false })); status.show(`✓ Copied ${checkAccounts(columns, rows).used} row${checkAccounts(columns, rows).used === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy");
-  const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([csvText()], { type: "text/csv;charset=utf-8" })), download: resolveFileName(fname.value(), generated()) }); document.body.append(a); a.click(); a.remove(); } }, "Download .csv");
+  const copyBtn = h("button", { class: "btn", onclick: () => { navigator.clipboard.writeText(csvText({ eol: "\n", bom: false })); status.show(`✓ Copied ${checkAccounts(columns, rows).used} row${checkAccounts(columns, rows).used === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy CSV");
+  const dlBtn = h("button", { class: "btn primary", onclick: () => { const a = h("a", { href: URL.createObjectURL(new Blob([csvText()], { type: "text/csv;charset=utf-8" })), download: resolveFileName(fname.value(), generated()) }); document.body.append(a); a.click(); a.remove(); } }, "Download");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, importBtn,
     h("button", { class: "btn", onclick: () => { snap(); rows = [columns.map(() => "")]; drawAll(); status.show("Cleared the rows", { undo, ttl: 6000 }); } }, "Clear rows"),
-    status.el, h("span", { class: "spacer" }), copyBtn, dlBtn);
+    status.el, h("span", { class: "spacer" }), h("span", { class: "dlgroup" }, fname.el, dlBtn));
 
   function drawBar() {
     importBtn.textContent = importOpen ? "Close import" : "Import CSV…";
@@ -114,6 +122,7 @@ export function createAccountCsvView() {
       sel.value = opts.find(([v]) => v.toLowerCase() === String(val).toLowerCase())?.[0] ?? val; return h("td", {}, sel);
     }
     const inp = h("input", { class: "mono", value: val, spellcheck: "false", "aria-label": `${headerFor(key, style)} row ${i + 1}` });
+    withEndpoint(key, inp);
     inp.addEventListener("input", () => { r[k] = inp.value; done(); });
     inp.addEventListener("paste", (e) => {   // a block copied from Excel fills several cells
       const text = e.clipboardData?.getData("text") || ""; if (!/[\t\n]/.test(text.replace(/\r?\n$/, ""))) return;
@@ -129,47 +138,68 @@ export function createAccountCsvView() {
         h("td", { class: "ra" },
           h("button", { class: "btn ic", title: "Duplicate row", "aria-label": `Duplicate row ${i + 1}`, onclick: () => { rows.splice(i + 1, 0, [...r]); drawAll(); } }, "⧉"),
           h("button", { class: "btn ic", title: "Delete row", "aria-label": `Delete row ${i + 1}`, onclick: () => { rows.splice(i, 1); if (!rows.length) rows.push(columns.map(() => "")); drawAll(); } }, "✕"))))));
-    const fillSel = h("select", { "aria-label": "Column to fill", onchange: (e) => { fillCol = e.target.value; drawFillValue(); } }, [h("option", { value: "" }, "choose…"), ...columns.map((k) => { const o = h("option", { value: k }, headerFor(k, style)); if (k === fillCol) o.selected = true; return o; })]);
-    const fillWrap = h("span", { style: "display:contents" });
-    const drawFillValue = () => {
-      const opts = SELECTS[fillCol];
-      put(fillWrap, opts ? h("select", { "aria-label": "Value", onchange: (e) => { fillVal = e.target.value; } }, [h("option", { value: "" }, "choose…"), ...opts.map(([v, l]) => { const o = h("option", { value: v }, l); if (v === fillVal) o.selected = true; return o; })])
-        : h("input", { class: "mono grow", value: fillVal, placeholder: fillCol === "endpoint" ? "endpoint name, e.g. Entra ID" : "value", spellcheck: "false", "aria-label": "Value", oninput: (e) => { fillVal = e.target.value; } }));
-    };
-    drawFillValue();
-    put(gridEl, h("div", { class: "head" }, h("span", { class: "label" }, `Rows (${rows.length})`), h("span", { class: "spacer" }),
-        h("button", { class: "btn", title: "Add one row per user name from a pasted list", onclick: () => { unOpen = !unOpen; drawAll(); } }, unOpen ? "Close user names" : "Add user names…"),
-        h("button", { class: "btn", onclick: () => { rows.push(columns.map(() => "")); drawAll(); } }, "+ Add row")),
-      unOpen ? h("div", {}, unTa, h("div", { class: "line", style: "margin-top:6px" }, h("button", { class: "btn", onclick: doUsernames }, "Add as rows"),
-        h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: sameName, onchange: (e) => { sameName = e.target.checked; } }), h("span", {}, "Account name the same as the user name")),
-        h("span", { class: "hint" }, "Duplicates are skipped"))) : null,
-      columns.length ? h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" }, h("span", { class: "hint" }, "Set column"), fillSel, h("span", { class: "hint" }, "to"), fillWrap,
-        h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: fillEmpty, onchange: (e) => { fillEmpty = e.target.checked; } }), h("span", {}, "only empty cells")),
-        h("button", { class: "btn", onclick: doFill }, "Apply")) : null,
+    put(gridEl, h("div", { class: "head" }, h("span", { class: "label" }, `Rows (${rows.length})`), checkBadge, h("span", { class: "hint" }, checkHint), h("span", { class: "spacer" }),
+        h("button", { class: "btn", onclick: () => { rows.push(newRow()); drawAll(); } }, "+ Add row")),
+      checkEl,
       columns.length ? h("div", { class: "csvwrap" }, table) : h("div", { class: "hint" }, "Add a column to start."),
       h("div", { class: "hint", style: "margin-top:6px" }, "Upload in Saviynt: Admin → Identity Repository → Accounts → Actions → Upload Account, choose the security system the endpoint belongs to, then upload this file. Paste a block from Excel into any cell to fill several cells and rows."));
   }
   function doUsernames() {
-    snap(); const r = addUsernameRows(columns, rows, unTa.value, { sameAccountName: sameName }); columns = r.columns; rows = r.rows.length ? r.rows : [columns.map(() => "")]; unTa.value = ""; unOpen = false;
-    drawAll(); status.show(`Added ${r.added} user${r.added === 1 ? "" : "s"}${r.skipped ? `, skipped ${r.skipped} duplicate${r.skipped === 1 ? "" : "s"}` : ""}`, { undo, ttl: 6000 });
+    snap(); const kept = rows.every((r) => r.every((v) => String(v ?? "").trim() === "")) ? 0 : rows.length;
+    const r = addUsernameRows(columns, rows, unTa.value, { sameAccountName: sameName }); columns = r.columns; rows = r.rows.length ? r.rows : [columns.map(() => "")];
+    rows.slice(kept).forEach((row) => columns.forEach((k, i) => { if (String(row[i] ?? "").trim() === "" && fills[k]) row[i] = fills[k]; }));
+    unTa.value = ""; drawAll(); status.show(`Added ${r.added} user${r.added === 1 ? "" : "s"}${r.skipped ? `, skipped ${r.skipped} duplicate${r.skipped === 1 ? "" : "s"}` : ""}`, { undo, ttl: 6000 });
   }
-  function doFill() {
-    const k = columns.indexOf(fillCol); if (k < 0) return; snap();
-    rows.forEach((r) => { if (!fillEmpty || String(r[k] ?? "").trim() === "") r[k] = fillVal; });
-    drawAll(); status.show(`Set ${headerFor(fillCol, style)} on ${fillEmpty ? "empty cells" : "all rows"}`, { undo, ttl: 5000 });
+  function applyFills() {
+    const set = columns.map((k) => fills[k] ?? ""); if (set.every((v) => v === "")) return; snap();
+    rows = rows.map((r) => r.map((x, i) => (set[i] !== "" && (!fillEmpty || String(x ?? "").trim() === "") ? set[i] : x)));
+    drawAll(); status.show(fillEmpty ? "Column fill applied to empty cells" : "Column fill applied to every row", { undo, ttl: 4000 });
+  }
+  // The Column fill panel: the same layout as User import CSV, without dates or typed values.
+  const fillAdd = h("input", { class: "fadd", placeholder: "+ Add a column to fill…", spellcheck: "false", "aria-label": "Add a fill value for another column" }), fillAddWrap = h("div", { class: "faddw" }, fillAdd);
+  attachSuggest(fillAdd, () => fillRest.map((k) => headerFor(k, style)), { clearOnEsc: true, onPick: (label) => { const k = fillRest.find((x) => headerFor(x, style) === label); fillAdd.value = ""; if (!k) return; fillShown.add(k); drawAll(); fillEl.querySelector(`[aria-label="Fill value for ${headerFor(k, style)}"]`)?.focus(); } });
+  function drawFill() {
+    const others = columns.filter((k) => k !== "username"), isSet = (k) => (fills[k] ?? "") !== "";
+    const shown = others.filter((k) => isSet(k) || fillShown.has(k)); fillRest = others.filter((k) => !shown.includes(k));
+    const n = others.filter(isSet).length;
+    const head = h("div", { class: "head" }, h("span", { class: "label" }, "Column fill"), h("span", { class: "hint" }, n ? `${n} value${n === 1 ? "" : "s"}` : ""), h("span", { class: "spacer" }),
+      h("button", { class: "btn", "aria-expanded": String(fillOpen), onclick: () => { fillOpen = !fillOpen; drawFill(); } }, fillOpen ? "Hide" : "Show"));
+    if (!fillOpen) { put(fillEl, head); return; }
+    const input = (k) => { const label = headerFor(k, style), opts = SELECTS[k];
+      return opts ? h("select", { "aria-label": `Fill value for ${label}`, onchange: (e) => { fills[k] = e.target.value; drawFill(); } }, [h("option", { value: "" }, "(leave blank)"), ...opts.map(([v, l]) => { const o = h("option", { value: v }, l); if (v === fills[k]) o.selected = true; return o; })])
+        : withEndpoint(k, h("input", { class: "mono", value: fills[k] ?? "", placeholder: k === "endpoint" ? "endpoint name, e.g. Entra ID" : "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${label}`, oninput: (e) => { fills[k] = e.target.value; countEl.textContent = (() => { const c = others.filter(isSet).length; return c ? `${c} value${c === 1 ? "" : "s"}` : ""; })(); } })); };
+    const countEl = head.querySelector(".hint");
+    put(fillEl, head,
+      h("div", { class: "fgrid" },
+        h("span", { class: "fl", title: "username" }, "username"),
+        h("div", {}, unTa, h("div", { class: "line", style: "margin:4px 0 0" }, h("button", { class: "btn", onclick: doUsernames }, "Add as rows"),
+          h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: sameName, onchange: (e) => { sameName = e.target.checked; } }), h("span", {}, "Account name the same as the user name")),
+          h("span", { class: "hint" }, "Duplicates are skipped"))),
+        ...shown.flatMap((k) => [h("span", { class: "fl", title: headerFor(k, style) }, headerFor(k, style)),
+          h("div", { class: "fin" }, input(k), h("button", { type: "button", class: "btn ic", title: "Remove the fill for " + headerFor(k, style), "aria-label": `Remove fill for ${headerFor(k, style)}`, onclick: () => { fillShown.delete(k); delete fills[k]; drawFill(); } }, "✕"))]),
+        fillRest.length ? h("span", {}, "") : null, fillRest.length ? fillAddWrap : null),
+      h("div", { class: "ffoot" }, h("span", { class: "hint" }, "Give a column a value and new rows start with it."), h("span", { class: "acts" },
+        h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: fillEmpty, onchange: (e) => { fillEmpty = e.target.checked; } }), h("span", {}, "only empty cells")),
+        h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyFills }, "Apply to rows"))));
   }
 
+  const checkBadge = h("button", { type: "button", class: "chkbadge", onclick: () => { checksOpen = !checksVisible; drawCheck(lastRes); } }), checkHint = document.createTextNode("");
   function drawCheck(res) {
+    lastRes = res;
     const lv = { bad: "⛔", warn: "⚠", info: "ℹ" }, ord = { bad: 0, warn: 1, info: 2 }, list = [...res.issues].sort((a, b) => ord[a.level] - ord[b.level]), shown = list.slice(0, 40);
-    put(checkEl, h("div", { class: "head" }, h("span", { class: "label" }, "Checks"), h("span", { class: "spacer" }), h("span", { class: "hint" }, `${res.used} account${res.used === 1 ? "" : "s"}`)),
-      list.length ? shown.map((i) => h("div", { class: "chk " + i.level }, `${lv[i.level]} `, h("b", {}, `Row ${i.row + 1}: `), i.text)) : h("div", { class: "banner ok" }, res.used ? "✓ No problems found" : "Add some rows to check them."),
-      list.length > shown.length ? h("div", { class: "hint" }, `…and ${list.length - shown.length} more`) : null);
+    const n = (l) => list.filter((i) => i.level === l).length, bad = n("bad"), warn = n("warn"), info = n("info"), level = bad ? "bad" : warn ? "warn" : info ? "info" : "ok";
+    checkBadge.className = "chkbadge " + level;
+    checkBadge.textContent = bad ? `⛔ ${bad} problem${bad === 1 ? "" : "s"}` : warn ? `⚠ ${warn} warning${warn === 1 ? "" : "s"}` : info ? `ℹ ${info} note${info === 1 ? "" : "s"}` : res.used ? "✓ No problems" : "No rows to check";
+    checkHint.textContent = res.used ? `${res.used} account${res.used === 1 ? "" : "s"}` : "";
+    checksVisible = checksOpen == null ? !!(bad || warn) : checksOpen && list.length > 0;
+    checkBadge.setAttribute("aria-expanded", String(checksVisible)); checkEl.hidden = !checksVisible;
+    put(checkEl, ...shown.map((i) => h("div", { class: "chk " + i.level }, `${lv[i.level]} `, h("b", {}, `Row ${i.row + 1}: `), i.text)), list.length > shown.length ? h("div", { class: "hint" }, `…and ${list.length - shown.length} more`) : null);
   }
   function drawOut() {
     fname.setPlaceholder(resolveFileName("", generated()));
     const csv = csvText(), lines = csv.split(/\r?\n/), preview = lines.length > 40 ? lines.slice(0, 40).join("\n") + `\n… (${checkAccounts(columns, rows).used} data rows in total)` : csv;
-    put(outEl, h("div", { class: "head" }, h("span", { class: "label" }, "CSV output")),
-      h("pre", { style: "max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, preview), fname.el,
+    put(outEl, h("div", { class: "head" }, h("span", { class: "label" }, "CSV output"), h("span", { class: "spacer" }), copyBtn),
+      h("pre", { style: "max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, preview),
       h("details", { class: "fopts" }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),
           h("select", { onchange: (e) => { eol = e.target.value; drawOut(); } }, [["\r\n", "Windows (CRLF)"], ["\n", "Unix (LF)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === eol) o.selected = true; return o; })),
@@ -177,9 +207,9 @@ export function createAccountCsvView() {
       h("div", { class: "hint", style: "margin-top:4px" }, "Copy uses LF line endings. Nothing leaves this window."));
   }
   function drawCheckAndOut() { drawCheck(checkAccounts(columns, rows)); drawOut(); }
-  function drawAll() { drawBar(); drawCols(); drawGrid(); drawCheckAndOut(); }
+  function drawAll() { drawBar(); drawCols(); drawFill(); drawGrid(); drawCheckAndOut(); }
 
-  root.append(barEl, colsEl, saveEl, gridEl, checkEl, outEl);
+  root.append(barEl, colsEl, saveEl, fillEl, gridEl, outEl);
   root.rail = { label: "Saved items", saved: [savedSets.el], saveCopy: (t, n) => savedSets.save(t, n) };
   drawAll();
   return root;
