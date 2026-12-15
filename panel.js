@@ -283,7 +283,7 @@ function drawRail() {
       railData.saveCopy ? h("button", { class: "btn", title: "Add a copy to " + label, onclick: (e) => { railData.saveCopy(s.text, s.name); e.target.textContent = "Added"; setTimeout(() => (e.target.textContent = "Add to " + label.toLowerCase()), 900); } }, "Add to " + label.toLowerCase()) : null),
       h("code", {}, s.preview || s.text)))) : null;
   const upd = () => {
-    const n = holder.querySelectorAll(".saved").length, t = label + (n ? " (" + n + ")" : "");
+    const n = holder.querySelectorAll(".saved:not(.item)").length, t = label + (n ? " (" + n + ")" : "");
     rtTitle.textContent = t; railBtn.textContent = t; empty.hidden = n > 0;
     if (det && !touched) det.open = n === 0;
   };

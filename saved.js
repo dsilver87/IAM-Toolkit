@@ -20,7 +20,7 @@ export function createSavedList(kind, title = "Saved", onLoad = null) {
             ondragend: () => { drag = -1; row.classList.remove("dragging"); list.querySelectorAll(".dropbefore,.dropafter").forEach((n) => n.classList.remove("dropbefore", "dropafter")); } }, "⠿"),
           h("button", { class: "stoggle", title: isOpen ? "Hide the text" : "Show the text", "aria-expanded": String(isOpen),
             onclick: () => { isOpen ? open.delete(key) : open.add(key); refresh(); } },
-            h("span", { class: "car" }, isOpen ? "▾" : "▸"), h("span", { class: s.name ? "sname" : "sname plain" }, s.name || s.text.split("\n")[0]), kind === "saviynt-csv" && s.text.includes("\n") ? h("span", { class: "hint", style: "margin-left:6px" }, "template") : null),
+            h("span", { class: "car" }, isOpen ? "▾" : "▸"), h("span", { class: s.name ? "sname" : "sname plain" }, s.name || s.text.split("\n")[0]), kind === "saviynt-csv" && s.text.includes("\n") ? h("span", { class: "tpill" }, "Template") : null),
           onLoad ? h("button", { class: "btn", title: "Load into the builder", onclick: () => onLoad(s.text) }, "Load") : null,
           h("button", { class: "btn", onclick: (e) => { navigator.clipboard.writeText(s.text); e.target.textContent = "Copied"; setTimeout(() => (e.target.textContent = "Copy"), 900); } }, "Copy"),
           h("button", { class: "btn ic", title: "Delete", onclick: async () => { const l = await load(); l.splice(s.i, 1); await store(l); refresh(); } }, "✕")),

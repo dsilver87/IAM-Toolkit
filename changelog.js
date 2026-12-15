@@ -5,6 +5,8 @@ export const CHANGELOG = [
     "Insert menu: a long text typed into New value is no longer cut off at 30 characters. It is kept, with a note that a name is a short word and a whole message belongs in Save this box as an item.",
     "Typed values (like {ticket}) are listed one per line in the Enter once box, each with the columns that use it.",
     "A fill value that uses another column ({enddate}) is now held back, with a note, until that column has a fill value, the same as a typed value that is still empty.",
+    "Side panel: renamed to My sets and templates. Templates carry a Template pill. A new My items section lists your saved fill items, and each item can be edited (name and text) there or with the pencil in the Insert menu.",
+    "Loading a set or template, or pressing Clear columns, empties the typed values (such as the ticket number) so an old value can't carry over.",
     "Backups now keep the names of saved sets, which were being dropped, and include saved fill items.",
     "The \"no row has a username\" warning stays quiet while rows hold only fill values. Long values in the rows grid get a wider column and a tooltip.",
     "Pasting a header row (username,enddate,comments...) into the Add a column box adds each name as its own column. Only Saviynt attributes are added, each once, and names already in the table are skipped; anything not recognised is reported and left in the box."] },

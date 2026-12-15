@@ -1,6 +1,7 @@
 import { h } from "./builder.js";
 import { shiftDate, isoLocal } from "./lib/template.js";
 import { loadItems, addItem, removeItem } from "./fillitems.js";
+import { itemEditor } from "./fillitemsui.js";
 
 const DATES = [["Today", "{today}"], ["Today + 7 days", "{today+7d}"], ["Today + 30 days", "{today+30d}"], ["Today + 60 days", "{today+60d}"], ["Today + 90 days", "{today+90d}"],
   ["Today + 3 months", "{today+3m}"], ["Today + 6 months", "{today+6m}"], ["Today + 1 year", "{today+1y}"]];
@@ -60,9 +61,10 @@ export function insertMenu({ input, columns, vars }) {
       item("Custom date…", "", toggle(customRow, num)), customRow,
       cols.length ? head("Another column") : null, ...cols.map((c) => item(c, `{${c}}`, () => insert(`{${c}}`))),
       head("Typed value"), ...vs.map((v) => item(v, `{${v}}`, () => insert(`{${v}}`))), item("New value…", "", toggle(newVal, nv)), newVal,
-      head("My items"), ...items.map((it) => h("div", { class: "imi2" },
+      head("My items"), ...items.map((it) => { const row = h("div", { class: "imi2" },
         h("button", { type: "button", class: "imi", role: "menuitem", title: it.text, onclick: () => insert(it.text) }, h("span", {}, it.name || it.text)),
-        h("button", { type: "button", class: "btn ic", title: "Delete this item", "aria-label": `Delete ${it.name}`, onclick: async (e) => { await removeItem(it.name, it.text); e.target.closest(".imi2").remove(); } }, "✕"))),
+        h("button", { type: "button", class: "btn ic", title: "Edit this item", "aria-label": `Edit ${it.name}`, onclick: () => { const ed = itemEditor(it, { onDone: (saved) => { if (saved) { close(); input.focus(); } else ed.replaceWith(row); } }); row.replaceWith(ed); ed.querySelector("input").focus(); } }, "✎"),
+        h("button", { type: "button", class: "btn ic", title: "Delete this item", "aria-label": `Delete ${it.name}`, onclick: async (e) => { await removeItem(it.name, it.text); e.target.closest(".imi2").remove(); } }, "✕")); return row; }),
       items.length ? null : h("div", { class: "imh2" }, "Nothing saved yet"),
       input.value.trim() ? item("Save this box as an item…", "", toggle(saveRow, sn)) : null, saveRow);
     document.body.append(pop);

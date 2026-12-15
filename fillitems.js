@@ -9,3 +9,10 @@ export async function addItem(name, text) {
   l.push({ kind: KIND, text, name: n }); await put(l); return true;
 }
 export async function removeItem(name, text) { await put((await all()).filter((s) => !(s.kind === KIND && (s.name || "") === (name || "") && s.text === text))); }
+// Edit an item in place (keeps its position). Returns "ok", "invalid", "exists" (another item has that name) or "gone".
+export async function updateItem(oldName, oldText, name, text) {
+  const n = String(name).trim(); if (!n || n.length > 60 || !String(text).trim()) return "invalid";
+  const l = await all(), idx = l.findIndex((s) => s.kind === KIND && (s.name || "") === (oldName || "") && s.text === oldText); if (idx < 0) return "gone";
+  if (l.some((s, i) => i !== idx && s.kind === KIND && (s.name || "") === n)) return "exists";
+  l[idx] = { kind: KIND, text, name: n }; await put(l); return "ok";
+}
