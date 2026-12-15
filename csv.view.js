@@ -9,7 +9,7 @@ import { parseSet, serializeSet, templateVars, expandDefaults } from "./lib/temp
 import { attachSuggest } from "./suggest.js";
 import { fileNameField } from "./filenamefield.js";
 import { safeName, resolveFileName } from "./lib/filename.js";
-import { parseColumnList, parseCsv, toCsv, gridToTable, dateReport, mergeTables, checkTable, fillColumn, addUsernames, matchHeader, looksLikeHeaderRow, tidyHeaders } from "./lib/csv.js";
+import { parseColumnList, parseCsv, toCsv, gridToTable, dateReport, mergeTables, checkTable, addUsernames, matchHeader, looksLikeHeaderRow, tidyHeaders } from "./lib/csv.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const DEFAULT_QUICK = [["Identity", ["username", "firstname", "lastname", "email"]], ["Dates", ["startdate", "enddate"]], ["Job", ["employeeType", "title", "departmentname", "manager"]]].map(([n, c]) => ({ name: n, cols: c.join(",") }));
@@ -17,7 +17,7 @@ const QKEY = "csvQuickAdds";
 
 
 export function createSaviyntCsvView() {
-  let columns = ["username", "enddate"], rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, fillCol = "", fillVal = "", fillEmpty = false, defaults = {}, tvars = {}, defOpen = false;
+  let columns = ["username", "enddate"], rows = [["", ""]], eol = "\r\n", bom = false, importOpen = false, unOpen = false, pending = null, defaults = {}, applyEmpty = false, saveFill = false, tvars = {}, defOpen = false;
   const status = createStatus();
   let quick = DEFAULT_QUICK.map((q) => ({ ...q })), quickOpen = false, optsOpen = false, saveOpen = false, saveName = "", savedTexts = [], importName = "", importNote = null, undoSnap = null, keepNote = false, pendingName = "";   // file name for the download, the note under the grid, the table before the last import
   const unTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "One username per line" });
@@ -88,9 +88,9 @@ export function createSaviyntCsvView() {
   function applyDefaults() {
     if (!hasDefaults()) return;
     const v = fillRow(); if (!v) return;
-    rows = rows.map((r) => r.map((x, k) => (v[k] !== "" ? v[k] : x))); drawAll(); status.show("Default values applied to every row", { ttl: 4000 });
+    rows = rows.map((r) => r.map((x, k) => (v[k] !== "" && (!applyEmpty || String(x ?? "").trim() === "") ? v[k] : x))); drawAll(); status.show(applyEmpty ? "Column fill applied to empty cells" : "Column fill applied to every row", { ttl: 4000 });
   }
-  function doSaveSet() { savedSets.save(serializeSet(columns, defaults), saveName); saveOpen = false; saveName = ""; drawAll(); status.show("Column set saved", { ttl: 3000 }); }
+  function doSaveSet() { savedSets.save(serializeSet(columns, saveFill ? defaults : {}), saveName); saveOpen = false; saveName = ""; drawAll(); status.show(saveFill && hasDefaults() ? "Template saved" : "Column set saved", { ttl: 3000 }); }
   // Remove every column (and the values in them); Undo brings the table back.
   function clearColumns() {
     if (!columns.length) return;
@@ -102,7 +102,7 @@ export function createSaviyntCsvView() {
     undoSnap = { columns: [...columns], rows: rows.map((r) => [...r]), name: importName };
     const set = parseSet(text); columns = set.columns; defaults = set.defaults; defOpen = hasDefaults();
     rows = [(hasDefaults() && fillRow(true)) || columns.map(() => "")]; keepNote = true; pending = null;
-    drawAll(); status.show(hasDefaults() && templateVars(columns, defaults).some((n) => !tvars[n.toLowerCase()]) ? `Column set loaded. Enter ${templateVars(columns, defaults).join(", ")}, then add usernames` : "Column set loaded", { undo: undoImport });
+    drawAll(); status.show(hasDefaults() && templateVars(columns, defaults).some((n) => !tvars[n.toLowerCase()]) ? `Template loaded. Enter ${templateVars(columns, defaults).join(", ")}, then add usernames` : hasDefaults() ? "Template loaded" : "Column set loaded", { undo: undoImport });
   }
   // Quick-add groups: the + chips under the column box, editable and saved in the browser.
   const quickEl = h("div", { class: "tg quick" }), quickEdit = h("div");
@@ -155,15 +155,16 @@ export function createSaviyntCsvView() {
   drawQuickEdit();
 
   function drawCols() {
-    const sets = h("select", { "aria-label": "Load a saved column set", title: "Load a saved column set", onchange: (e) => { const t = savedTexts[+e.target.value]; e.target.value = ""; if (t) loadSet(t.text); } },
-      h("option", { value: "" }, savedTexts.length ? "Load a saved column set…" : "No saved column sets yet"), ...savedTexts.map((t, i) => { const t1 = t.text.split("\n")[0], cols = (t1.length > 50 ? t1.slice(0, 47) + "…" : t1) + (t.text.includes("\n") ? " (+ values)" : ""); return h("option", { value: String(i), title: t.text }, t.name ? `${t.name} — ${cols}` : cols); }));
+    const sets = h("select", { "aria-label": "Load a saved set or template", title: "Load a saved set or template", onchange: (e) => { const t = savedTexts[+e.target.value]; e.target.value = ""; if (t) loadSet(t.text); } },
+      h("option", { value: "" }, savedTexts.length ? "Load a saved set or template…" : "No saved sets or templates yet"), ...savedTexts.map((t, i) => { const t1 = t.text.split("\n")[0], cols = (t1.length > 50 ? t1.slice(0, 47) + "…" : t1) + (t.text.includes("\n") ? " (template)" : ""); return h("option", { value: String(i), title: t.text }, t.name ? `${t.name} — ${cols}` : cols); }));
     put(colsEl,
       h("div", { class: "head" }, h("span", { class: "label" }, "Columns"), h("span", { class: "spacer" }), sets,
         h("button", { class: "btn", disabled: !columns.length, title: "Remove every column (and the values in them)", onclick: clearColumns }, "Clear columns"),
-        h("button", { class: "btn", disabled: !columns.length, title: "Save these column names as a named set you can load later", onclick: () => { saveOpen = !saveOpen; keepNote = true; drawAll(); if (saveOpen) document.getElementById("csv-setname")?.focus(); } }, "Save column set")),
+        h("button", { class: "btn", disabled: !columns.length, title: "Save the columns as a set, or with their fill values as a template, to load later", onclick: () => { saveOpen = !saveOpen; saveFill = hasDefaults(); keepNote = true; drawAll(); if (saveOpen) document.getElementById("csv-setname")?.focus(); } }, "Save…")),
       saveOpen ? h("div", { class: "line", style: "margin:6px 0" },
-        h("input", { class: "grow", id: "csv-setname", value: saveName, placeholder: "Name this set, e.g. New Starter", maxlength: "60", spellcheck: "false", oninput: (e) => { saveName = e.target.value; },
+        h("input", { class: "grow", id: "csv-setname", value: saveName, placeholder: "Name it, e.g. New Starter", maxlength: "60", spellcheck: "false", oninput: (e) => { saveName = e.target.value; },
           onkeydown: (e) => { if (e.key === "Enter") doSaveSet(); else if (e.key === "Escape") { saveOpen = false; keepNote = true; drawAll(); } } }),
+        hasDefaults() ? h("label", { class: "opt", style: "margin:0", title: "Save the fill values with the columns as a template" }, h("input", { type: "checkbox", checked: saveFill, onchange: (e) => { saveFill = e.target.checked; } }), h("span", {}, "Include fill values (template)")) : null,
         h("button", { class: "btn primary", onclick: doSaveSet }, "Save"),
         h("button", { class: "btn", onclick: () => { saveOpen = false; keepNote = true; drawAll(); } }, "Cancel")) : null,
       h("div", { class: "tg" }, columns.map((c, k) => { const chip = h("span", { class: "chip", "data-rid": String(k) },
@@ -185,10 +186,11 @@ export function createSaviyntCsvView() {
     function drawHead() {
       const vars = templateVars(columns, defaults), n = columns.filter((c) => (defaults[lk(c)] ?? "") !== "").length;
       put(headEl,
-        h("button", { class: "btn", "aria-expanded": String(defOpen), title: "Values every new row starts with, saved with the column set", onclick: () => { defOpen = !defOpen; keepNote = true; drawAll(); } }, (defOpen ? "▾ " : "▸ ") + "Default values" + (n ? ` (${n})` : "")),
+        h("button", { class: "btn", "aria-expanded": String(defOpen), title: "Values for each column: new rows start with them, and Apply to rows writes them into the rows already there", onclick: () => { defOpen = !defOpen; keepNote = true; drawAll(); } }, (defOpen ? "▾ " : "▸ ") + "Column fill" + (n ? ` (${n})` : "")),
         ...vars.map((v) => h("label", { class: "line", style: "margin:0;gap:6px" }, h("span", { class: "hint" }, v + ":"),
           h("input", { class: "mono", style: "width:150px", value: tvars[v.toLowerCase()] || "", placeholder: "enter once", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; drawPrev(); } }))),
-        n ? h("button", { class: "btn", title: "Write the default values into every row already in the table", onclick: applyDefaults }, "Apply to all rows") : null);
+        n ? h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyDefaults }, "Apply to rows") : null,
+        n ? h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: applyEmpty, onchange: (e) => { applyEmpty = e.target.checked; } }), h("span", {}, "only empty cells")) : null);
       drawPrev();
     }
     function drawPrev() {
@@ -201,8 +203,8 @@ export function createSaviyntCsvView() {
       defOpen ? h("div", { style: "margin-top:6px" },
         ...columns.map((c) => h("div", { class: "line", style: "margin:2px 0;gap:8px" },
           h("span", { class: "mono", style: "width:160px;flex:none;overflow:hidden;text-overflow:ellipsis", title: c }, c),
-          h("input", { class: "mono grow", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty (clears the value)", spellcheck: "false", "aria-label": `Default value for ${c}`, oninput: (e) => { setDefault(c, e.target.value); drawHead(); } }))),
-        h("div", { class: "hint", style: "margin-top:4px" }, "Placeholders: {today}, {today+60}, {today-7} (yyyy-mm-dd), {enddate} (another column's default), or any {name} you type once, like {ticket}. Save the column set to keep these."),
+          h("input", { class: "mono grow", value: defaults[lk(c)] ?? "", placeholder: "blank = leave empty", spellcheck: "false", "aria-label": `Fill value for ${c}`, oninput: (e) => { setDefault(c, e.target.value); drawHead(); } }))),
+        h("div", { class: "hint", style: "margin-top:4px" }, "Placeholders: {today}, {today+60}, {today-7} (yyyy-mm-dd), {enddate} (another column's default), or any {name} you type once, like {ticket}. Use Save… with “Include fill values” to keep them as a template."),
         prevEl) : null);
   }
   function doUsernames() {
@@ -210,10 +212,6 @@ export function createSaviyntCsvView() {
     const r = addUsernames(columns, rows, unTa.value, hasDefaults() ? fv : null);
     columns = r.columns; rows = r.rows; unTa.value = ""; unOpen = false;
     drawAll(); status.show(`Added ${r.added} user${r.added === 1 ? "" : "s"}${r.skipped ? `, skipped ${r.skipped} duplicate${r.skipped === 1 ? "" : "s"}` : ""}`, { ttl: 5000 });
-  }
-  function doFill() {
-    const k = columns.indexOf(fillCol); if (k < 0) return;
-    rows = fillColumn(rows, k, fillVal, fillEmpty); drawAll(); status.show(`Filled ${columns[k]} on ${fillEmpty ? "empty cells" : "all rows"}`, { ttl: 4000 });
   }
   // Load a parsed table as the new columns/rows; capitalisation-only header mismatches are fixed, the rest reported.
   function applyTable(t) {
@@ -293,11 +291,6 @@ export function createSaviyntCsvView() {
         h("button", { class: "btn", onclick: () => { const fv = fillRow(); if (!fv) return; rows.push(fv); drawAll(); } }, "+ Add row")),
       unOpen ? h("div", {}, unTa, h("div", { class: "line", style: "margin-top:6px" },
         h("button", { class: "btn", onclick: doUsernames }, "Add as rows"), h("span", { class: "hint" }, "Adds a username column if there isn't one; duplicates are skipped"))) : null,
-      columns.length ? h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" }, h("span", { class: "hint" }, "Fill column"),
-        h("select", { onchange: (e) => { fillCol = e.target.value; } }, [h("option", { value: "" }, "choose…"), ...columns.map((c) => { const o = h("option", { value: c }, c); if (c === fillCol) o.selected = true; return o; })]),
-        h("span", { class: "hint" }, "with"), h("input", { class: "mono grow", value: fillVal, placeholder: "value (dates as yyyy-mm-dd)", spellcheck: "false", oninput: (e) => { fillVal = e.target.value; } }),
-        h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: fillEmpty, onchange: (e) => { fillEmpty = e.target.checked; } }), h("span", {}, "only empty cells")),
-        h("button", { class: "btn", onclick: doFill }, "Apply")) : null,
       pending ? h("div", { class: "banner warn", style: "margin-top:6px" }, h("div", {}, "The first row of what you pasted looks like column headers."),
         h("div", { class: "line", style: "margin-top:6px" },
           h("button", { class: "btn primary", onclick: () => { applyTable(gridToTable(pending.grid)); pending = null; drawAll(); } }, "Use as columns (replaces the grid)"),
