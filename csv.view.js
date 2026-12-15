@@ -9,7 +9,7 @@ import { parseSet, serializeSet, templateVars, expandDefaults } from "./lib/temp
 import { attachSuggest } from "./suggest.js";
 import { fileNameField } from "./filenamefield.js";
 import { safeName, resolveFileName } from "./lib/filename.js";
-import { parseCsv, toCsv, gridToTable, dateReport, mergeTables, checkTable, fillColumn, addUsernames, matchHeader, looksLikeHeaderRow, tidyHeaders } from "./lib/csv.js";
+import { parseColumnList, parseCsv, toCsv, gridToTable, dateReport, mergeTables, checkTable, fillColumn, addUsernames, matchHeader, looksLikeHeaderRow, tidyHeaders } from "./lib/csv.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const DEFAULT_QUICK = [["Identity", ["username", "firstname", "lastname", "email"]], ["Dates", ["startdate", "enddate"]], ["Job", ["employeeType", "title", "departmentname", "manager"]]].map(([n, c]) => ({ name: n, cols: c.join(",") }));
@@ -41,12 +41,17 @@ export function createSaviyntCsvView() {
   const addInput = h("input", { class: "mono grow", placeholder: "Add a column (e.g. customproperty14)", spellcheck: "false" });
   addInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addCol(addInput.value); });
   attachSuggest(addInput, () => SAVIYNT_ATTRIBUTES, { onPick: (v) => addCol(v), clearOnEsc: true });
+  addInput.addEventListener("paste", (e) => { const t = e.clipboardData?.getData("text") || ""; if (/[,;\t\r\n]/.test(t.trim())) { e.preventDefault(); addCol(t); } });
 
-  function addCol(name) {
-    name = (name || "").trim(); if (!name) return;
-    const exact = SAVIYNT_ATTRIBUTES.find((a) => a.toLowerCase() === name.toLowerCase()); name = exact || name;
-    if (columns.some((c) => c.toLowerCase() === name.toLowerCase())) { addInput.value = ""; return; }
-    columns.push(name); rows.forEach((r) => r.push("")); addInput.value = ""; drawAll();
+  function addCol(text) {
+    const r = parseColumnList(text, columns); if (!(text || "").trim()) return;
+    if (r.add.length) { r.add.forEach((n) => { columns.push(n); rows.forEach((x) => x.push("")); }); addInput.value = ""; drawAll(); }
+    const bits = [];
+    if (r.add.length) bits.push(`Added ${r.add.length === 1 ? r.add[0] : r.add.length + " columns"}`);
+    if (r.dupes.length) bits.push(`${r.dupes.length === 1 ? r.dupes[0] + " is" : r.dupes.length + " columns are"} already in the table`);
+    if (r.unknown.length) bits.push(`Not a Saviynt attribute: ${r.unknown.slice(0, 4).join(", ")}${r.unknown.length > 4 ? "…" : ""}`);
+    if (!r.add.length && !r.unknown.length) addInput.value = "";
+    status.show(bits.join(". "), { kind: r.unknown.length && !r.add.length ? "bad" : undefined, ttl: 5000 });
   }
   const removeCol = (k) => { columns.splice(k, 1); rows.forEach((r) => r.splice(k, 1)); drawAll(); };
   const moveColTo = (from, to) => { columns.splice(0, columns.length, ...moveIndex(columns, from, to)); rows.forEach((r, ix) => { rows[ix] = moveIndex(r, from, to); }); drawAll(); };

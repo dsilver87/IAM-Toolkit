@@ -264,6 +264,13 @@ async def main():
         check(nm[0] == "Second Set", f"Saved list: drag the grip to reorder ({nm})")
         await pg.locator("#rtClose").click(); await pg.wait_for_timeout(100)
         check(not await pg.locator("#rail").is_visible(), "Rail: the close button hides it")
+        await pg.locator("button", has_text="Clear columns").click(); await pg.wait_for_timeout(100)
+        box2 = pg.locator("main input[placeholder^='Add a column']")
+        await box2.fill("username,statuskey,enddate,comments,customproperty60,customproperty65"); await box2.press("Enter"); await pg.wait_for_timeout(150)
+        check(await ccols() == ["username", "statuskey", "enddate", "comments", "customproperty60", "customproperty65"], f"Column box: a pasted header row becomes separate columns ({await ccols()})")
+        await box2.fill("username, enddate, nonsense"); await box2.press("Enter"); await pg.wait_for_timeout(150)
+        check(len(await ccols()) == 6 and await box2.input_value() != "", "Column box: repeats and unknown names aren't added")
+        await box2.fill("")
         # Column set with default values
         import datetime as _dt
         end_iso = (_dt.date.today() + _dt.timedelta(days=60)).isoformat(); end_us = (_dt.date.today() + _dt.timedelta(days=60)).strftime("%m/%d/%Y")
