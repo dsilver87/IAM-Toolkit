@@ -70,7 +70,7 @@ const saviynt = () => createBuilder({
     const lines = [h("div", { class: "line" },
       select(ops, row.op, (v) => ctx.update({ op: v }, true), "grow"),
       DATE_OPS.has(row.op) ? select(DATE_MODES.map((m) => [m.id, m.label]), row.dateMode, (v) => ctx.update({ dateMode: v }, true))
-        : NEEDS_VALUE.has(row.op) ? (["in", "notin"].includes(row.op) ? (x) => x : (x) => suggestRef(x, row.attr))(inp({ value: row.value, placeholder: ["in", "notin"].includes(row.op) ? "val1,val2" : "value", oninput: (e) => ctx.update({ value: e.target.value }) }))
+        : NEEDS_VALUE.has(row.op) ? ((x) => suggestRef(x, row.attr, { list: ["in", "notin"].includes(row.op) }))(inp({ value: row.value, placeholder: ["in", "notin"].includes(row.op) ? "val1,val2" : "value", oninput: (e) => ctx.update({ value: e.target.value }) }))
         : h("span", { class: "hint" }, "—"))];
     if (DATE_OPS.has(row.op)) {
       const f = [];

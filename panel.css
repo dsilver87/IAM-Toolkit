@@ -508,3 +508,13 @@ button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
 
 .csvt th .clrcol{margin-left:6px;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:11px;padding:0 2px;opacity:.55}
 .csvt th .clrcol:hover,.csvt th .clrcol:focus-visible{opacity:1;color:var(--text)}
+
+.omenu{min-width:290px}
+.omenu .oopt{display:flex;gap:8px;align-items:flex-start;width:100%;text-align:left;border:1px solid transparent;border-radius:6px;background:transparent;color:var(--text);padding:7px 8px;cursor:pointer;font:inherit}
+.omenu .oopt+.oopt{margin-top:2px}
+.omenu .oopt:hover{background:var(--hover)}
+.omenu .oopt.on{background:var(--accent-soft);border-color:var(--accent-line)}
+.omenu .otxt{display:flex;flex-direction:column;gap:1px;white-space:normal}
+.omenu .otxt b{font-weight:600;font-size:13px}
+.omenu .otxt span{color:var(--muted);font-size:12px}
+.vnote{display:flex;gap:10px;align-items:center;margin:0 0 8px;padding:6px 10px;border:1px solid var(--accent-line);background:var(--accent-soft);border-radius:6px;font-size:12px;color:var(--text2)}
