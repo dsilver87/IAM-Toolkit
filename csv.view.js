@@ -191,8 +191,11 @@ export function createSaviyntCsvView() {
     function drawHead() { const n = nFilled(); put(headEl, h("button", { class: "btn", "aria-expanded": String(defOpen), title: "A value for each column: new rows start with it, and Apply to rows writes it into the rows already there", onclick: () => { defOpen = !defOpen; keepNote = true; drawAll(); } }, (defOpen ? "▾ " : "▸ ") + "Column fill" + (n ? ` (${n})` : ""))); }
     function drawOnce() {
       const vars = templateVars(columns, defaults); onceEl.hidden = !vars.length;
-      put(onceEl, h("b", {}, "Enter once"), ...vars.map((v) => h("label", { class: "line", style: "margin:0;gap:6px" }, h("span", {}, v),
-        h("input", { class: "mono", style: "width:170px", value: tvars[v.toLowerCase()] || "", placeholder: "needed before rows are added", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; drawFoot(); } }))));
+      const usedIn = (v) => columns.filter((c) => [...String(defaults[lk(c)] ?? "").matchAll(/\{([^{}]+)\}/g)].some((m) => m[1].trim().toLowerCase() === v.toLowerCase()));
+      put(onceEl, h("b", {}, "Enter once"),
+        h("div", { class: "ogrid" }, ...vars.flatMap((v) => { const u = usedIn(v), shown = u.slice(0, 3).join(", ") + (u.length > 3 ? ` +${u.length - 3} more` : "");
+          return [h("div", {}, h("div", { class: "mono", style: "font-size:12px" }, v), h("div", { class: "hint", style: "margin:0", title: u.join(", ") }, u.length ? "used in " + shown : "")),
+            h("input", { class: "mono", value: tvars[v.toLowerCase()] || "", placeholder: "type a value", spellcheck: "false", "aria-label": `Value for ${v}`, oninput: (e) => { tvars[v.toLowerCase()] = e.target.value; drawFoot(); } })]; })));
     }
     function drawFoot() {
       const vars = templateVars(columns, defaults), n = nFilled(), pv = n ? expandDefaults(columns, defaults, Object.fromEntries(vars.map((v) => [v, tvars[v.toLowerCase()] || ""]))).values : [];

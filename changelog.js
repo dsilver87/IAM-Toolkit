@@ -3,6 +3,7 @@ export const CHANGELOG = [
   { version: "1.2.0", date: "2026-12-15", items: [
     "User import CSV: new Column fill panel under the columns. Give a column a value and new rows start with it; Apply to rows fills the rows already there (optionally only empty cells). It replaces the old Fill column bar. Paste usernames into the username box in the same panel. Each box has an Insert menu: dates with d, m and y steps ({today+60d}, {today+2m}, {today-1y}), another column's value, a typed value such as {ticket} (asked for once, at the top), and your own saved items. Save... keeps the columns as a column set, or with Include fill values ticked as a template. Existing saved sets are unchanged.",
     "Insert menu: a long text typed into New value is no longer cut off at 30 characters. It is kept, with a note that a name is a short word and a whole message belongs in Save this box as an item.",
+    "Typed values (like {ticket}) are listed one per line in the Enter once box, each with the columns that use it.",
     "Backups now keep the names of saved sets, which were being dropped, and include saved fill items.",
     "The \"no row has a username\" warning stays quiet while rows hold only fill values. Long values in the rows grid get a wider column and a tooltip.",
     "Pasting a header row (username,enddate,comments...) into the Add a column box adds each name as its own column. Only Saviynt attributes are added, each once, and names already in the table are skipped; anything not recognised is reported and left in the box."] },
