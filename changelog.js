@@ -1,7 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.1.2", date: "2026-12-15", items: [
-    "Column and attribute search is fixed. Typing customproperty65 (or just 65) now lists only customproperty65, not customproperty6 and 60-64. Matching ignores case, spaces and underscores, and the best match is highlighted so Enter adds it. Applies to User import CSV and the Saviynt and Entra rule builders."] },
+    "Column and attribute search is fixed. Typing customproperty65 (or just 65) now lists only customproperty65, not customproperty6 and 60-64. Matching ignores case, spaces and underscores, and the best match is highlighted so Enter adds it. Applies to User import CSV and the Saviynt and Entra rule builders. In the User import CSV column boxes, Esc clears what you typed."] },
   { version: "1.1.1", date: "2026-12-14", items: [
     "Account import CSV now matches a working Saviynt file: ENDPOINT NAME and CUSTOM PROPERTY1 headers, USER NAME optional, and entitlement type columns (Groups, Roles...) you name yourself. Any unrecognised header on import is kept as an entitlement type column."] },
   { version: "1.1.0", date: "2026-12-14", items: [

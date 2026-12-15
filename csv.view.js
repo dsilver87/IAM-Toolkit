@@ -39,7 +39,7 @@ export function createSaviyntCsvView() {
   const importTa = h("textarea", { rows: 5, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste a CSV, or rows copied from Excel (first row = column names), or choose or drop a file" });
   const addInput = h("input", { class: "mono grow", placeholder: "Add a column (e.g. customproperty14)", spellcheck: "false" });
   addInput.addEventListener("keydown", (e) => { if (e.key === "Enter") addCol(addInput.value); });
-  attachSuggest(addInput, () => SAVIYNT_ATTRIBUTES, { onPick: (v) => addCol(v) });
+  attachSuggest(addInput, () => SAVIYNT_ATTRIBUTES, { onPick: (v) => addCol(v), clearOnEsc: true });
 
   function addCol(name) {
     name = (name || "").trim(); if (!name) return;
@@ -98,7 +98,7 @@ export function createSaviyntCsvView() {
       ...quick.map((q, k) => {
         const known = (c) => SAVIYNT_ATTRIBUTES.some((a) => a.toLowerCase() === c.toLowerCase());
         const addInp = h("input", { class: "qadd", placeholder: "Add column…", spellcheck: "false", "aria-label": `Add a column to ${q.name || "this group"}` });
-        attachSuggest(addInp, () => SAVIYNT_ATTRIBUTES);
+        attachSuggest(addInp, () => SAVIYNT_ATTRIBUTES, { clearOnEsc: true });
         const hint = h("span", { class: "hint qhint" });
         const add = () => {
           const v = addInp.value.trim(); if (!v) return;

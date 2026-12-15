@@ -2,7 +2,7 @@ import { rankOptions } from "./lib/suggest.js";
 
 // A suggestion list for a text box, replacing the browser's own <datalist> (which matches in its own way and differs between browsers).
 // getOptions: () => string[]; onPick(value) runs when an option is chosen (default: put it in the box and fire an input event).
-export function attachSuggest(inp, getOptions, { onPick, max = 200 } = {}) {
+export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc = false } = {}) {
   const pop = document.createElement("div");
   pop.className = "sug"; pop.setAttribute("role", "listbox"); pop.hidden = true; pop.id = "sug" + Math.random().toString(36).slice(2, 8);
   document.body.append(pop);
@@ -30,7 +30,7 @@ export function attachSuggest(inp, getOptions, { onPick, max = 200 } = {}) {
     if (e.key === "ArrowDown") { active = (active + 1) % items.length; mark(); e.preventDefault(); }
     else if (e.key === "ArrowUp") { active = (active <= 0 ? items.length : active) - 1; mark(); e.preventDefault(); }
     else if (e.key === "Enter" && active >= 0) { e.preventDefault(); e.stopImmediatePropagation(); pick(items[active]); }
-    else if (e.key === "Escape") { close(); e.stopPropagation(); }
+    else if (e.key === "Escape") { if (clearOnEsc && inp.value) { inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true })); } close(); e.stopPropagation(); }
     else if (e.key === "Tab") close();
   }, true);
   window.addEventListener("scroll", close, true); window.addEventListener("resize", close);

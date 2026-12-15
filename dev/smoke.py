@@ -217,6 +217,8 @@ async def main():
         await box.press("Enter"); await pg.wait_for_timeout(150)
         check(await pg.locator("main").inner_text() and "customproperty65" in await pg.locator("main").inner_text(), "Column box: Enter adds the highlighted column")
         check(await pg.locator(".sug").first.is_hidden(), "Column box: list closes after adding")
+        await box.fill("cust"); await pg.wait_for_timeout(100); await box.press("Escape"); await pg.wait_for_timeout(100)
+        check(await box.input_value() == "" and await pg.locator(".sug").first.is_hidden(), "Column box: Esc clears the text and closes the list")
         open("/tmp/smoke_users.csv", "w").write("USERNAME,ENDDATE\r\nalice,01/09/2026\r\n")
         open("/tmp/smoke_more.csv", "w").write("username,email\r\nbob,bob@x.com\r\n")
         cvals = lambda: pg.locator("main table.csvt input").evaluate_all("els => els.map(e => e.value)")
