@@ -1,6 +1,11 @@
 // Settings form, shared by the pop-up in panel.html and the extension options page.
 // Styled like Runbook Recorder's Settings: section headings, full-width selects, Cancel / Save.
-const KINDS = [["saviynt", "Saviynt rules"], ["entra", "Entra user rules"], ["entra-device", "Entra device rules"], ["graph-query", "MS Graph queries"], ["graph-batch", "MS Graph batches"], ["saviynt-csv", "Saviynt CSV sets and templates"], ["account-csv","Account import column sets"],["ref-endpoint","References: endpoints"],["ref-employeetype","References: employee types"], ["ref-ctable","References: your own tables"], ["ref-crow","References: your own table values"],["fill-item", "Snippets"]];
+// Saved item types as Settings lists them: groups of [kinds, label, tool to open]. Each group opens out to its types.
+const SAVED_GROUPS = [
+  ["Saviynt", [[["saviynt"], "Saviynt rules", "saviynt-saviynt-rule-builder"], [["saviynt-csv"], "Saviynt CSV sets and templates", "saviynt-user-import-csv"], [["account-csv"], "Account import column sets", "saviynt-account-import-csv"], [["analytics"], "Analytics queries", "saviynt-analytics-builder"], [["fill-item"], "Snippets", null]]],
+  ["Microsoft", [[["entra"], "Entra user rules", "microsoft-entra-user-rule-builder"], [["entra-device"], "Entra device rules", "microsoft-entra-device-rule-builder"], [["graph-query"], "MS Graph queries", "microsoft-graph-query-builder"], [["graph-batch"], "MS Graph batches", "microsoft-graph-batch-builder"]]],
+  ["Reference tables", [[["ref-endpoint"], "Endpoints", "reference"], [["ref-employeetype"], "Employee types", "reference"], [["ref-customprop"], "Custom properties", "reference"], [["ref-extattr"], "Extension attributes", "reference"], [["ref-ctable", "ref-crow"], "Your own tables and their values", "reference"]]],
+];
 import { buildBackup, parseBackup, mergeSaved } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
@@ -17,9 +22,9 @@ const TEMPLATE = `
       <div class="seg" role="radiogroup" aria-label="Show examples in the side panel" data-seg="setExamples"><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
   </section>
   <section class="grp">
-    <h4>Saved items</h4>
+    <h4>Saved items <span class="n" data-saved-total>0</span></h4>
     <div data-saved-list></div>
-    <div class="clearall"><span class="sub">Removes every saved item above.</span><button type="button" class="btn danger" data-clear>Clear all</button></div>
+    <div class="clearall"><span class="sub">Clear all removes every saved item.</span><button type="button" class="btn danger" data-clear>Clear all</button></div>
   </section>
   <section class="grp">
     <h4>Backup</h4>
@@ -37,20 +42,41 @@ export async function renderSettings(root, { onDone } = {}) {
   root.querySelectorAll("[data-seg] button").forEach((b) => b.addEventListener("click", () => { $("#" + b.closest("[data-seg]").dataset.seg).checked = b.dataset.v === "1"; paintSegs(); }));
   paintSegs();
 
+  const openGroups = new Set(); // which groups are expanded; kept across redraws
+  const mkClear = (label, kinds, n) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Clear"; b.setAttribute("aria-label", `Clear ${label}`); b.disabled = n === 0;
+    b.addEventListener("click", async () => {
+      if (!confirm(`Delete the ${n} saved ${n === 1 ? "item" : "items"} in "${label}"? This can't be undone.`)) return;
+      await chrome.storage.local.set({ savedRules: (await load()).filter((x) => !kinds.includes(x.kind)) }); refreshSaved();
+    });
+    return b;
+  };
   async function refreshSaved() {
-    const all = await load(), box = $("[data-saved-list]");
-    box.replaceChildren(...KINDS.map(([kind, label]) => {
-      const n = all.filter((s) => s.kind === kind).length;
-      const row = document.createElement("div"); row.className = "srow2";
-      const t = document.createElement("span"); t.textContent = label;
-      const c = document.createElement("span"); c.className = "n"; c.textContent = String(n);
-      const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Clear"; b.disabled = n === 0;
-      b.addEventListener("click", async () => {
-        if (!confirm(`Delete ${n} saved ${label.toLowerCase()}?`)) return;
-        await chrome.storage.local.set({ savedRules: (await load()).filter((s) => s.kind !== kind) }); refreshSaved();
-      });
-      row.append(t, c, b); return row;
-    }));
+    const all = await load(), box = $("[data-saved-list]"), kids = [];
+    for (const [title, rows] of SAVED_GROUPS) {
+      const types = rows.map(([kinds, label, tool]) => ({ kinds, label, tool, n: all.filter((x) => kinds.includes(x.kind)).length })), allKinds = types.flatMap((r) => r.kinds), total = types.reduce((a, r) => a + r.n, 0), isOpen = openGroups.has(title);
+      const g = document.createElement("div"); g.className = "srow2 sgrp";
+      const tg = document.createElement("button"); tg.type = "button"; tg.className = "sgt"; tg.setAttribute("aria-expanded", String(isOpen));
+      const ch = document.createElement("span"); ch.className = "chev"; ch.setAttribute("aria-hidden", "true"); ch.textContent = isOpen ? "▾" : "▸";
+      const tl = document.createElement("span"); tl.className = "sgl"; tl.textContent = title;
+      tg.append(ch, tl); tg.addEventListener("click", () => { isOpen ? openGroups.delete(title) : openGroups.add(title); refreshSaved(); });
+      const c = document.createElement("span"); c.className = "n"; c.textContent = String(total);
+      g.append(tg, c, mkClear(title, allKinds, total)); kids.push(g);
+      if (!isOpen) continue;
+      const sub = document.createElement("div"); sub.className = "ssub";
+      for (const r of types) {
+        const row = document.createElement("div"); row.className = "srow2 stype";
+        const t = document.createElement("span"); t.textContent = r.label;
+        const cn = document.createElement("span"); cn.className = "n"; cn.textContent = String(r.n);
+        row.append(t, cn);
+        if (onDone && r.tool) { const o = document.createElement("button"); o.type = "button"; o.className = "linkbtn"; o.textContent = "Open"; o.setAttribute("aria-label", `Open ${r.label}`); o.addEventListener("click", () => { onDone(false); location.hash = r.tool; }); row.append(o); }
+        else if (onDone) { const gs = document.createElement("span"); gs.className = "oslot"; gs.textContent = "Open"; gs.setAttribute("aria-hidden", "true"); row.append(gs); }
+        row.append(mkClear(r.label, r.kinds, r.n)); sub.append(row);
+      }
+      kids.push(sub);
+    }
+    box.replaceChildren(...kids);
+    $("[data-saved-total]").textContent = String(all.length);
     $("[data-clear]").disabled = all.length === 0;
   }
 

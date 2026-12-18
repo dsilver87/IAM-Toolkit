@@ -49,7 +49,7 @@ export function createSaviyntCsvView() {
   // The dashed "add a column to fill" box at the end of Column fill: one input, kept for the life of the view, suggesting only columns with no fill yet.
   let fillRest = [];
   const fillAdd = h("input", { class: "fadd", placeholder: "+ Add a column to fill…", spellcheck: "false", "aria-label": "Add a fill value for another column" }), fillAddWrap = h("div", { class: "faddw" }, fillAdd);
-  attachSuggest(fillAdd, () => fillRest, { clearOnEsc: true, hint: customPropLabel, onPick: (c) => { fillAdd.value = ""; fillShown.add(lk(c)); keepNote = true; drawAll(); fillEl.querySelector(`input[aria-label="Fill value for ${c}"]`)?.focus(); } });
+  attachSuggest(fillAdd, () => fillRest, { keep: true, clearOnEsc: true, hint: customPropLabel, onPick: (c) => { fillAdd.value = ""; fillShown.add(lk(c)); keepNote = true; drawAll(); fillEl.querySelector(`input[aria-label="Fill value for ${c}"]`)?.focus(); } });
   addInput.addEventListener("paste", (e) => { const t = e.clipboardData?.getData("text") || ""; if (/[,;\t\r\n]/.test(t.trim())) { e.preventDefault(); addCol(t); } });
 
   function addCol(text) {

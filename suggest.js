@@ -2,8 +2,9 @@ import { rankOptions } from "./lib/suggest.js";
 
 // A suggestion list for a text box, replacing the browser's own <datalist> (which matches in its own way and differs between browsers).
 // getOptions: () => string[]; onPick(value) runs when an option is chosen (default: put it in the box and fire an input event).
+// keep: true for a box that is taken out of the page and put back (a view keeps it for its whole life): the list is then not torn down when the box is detached.
 // getOptions(typed) may use the typed text (to match by key, say). hint(option) adds a muted note on the right; footer {label, onClick} adds a link row at the end.
-export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc = false, hint = null, footer = null, rank = null } = {}) {
+export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc = false, hint = null, footer = null, rank = null, keep = false } = {}) {
   const pop = document.createElement("div");
   pop.className = "sug"; pop.setAttribute("role", "listbox"); pop.hidden = true; pop.id = "sug" + Math.random().toString(36).slice(2, 8);
   document.body.append(pop);
@@ -14,6 +15,7 @@ export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc =
   const mark = () => { [...pop.children].forEach((c, i) => c.classList.toggle("on", i === active)); const el = pop.children[active]; if (el) { inp.setAttribute("aria-activedescendant", el.id); el.scrollIntoView({ block: "nearest" }); } };
   function open() {
     if (!inp.isConnected) return close();
+    if (!pop.isConnected) document.body.append(pop);
     const typed = inp.dataset.held ? "" : inp.value;
     items = rank ? rank(typed, getOptions(typed)).slice(0, max) : rankOptions(typed, getOptions(typed), max);
     if (!items.length && !footer) return close();
@@ -44,7 +46,7 @@ export function attachSuggest(inp, getOptions, { onPick, max = 200, clearOnEsc =
   // Coming back to the window or tab: the box keeps its focus but the list was closed when the window lost it, so open it again.
   const back = () => { if (document.activeElement === inp && pop.hidden && !document.hidden) open(); };
   window.addEventListener("focus", back); document.addEventListener("visibilitychange", back);
-  const mo = new MutationObserver(() => { if (!inp.isConnected) { pop.remove(); mo.disconnect(); window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", close); window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); } });
+  const mo = new MutationObserver(() => { if (!keep && !inp.isConnected) { pop.remove(); mo.disconnect(); window.removeEventListener("scroll", onScroll, true); window.removeEventListener("resize", close); window.removeEventListener("focus", back); document.removeEventListener("visibilitychange", back); } });
   mo.observe(document.body, { childList: true, subtree: true });
   return inp;
 }

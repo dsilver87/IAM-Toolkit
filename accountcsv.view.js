@@ -159,7 +159,7 @@ export function createAccountCsvView() {
   }
   // The Column fill panel: the same layout as User import CSV, without dates or typed values.
   const fillAdd = h("input", { class: "fadd", placeholder: "+ Add a column to fill…", spellcheck: "false", "aria-label": "Add a fill value for another column" }), fillAddWrap = h("div", { class: "faddw" }, fillAdd);
-  attachSuggest(fillAdd, () => fillRest.map((k) => headerFor(k, style)), { clearOnEsc: true, onPick: (label) => { const k = fillRest.find((x) => headerFor(x, style) === label); fillAdd.value = ""; if (!k) return; fillShown.add(k); drawAll(); fillEl.querySelector(`[aria-label="Fill value for ${headerFor(k, style)}"]`)?.focus(); } });
+  attachSuggest(fillAdd, () => fillRest.map((k) => headerFor(k, style)), { keep: true, clearOnEsc: true, onPick: (label) => { const k = fillRest.find((x) => headerFor(x, style) === label); fillAdd.value = ""; if (!k) return; fillShown.add(k); drawAll(); fillEl.querySelector(`[aria-label="Fill value for ${headerFor(k, style)}"]`)?.focus(); } });
   function drawFill() {
     const others = columns.filter((k) => k !== "username"), isSet = (k) => (fills[k] ?? "") !== "";
     const shown = others.filter((k) => isSet(k) || fillShown.has(k)); fillRest = others.filter((k) => !shown.includes(k));

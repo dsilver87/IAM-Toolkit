@@ -134,14 +134,14 @@ export function createGraphQueryView() {
   };
   draftQ = createDraft("graph-query", (t) => loadQuery(t, true));
   const savedQ = createSavedList("graph-query", "Saved queries", loadQuery);
-  const statusQ = createStatus();
+  const statusQ = createStatus(), copyStatQ = createStatus();
   const saveBtn = h("button", { class: "btn", onclick: () => { savedQ.save(buildUrl(encoded)); statusQ.show("Saved", { kind: "neu", ttl: 2000 }); } }, "Save");
-  outEl.append(h("div", { class: "head" }, h("span", { class: "label" }, "Generated request URL"), h("span", { class: "spacer" }), h("span", { class: "hint", style: "margin:0" }, "Show as"), encSw), urlPre, hdrEl, noteEl);
+  outEl.append(h("div", { class: "head" }, h("span", { class: "label" }, "Generated request URL"), h("span", { class: "spacer" }), h("span", { class: "hint", style: "margin:0" }, "Show as"), encSw, copyStatQ.el, copyButton(copyStatQ, () => buildUrl(encoded), { title: "Copy the request URL" })), urlPre, hdrEl, noteEl);
   drawTop(); drawSelect(); drawProps(); ready = true; drawOut();
   const rootQ = h("div", {}, propsEl, topEl, selEl, filt, optsEl, outEl);
   rootQ.rail = { label: "Saved items", saved: [savedQ.el], saveCopy: (t, n) => savedQ.save(t, n), snippets: GRAPH_SNIPPETS.map((s) => ({ name: s.name, text: assembleWithGroups(s.rows.map((r) => newGraphFilterRow(r)), buildGraphCondition),
     load: () => filt.setRows(s.rows.map((r) => newGraphFilterRow(r))) })) };
-  rootQ.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, filt.undoEl, statusQ.el, h("span", { class: "spacer" }), saveBtn, copyButton(statusQ, () => buildUrl(encoded), { title: "Copy the request URL" }));
+  rootQ.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, filt.undoEl, statusQ.el, h("span", { class: "spacer" }), saveBtn);
   return rootQ;
 }
 

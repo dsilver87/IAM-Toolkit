@@ -14,6 +14,7 @@ import { createListsView, createEncodeView, createDiffView, createJsonView } fro
 import { renderSettings } from "./settings.js";
 import { createReferenceView } from "./reference.view.js";
 import { suggestRef } from "./refsuggest.js";
+import { createAnalyticsView } from "./analytics.view.js";
 
 // ---- header: settings menu ----
 const menu = document.getElementById("menu"), cog = document.getElementById("cog");
@@ -161,12 +162,14 @@ const I = {   // 24x24 outline icons, drawn inline (the extension can't load an 
   id: "M4 6h16v12H4z M8 11a1.5 1.5 0 103 0 1.5 1.5 0 00-3 0 M7 15a3 3 0 015 0 M14 10h4 M14 14h3", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
   key: "M5 17a3 3 0 106 0 3 3 0 10-6 0 M10 14l10-10 M17 7l3 3 M14 10l2 2", code: "M9 7l-5 5 5 5 M15 7l5 5-5 5", cal: "M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4",
   clock: "M12 3a9 9 0 100 18 9 9 0 000-18z M12 7v5l3 2", list: "M9 7h11 M9 12h11 M9 17h11 M4.5 7h.01 M4.5 12h.01 M4.5 17h.01", diff: "M6 8h8 M10 4v8 M6 18h8",
+  db: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
   json: "M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 3 1 1 2 2 2 3v2c0 2 1 3 3 3 M16 4c2 0 3 1 3 3v2c0 1 1 2 2 3-1 1-2 2-2 3v2c0 2-1 3-3 3", lock: "M6 11h12v9H6z M8 11V8a4 4 0 018 0v3",
 };
 const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", I[k]); s.append(p); return s; };
 const SECTIONS = [
   ["Saviynt", [
     ["Saviynt rule builder", "filter", "Build Advance Config conditions with AND / OR and groups", saviynt],
+    ["Analytics builder", "db", "Build the SQL for Saviynt's Analytics Data Analyzer from users, accounts and endpoints", createAnalyticsView],
     ["User import CSV", "table", "Edit and generate Saviynt user import files, with dates sorted out", createSaviyntCsvView, true],
     ["Account import CSV", "list", "Build the file for Saviynt's Upload Account, with endpoint, status and owners checked", createAccountCsvView]]],
   ["Microsoft", [

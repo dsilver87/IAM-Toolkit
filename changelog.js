@@ -1,11 +1,21 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
+  { version: "1.3.1", date: "2026-12-16", items: [
+    "New Analytics builder (Saviynt): builds the SQL for the Analytics Data Analyzer from your base query (users, user_accounts, accounts, endpoints). Start from users or accounts (accounts with no user included). Every other table is optional and each join is INNER or LEFT on its own, including entitlements, security systems and manager. Pick columns and conditions, add the actionable analytics columns in one click, save queries and import existing ones.",
+    "User import CSV and Account import CSV: fixed the Add a column to fill box showing no suggestions when it was hidden at first (for example when every column already had a fill), so a column added later could not be given a fill.",
+    "Copy sits next to the output in the Analytics builder, the rule builders and the Graph query builder, filled with the accent colour. Save stays in the top button row.",
+    "User guide: a sidebar lists every section and tool, highlights where you are as you read, and filters by name.",
+    "Reference tables: the Saviynt / Microsoft switch remembers the table you were last on in each group.",
+    "User guide: sections reordered (Reference tables and Saved items now follow the tools), the User import CSV section is split into bullets, and a few details were corrected (Cron time zone, backup contents, Find a tool and the Saved items panel).",
+  ] },
   { version: "1.3.0", date: "2026-12-16", items: [
     "Reference tables: Custom properties is now a built-in table (Saviynt tab), so there is no checkbox to find. A custom properties table you made in 1.2.0 is moved into it automatically.",
     "New Microsoft tab with an Extension attributes table: name extensionAttribute1–15 and the label is shown next to the attribute in the Entra user and device rule builders.",
     "Reference tables: a column can take its values from another table. Typing in it suggests that table's values, and a value that isn't in it is flagged.",
     "Reference tables: entries that share a key are marked, with a note above the table, and adding or saving one tells you which entry already uses the key.",
     "Reference tables: columns in the New table / Edit table form are reordered by dragging their grip (Alt+↑/↓ on the grip with the keyboard), like the rows.",
+    "Settings: Saved items is grouped into Saviynt, Microsoft and Reference tables, each with a total and a Clear, and opens out to its types (with an Open link to each tool). Reference tables now covers custom properties and extension attributes.",
+    "Reference tables: the Saviynt / Microsoft switch (same style as the Settings On/Off) and Search all are in the toolbar bar, like the other pages.",
     "Reference tables: Export downloads a table as a CSV file that Import reads back.",
   ] },
   { version: "1.2.0", date: "2026-12-15", items: [

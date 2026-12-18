@@ -9,7 +9,7 @@ const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null
 // The Reference tables page: your own lookup tables (endpoints, custom property labels), grouped by system, used by suggestion lists in the tools.
 export function createReferenceView() {
   const groups = GROUPS.filter((g) => SECTIONS.some((s) => s.group === g));
-  let all = [...SECTIONS], tableForm = null, filterOpen = false, orderOpen = false, dragE = null, tagFilter = new Set(), addOpen = null, sortBy = "", sortTable = "", sortDir = 1, cur = SECTIONS[0].id, query = "", editing = null, importOpen = false, note = "", noteBad = false;
+  let all = [...SECTIONS], tableForm = null, filterOpen = false, orderOpen = false, dragE = null, tagFilter = new Set(), addOpen = null, sortBy = "", sortTable = "", sortDir = 1, cur = SECTIONS[0].id, lastIn = {}, query = "", editing = null, importOpen = false, note = "", noteBad = false;
   const root = h("div", { class: "refview" }), topEl = h("div", { class: "panel" }), bodyEl = h("div", { class: "panel" });
   const sec = () => all.find((s) => s.id === cur) || all[0];
   const copy = (text, el) => { try { navigator.clipboard.writeText(text); } catch {} const old = el.textContent; el.classList.add("copied"); setTimeout(() => el.classList.remove("copied"), 700); el.title = "Copied"; setTimeout(() => (el.title = "Click to copy"), 900); void old; };
@@ -18,11 +18,12 @@ export function createReferenceView() {
   const say = (t, bad) => { note = t; noteBad = !!bad; };
 
   const search = h("input", { class: "refsearch", placeholder: "Search all…", "aria-label": "Search all reference tables", spellcheck: "false", oninput: (e) => { query = e.target.value; drawBody(); } });
+  const bar = h("div", { class: "line", style: "margin:0;width:100%" }), segEl = h("div", { class: "segmented", role: "tablist", "aria-label": "Reference table group" });
   async function drawTop() {
     const counts = await countRef(), g = sec().group;
-    put(topEl, h("div", { class: "line", style: "margin:0 0 8px" }, h("span", { class: "hint", style: "margin:0" }, "Your own names and keys, suggested as you type in the tools"), h("span", { class: "spacer" }), search),
-      groups.length > 1 ? h("div", { class: "reftabs", role: "tablist" }, ...groups.map((x) => h("button", { type: "button", role: "tab", class: "reftab" + (x === g ? " on" : ""), "aria-selected": String(x === g), onclick: () => { cur = SECTIONS.find((s) => s.group === x).id; editing = null; say(""); remember(); redraw(); } }, x))) : null,
-      h("div", { class: "refpills" }, ...all.filter((s) => s.group === g).map((s) => h("button", { type: "button", class: "refpill" + (s.id === cur && !tableForm ? " on" : ""), "aria-pressed": String(s.id === cur && !tableForm), onclick: () => { cur = s.id; tableForm = null; editing = null; importOpen = false; addOpen = null; tagFilter = new Set(); say(""); query = ""; search.value = ""; remember(); redraw(); } }, s.title, counts[s.id] ? h("span", {}, String(counts[s.id])) : null)),
+    put(segEl, ...groups.map((x) => h("button", { type: "button", role: "tab", class: x === g ? "on" : "", "aria-selected": String(x === g), onclick: () => { lastIn[g] = cur; const back = all.find((s) => s.id === lastIn[x] && s.group === x); cur = (back || SECTIONS.find((s) => s.group === x)).id; editing = null; tableForm = null; say(""); remember(); redraw(); } }, x)));
+    put(bar, groups.length > 1 ? segEl : null, h("span", { class: "spacer" }), search);
+    put(topEl, h("div", { class: "refpills" }, ...all.filter((s) => s.group === g).map((s) => h("button", { type: "button", class: "refpill" + (s.id === cur && !tableForm ? " on" : ""), "aria-pressed": String(s.id === cur && !tableForm), onclick: () => { cur = s.id; tableForm = null; editing = null; importOpen = false; addOpen = null; tagFilter = new Set(); say(""); query = ""; search.value = ""; remember(); redraw(); } }, s.title, counts[s.id] ? h("span", {}, String(counts[s.id])) : null)),
         g === "Saviynt" ? h("button", { type: "button", class: "refpill add" + (tableForm && !tableForm.id ? " on" : ""), onclick: () => { tableForm = newForm(); query = ""; search.value = ""; say(""); redraw(); } }, "+ New table") : null));
   }
 
@@ -160,7 +161,7 @@ export function createReferenceView() {
   }
   document.addEventListener("click", () => { if ((filterOpen || orderOpen) && root.isConnected) { filterOpen = false; orderOpen = false; drawBody(); } });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && (filterOpen || orderOpen) && root.isConnected) { filterOpen = false; orderOpen = false; drawBody(); } });
-  root.append(topEl, bodyEl);
+  root.append(topEl, bodyEl); root.toolbar = bar;
   loadSections().then(async (l) => { all = l; const r = await chrome.storage.local.get("refLast"); if (r.refLast && all.some((s) => s.id === r.refLast.id)) cur = r.refLast.id; redraw(); }).catch(redraw);
   try { chrome.storage.onChanged.addListener((c) => { if (c.savedRules && root.isConnected && !editing && !importOpen && !tableForm) redraw(); if (c.refLast && root.isConnected && c.refLast.newValue) { cur = c.refLast.newValue.id; tableForm = null; redraw(); } }); } catch {}
   return root;
