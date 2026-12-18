@@ -1,8 +1,11 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.3.1", date: "2026-12-16", items: [
-    "New Analytics builder (Saviynt): builds the SQL for the Analytics Data Analyzer from your base query (users, user_accounts, accounts, endpoints). Start from users or accounts (accounts with no user included). Every other table is optional and each join is INNER or LEFT on its own, including entitlements, security systems and manager. Pick columns and conditions, add the actionable analytics columns in one click, save queries and import existing ones.",
+    "New Analytics builder (Saviynt): builds the SQL for the Analytics Data Analyzer. Start from users, accounts or endpoints. Every other table is optional, shown as a tree, and each join is INNER or LEFT on its own, including entitlements, security systems and manager. The Select columns can be any column in any order (drag to reorder) unless Actionable analytics is on, which locks the username, acctKey, the default action and the start table's name in place. Add Where conditions, save queries and import existing ones.",
     "User import CSV and Account import CSV: fixed the Add a column to fill box showing no suggestions when it was hidden at first (for example when every column already had a fill), so a column added later could not be given a fill.",
+    "Accent colour: pick one in Settings (presets or your own) and the buttons, highlights, logo and toolbar icon follow it. It is part of the backup.",
+    "Colours like a code editor: the Analytics SQL, JSON, and the CSV outputs (each column has its own colour, like Rainbow CSV).",
+    "Entra group members CSV: the output is a coloured preview, with a file list and Download buttons when the list is split into files.",
     "Copy sits next to the output in the Analytics builder, the rule builders and the Graph query builder, filled with the accent colour. Save stays in the top button row.",
     "User guide: a sidebar lists every section and tool, highlights where you are as you read, and filters by name.",
     "Reference tables: the Saviynt / Microsoft switch remembers the table you were last on in each group.",
