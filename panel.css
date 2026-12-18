@@ -544,7 +544,23 @@ button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
 .chk-lbl{display:inline-flex;align-items:center;gap:4px;font-size:13px}
 .arow{margin:6px 0}.arow .where{font:11px ui-monospace,monospace;color:var(--muted);min-width:44px}
 .arow select.joiner{width:80px}
-.sqlout{margin:6px 0 0;white-space:pre-wrap;word-break:break-word;background:var(--inset);padding:10px;border-radius:6px;font-size:12px}
-.trow{display:flex;align-items:center;gap:8px;padding:3px 0;min-height:30px}.trow .tname{min-width:210px}.trow .tnote{flex:1}
+.sqlout{color:var(--text);margin:6px 0 0;white-space:pre-wrap;word-break:break-word;background:var(--inset);padding:10px;border-radius:6px;font-size:12px}
+.tgrid{display:grid;grid-template-columns:max-content max-content 1fr;column-gap:14px;align-items:center}
+.tgrid .trow{display:contents}.tgrid .trow>*{min-height:32px;display:flex;align-items:center}
+.tgrid .trow>.segmented{min-height:0;padding:0;width:max-content;display:inline-flex}
+.tgrid .trow>:nth-child(3){justify-self:start}
+.tgrid .tnote{min-width:0}
+.tgrid .tname{gap:6px}
+.tdot{width:9px;height:9px;border-radius:50%;background:var(--tc,var(--muted));flex:none}
+.tgrid .segmented button{height:24px;padding:0 9px;font-size:var(--fs-sm)}
+.tgrip{cursor:grab;color:var(--muted);user-select:none;font-size:12px;line-height:1;padding:0 3px 0 0}.tgrip:hover{color:var(--text)}.tgrip:active{cursor:grabbing}
+.tchip[class*=" tc-"]{border-left:3px solid var(--tc)}
+.tchip.dragging{opacity:.5}.tchip.drop-before{box-shadow:-3px 0 0 0 var(--acc)}.tchip.drop-after{box-shadow:3px 0 0 0 var(--acc)}
+/* per-table colours (the dots, chips and aliases in the SQL) and the standard SQL editor colours */
+:root{--t-u:#4fc1ff;--t-ua:#9ca3af;--t-a:#4ade80;--t-e:#fbbf24;--t-ae:#c084fc;--t-ev:#f472b6;--t-et:#fb7185;--t-ss:#2dd4bf;--t-m:#818cf8;--sql-kw:#569cd6;--sql-str:#ce9178;--sql-num:#b5cea8;--sql-fn:#dcdcaa}
+:root[data-theme="light"]{--t-u:#0369a1;--t-ua:#6b7280;--t-a:#15803d;--t-e:#b45309;--t-ae:#7e22ce;--t-ev:#be185d;--t-et:#be123c;--t-ss:#0f766e;--t-m:#4338ca;--sql-kw:#0000ff;--sql-str:#a31515;--sql-num:#098658;--sql-fn:#795e26}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--t-u:#0369a1;--t-ua:#6b7280;--t-a:#15803d;--t-e:#b45309;--t-ae:#7e22ce;--t-ev:#be185d;--t-et:#be123c;--t-ss:#0f766e;--t-m:#4338ca;--sql-kw:#0000ff;--sql-str:#a31515;--sql-num:#098658;--sql-fn:#795e26}}
+.tc-u{--tc:var(--t-u)}.tc-ua{--tc:var(--t-ua)}.tc-a{--tc:var(--t-a)}.tc-e{--tc:var(--t-e)}.tc-ae{--tc:var(--t-ae)}.tc-ev{--tc:var(--t-ev)}.tc-et{--tc:var(--t-et)}.tc-ss{--tc:var(--t-ss)}.tc-m{--tc:var(--t-m)}
+.sqlout .k{color:var(--sql-kw)}.sqlout .s{color:var(--sql-str)}.sqlout .n{color:var(--sql-num)}.sqlout .f{color:var(--sql-fn)}.sqlout .al{color:var(--tc)}
 
 button[hidden],.btn[hidden]{display:none!important}
