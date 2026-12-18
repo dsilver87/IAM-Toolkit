@@ -9,8 +9,12 @@ import { createJwtView } from "./jwt.view.js";
 import { createPasswordView } from "./password.view.js";
 import { createSaviyntCsvView } from "./csv.view.js";
 import { createGroupCsvView } from "./groupcsv.view.js";
+import { createAccountCsvView } from "./accountcsv.view.js";
 import { createListsView, createEncodeView, createDiffView, createJsonView } from "./tools.view.js";
 import { renderSettings } from "./settings.js";
+import { createReferenceView } from "./reference.view.js";
+import { suggestRef } from "./refsuggest.js";
+import { createAnalyticsView } from "./analytics.view.js";
 
 // ---- header: settings menu ----
 const menu = document.getElementById("menu"), cog = document.getElementById("cog");
@@ -20,6 +24,7 @@ document.addEventListener("click", closeMenu);
 document.addEventListener("keydown", (e) => e.key === "Escape" && closeMenu());
 const settingsDlg = document.getElementById("settings");
 async function openSettings() { await renderSettings(document.getElementById("settingsBody"), { onDone: () => settingsDlg.close() }); settingsDlg.showModal(); { const t = settingsDlg.querySelector(".stitle"); t.tabIndex = -1; t.focus(); } }
+document.getElementById("mReference").addEventListener("click", () => { closeMenu(); go("reference"); });
 document.getElementById("mSettings").addEventListener("click", () => { closeMenu(); openSettings(); });
 document.getElementById("mGuide").addEventListener("click", () => { closeMenu(); chrome.tabs.create({ url: chrome.runtime.getURL("guide.html") }); });
 const mNew = document.getElementById("mNew");
@@ -66,7 +71,7 @@ const saviynt = () => createBuilder({
     const lines = [h("div", { class: "line" },
       select(ops, row.op, (v) => ctx.update({ op: v }, true), "grow"),
       DATE_OPS.has(row.op) ? select(DATE_MODES.map((m) => [m.id, m.label]), row.dateMode, (v) => ctx.update({ dateMode: v }, true))
-        : NEEDS_VALUE.has(row.op) ? inp({ value: row.value, placeholder: ["in", "notin"].includes(row.op) ? "val1,val2" : "value", oninput: (e) => ctx.update({ value: e.target.value }) })
+        : NEEDS_VALUE.has(row.op) ? ((x) => suggestRef(x, row.attr, { list: ["in", "notin"].includes(row.op) }))(inp({ value: row.value, placeholder: ["in", "notin"].includes(row.op) ? "val1,val2" : "value", oninput: (e) => ctx.update({ value: e.target.value }) }))
         : h("span", { class: "hint" }, "—"))];
     if (DATE_OPS.has(row.op)) {
       const f = [];
@@ -150,19 +155,23 @@ const entraBuilder = (obj) => { const dev = obj === "device"; return createBuild
 
 // ---- tools: one entry per page, grouped into sidebar sections ----
 const I = {   // 24x24 outline icons, drawn inline (the extension can't load an icon font)
+  book: "M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z M5 17a3 3 0 013-3h11",
   filter: "M4 5h16l-6.5 7.5V19l-3 1.5v-8z", table: "M4 5h16v14H4z M4 11h16 M10 5v14", users: "M9 8a3 3 0 106 0 3 3 0 00-6 0 M5 20a7 7 0 0114 0",
   laptop: "M5 6h14v9H5z M3 19h18", search: "M11 4a7 7 0 100 14 7 7 0 000-14z M20 20l-4-4", stack: "M12 4l8 4-8 4-8-4z M4 12l8 4 8-4 M4 16l8 4 8-4",
   group: "M7 9a2.5 2.5 0 105 0 2.5 2.5 0 00-5 0 M3 19a5.5 5.5 0 0111 0 M15 6.5a2.5 2.5 0 010 5 M17 14a5 5 0 014 5", hash: "M5 9h14 M5 15h14 M10 4L8 20 M16 4l-2 16",
   id: "M4 6h16v12H4z M8 11a1.5 1.5 0 103 0 1.5 1.5 0 00-3 0 M7 15a3 3 0 015 0 M14 10h4 M14 14h3", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
   key: "M5 17a3 3 0 106 0 3 3 0 10-6 0 M10 14l10-10 M17 7l3 3 M14 10l2 2", code: "M9 7l-5 5 5 5 M15 7l5 5-5 5", cal: "M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4",
   clock: "M12 3a9 9 0 100 18 9 9 0 000-18z M12 7v5l3 2", list: "M9 7h11 M9 12h11 M9 17h11 M4.5 7h.01 M4.5 12h.01 M4.5 17h.01", diff: "M6 8h8 M10 4v8 M6 18h8",
+  db: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
   json: "M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 3 1 1 2 2 2 3v2c0 2 1 3 3 3 M16 4c2 0 3 1 3 3v2c0 1 1 2 2 3-1 1-2 2-2 3v2c0 2-1 3-3 3", lock: "M6 11h12v9H6z M8 11V8a4 4 0 018 0v3",
 };
 const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true"); const p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("d", I[k]); s.append(p); return s; };
 const SECTIONS = [
   ["Saviynt", [
     ["Saviynt rule builder", "filter", "Build Advance Config conditions with AND / OR and groups", saviynt],
-    ["User import CSV", "table", "Edit and generate Saviynt user import files, with dates sorted out", createSaviyntCsvView, true]]],
+    ["Analytics builder", "db", "Build the SQL for Saviynt's Analytics Data Analyzer from users, accounts and endpoints", createAnalyticsView],
+    ["User import CSV", "table", "Edit and generate Saviynt user import files, with dates sorted out", createSaviyntCsvView, true],
+    ["Account import CSV", "list", "Build the file for Saviynt's Upload Account, with endpoint, status and owners checked", createAccountCsvView]]],
   ["Microsoft", [
     ["Entra user rule builder", "users", "Dynamic membership rules for users", () => entraBuilder("user")],
     ["Entra device rule builder", "laptop", "Dynamic membership rules for devices", () => entraBuilder("device")],
@@ -185,6 +194,8 @@ const SECTIONS = [
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],
 ];
 const TOOLS = SECTIONS.flatMap(([sec, items]) => items.map(([name, ic, desc, make, wide]) => ({ sec, name, ic, desc, make, wide: !!wide, id: (sec + "-" + name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") })));
+// Reference tables isn't a tool, so it has no sidebar row: open it from the Settings menu (or Find a tool).
+TOOLS.push({ sec: "Reference", name: "Reference tables", ic: "book", desc: "Your own names and keys, suggested as you type in the tools", make: createReferenceView, wide: false, id: "reference" });
 const nav = document.getElementById("tools"), main = document.getElementById("main"), acts = document.getElementById("acts");
 const made = {};
 SECTIONS.forEach(([sec, items], si) => {
@@ -268,7 +279,7 @@ function applyRail() {
 }
 function drawRail() {
   if (!railData) return;
-  const label = railData.label || "My items", ex = showExamples ? railData.snippets || [] : [];
+  const label = railData.label || "Saved items", ex = showExamples ? railData.snippets || [] : [];
   const q = h("input", { class: "rsearch", placeholder: "Search " + label.toLowerCase() + "…", "aria-label": "Search " + label.toLowerCase(), spellcheck: "false" });
   const holder = h("div", {}, ...railData.saved), empty = h("div", { class: "muted rempty" }, "Nothing saved yet. Use Save in the button row.");
   let touched = false;
@@ -281,7 +292,7 @@ function drawRail() {
       railData.saveCopy ? h("button", { class: "btn", title: "Add a copy to " + label, onclick: (e) => { railData.saveCopy(s.text, s.name); e.target.textContent = "Added"; setTimeout(() => (e.target.textContent = "Add to " + label.toLowerCase()), 900); } }, "Add to " + label.toLowerCase()) : null),
       h("code", {}, s.preview || s.text)))) : null;
   const upd = () => {
-    const n = holder.querySelectorAll(".saved").length, t = label + (n ? " (" + n + ")" : "");
+    const n = holder.querySelectorAll(".saved:not(.item)").length, t = label;
     rtTitle.textContent = t; railBtn.textContent = t; empty.hidden = n > 0;
     if (det && !touched) det.open = n === 0;
   };

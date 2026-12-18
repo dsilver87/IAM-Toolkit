@@ -1,0 +1,75 @@
+import { h } from "./builder.js";
+import { shiftDate, isoLocal } from "./lib/template.js";
+import { loadItems, addItem } from "./fillitems.js";
+
+const DATES = [["Today", "{today}"], ["+30d", "{today+30d}"], ["+60d", "{today+60d}"], ["+90d", "{today+90d}"]];
+const UNIT = { d: "days", m: "months", y: "years" };
+const preview = (tok, now) => { const m = /^\{today(?:([+-])(\d+)([dmy]))?\}$/.exec(tok); return isoLocal(m && m[1] ? shiftDate(now, m[1], Number(m[2]), m[3]) : now); };
+
+// An "Insert ▾" button that puts a placeholder or saved snippet into `input` at the cursor.
+// columns(): other columns that have a fill value; vars(): typed values in use. Calls nothing back: the input's own "input" event carries the change.
+export function insertMenu({ input, columns, vars }) {
+  const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", title: "Insert a date, another column's value, a typed value or a snippet" }, "Insert ▾");
+  let pop = null;
+  const close = () => { if (!pop) return; pop.remove(); pop = null; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("mousedown", away, true); document.removeEventListener("keydown", esc, true); };
+  const away = (e) => { if (pop && !pop.contains(e.target) && e.target !== btn) close(); };
+  const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); input.focus(); } };
+  const insert = (text) => {
+    const a = input.selectionStart ?? input.value.length, b = input.selectionEnd ?? a;
+    input.value = input.value.slice(0, a) + text + input.value.slice(b);
+    close(); input.focus(); const pos = a + text.length; input.setSelectionRange(pos, pos); input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const item = (label, right, onclick, title) => h("button", { type: "button", class: "imi", role: "menuitem", title: title || "", onclick }, h("span", {}, label), right ? h("span", { class: "r" }, right) : null);
+  const head = (t) => h("div", { class: "imh" }, t);
+
+  async function open() {
+    close(); const now = new Date(), items = await loadItems();
+    const customRow = h("div", { class: "imbuild" }), resultRow = h("div", { class: "imresult" });
+    const sign = h("select", { "aria-label": "Plus or minus" }, h("option", { value: "+" }, "+"), h("option", { value: "-" }, "−"));
+    const num = h("input", { type: "number", min: "0", value: "1", "aria-label": "How many" });
+    const unit = h("select", { "aria-label": "Unit" }, ...Object.entries(UNIT).map(([k, v]) => h("option", { value: k }, v)));
+    const tok = () => `{today${sign.value}${Math.max(0, Math.floor(Number(num.value) || 0))}${unit.value}}`;
+    const prev = h("span", { class: "r" }, "");
+    const upd = () => { prev.textContent = "= " + preview(tok(), now); }; [sign, num, unit].forEach((e) => e.addEventListener("input", upd)); upd();
+    customRow.append(sign, num, unit); resultRow.append(prev, h("button", { type: "button", class: "btn", onclick: () => insert(tok()) }, "Insert"));
+    const newVal = h("div", { class: "imform", hidden: true }), nv = h("input", { placeholder: "name, e.g. reason", style: "width:150px", "aria-label": "Name of the new value" });
+    const nvErr = h("div", { class: "imerr", hidden: true });
+    const addNv = () => {
+      const n = nv.value.trim();
+      if (!/^[A-Za-z0-9 _-]{1,30}$/.test(n)) { nvErr.hidden = false; nvErr.textContent = n.length > 30 || /[{}]/.test(n) ? "That's text, not a name. A name is a short word like ticket or reason. To keep a whole message, use Save this box as a snippet." : "Use letters, numbers, spaces, - or _ (up to 30 characters)."; return; }
+      insert(`{${n}}`);
+    };
+    nv.addEventListener("input", () => { nvErr.hidden = true; });
+    nv.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addNv(); } });
+    newVal.append(nv, h("button", { type: "button", class: "btn", onclick: addNv }, "Insert"), nvErr);
+    const saveRow = h("div", { class: "imform", hidden: true }), sn = h("input", { placeholder: "name this snippet", style: "width:150px", "aria-label": "Name for the snippet" });
+    const snErr = h("div", { class: "imerr", hidden: true });
+    const doSave = async () => {
+      const n = sn.value.trim();
+      if (!n || n.length > 60) { snErr.hidden = false; snErr.textContent = n ? "Snippet names can be up to 60 characters. The text you save is not limited." : "Give the snippet a name."; return; }
+      if (await addItem(n, input.value)) { close(); input.focus(); }
+    };
+    sn.addEventListener("input", () => { snErr.hidden = true; });
+    sn.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); doSave(); } });
+    saveRow.append(sn, h("button", { type: "button", class: "btn", onclick: doSave }, "Save"), snErr);
+    const toggle = (row, focusEl) => () => { row.hidden = !row.hidden; if (!row.hidden) focusEl.focus(); };
+    const cols = columns(), vs = vars();
+    pop = h("div", { class: "imenu", role: "menu" },
+      head("Dates"), h("div", { class: "imchips" }, ...DATES.map(([l, t]) => h("button", { type: "button", class: "imchip", role: "menuitem", title: preview(t, now), onclick: () => insert(t) }, l))), customRow, resultRow,
+      cols.length ? head("Another column") : null, ...cols.map((c) => item(c, `{${c}}`, () => insert(`{${c}}`))),
+      head("Typed value"), ...vs.map((v) => item(v, `{${v}}`, () => insert(`{${v}}`))), item("New value…", "", toggle(newVal, nv)), newVal,
+      head("My snippets"), ...items.map((it) => item(it.name || it.text, "", () => insert(it.text), it.text)),
+      items.length ? null : h("div", { class: "imh2" }, "Nothing saved yet"),
+      items.length ? h("div", { class: "imh2" }, "Edit or delete snippets in Saved items") : null,
+      input.value.trim() ? item("Save this box as a snippet…", "", toggle(saveRow, sn)) : null, saveRow);
+    document.body.append(pop);
+    const r = btn.getBoundingClientRect(), below = window.innerHeight - r.bottom, up = below < 320 && r.top > below;
+    pop.style.left = `${Math.max(4, Math.min(r.right - 300, window.innerWidth - 308))}px`;
+    pop.style.top = up ? "" : `${r.bottom + 2}px`; pop.style.bottom = up ? `${window.innerHeight - r.top + 2}px` : "";
+    pop.style.maxHeight = `${Math.max(160, Math.min(440, (up ? r.top : below) - 12))}px`;
+    btn.setAttribute("aria-expanded", "true"); document.addEventListener("mousedown", away, true); document.addEventListener("keydown", esc, true);
+    pop.querySelector(".imi")?.focus();
+  }
+  btn.addEventListener("click", () => (pop ? close() : open()));
+  return btn;
+}

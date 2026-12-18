@@ -1,5 +1,60 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
+  { version: "1.3.1", date: "2026-12-16", items: [
+    "New Analytics builder (Saviynt): builds the SQL for the Analytics Data Analyzer. Start from users, accounts or endpoints. Every other table is optional, shown as a tree, and each join is INNER or LEFT on its own, including entitlements, security systems and manager. The Select columns can be any column in any order (drag to reorder) unless Actionable analytics is on, which locks the username, acctKey, the default action and the start table's name in place. Add Where conditions, save queries and import existing ones.",
+    "User import CSV and Account import CSV: fixed the Add a column to fill box showing no suggestions when it was hidden at first (for example when every column already had a fill), so a column added later could not be given a fill.",
+    "Accent colour: pick one in Settings (presets or your own) and the buttons, highlights, logo and toolbar icon follow it. It is part of the backup.",
+    "Colours like a code editor: the Analytics SQL, JSON, and the CSV outputs (each column has its own colour, like Rainbow CSV).",
+    "Entra group members CSV: the output is a coloured preview, with a file list and Download buttons when the list is split into files.",
+    "Copy sits next to the output in the Analytics builder, the rule builders and the Graph query builder, filled with the accent colour. Save stays in the top button row.",
+    "User guide: a sidebar lists every section and tool, highlights where you are as you read, and filters by name.",
+    "Reference tables: the Saviynt / Microsoft switch remembers the table you were last on in each group.",
+    "User guide: sections reordered (Reference tables and Saved items now follow the tools), the User import CSV section is split into bullets, and a few details were corrected (Cron time zone, backup contents, Find a tool and the Saved items panel).",
+  ] },
+  { version: "1.3.0", date: "2026-12-16", items: [
+    "Reference tables: Custom properties is now a built-in table (Saviynt tab), so there is no checkbox to find. A custom properties table you made in 1.2.0 is moved into it automatically.",
+    "New Microsoft tab with an Extension attributes table: name extensionAttribute1–15 and the label is shown next to the attribute in the Entra user and device rule builders.",
+    "Reference tables: a column can take its values from another table. Typing in it suggests that table's values, and a value that isn't in it is flagged.",
+    "Reference tables: entries that share a key are marked, with a note above the table, and adding or saving one tells you which entry already uses the key.",
+    "Reference tables: columns in the New table / Edit table form are reordered by dragging their grip (Alt+↑/↓ on the grip with the keyboard), like the rows.",
+    "Settings: Saved items is grouped into Saviynt, Microsoft and Reference tables, each with a total and a Clear, and opens out to its types (with an Open link to each tool). Reference tables now covers custom properties and extension attributes.",
+    "Reference tables: the Saviynt / Microsoft switch (same style as the Settings On/Off) and Search all are in the toolbar bar, like the other pages.",
+    "Reference tables: Export downloads a table as a CSV file that Import reads back.",
+  ] },
+  { version: "1.2.0", date: "2026-12-15", items: [
+    "Reference tables: build your own tables (+ New table). Name it, choose the Saviynt attributes it belongs to, and its values are suggested wherever one of those is a column or condition: User import CSV cells and fill boxes, Account import CSV, and the Saviynt rule builder's value box. Employee types is a built-in table bound to employeeType.",
+    "Suggestion lists no longer close when you scroll them with the mouse wheel or press their scrollbar.",
+    "Reference tables: filter endpoints by tag from a Filter button, and the Settings menu entry is now Reference tables.",
+    "Consistency pass: Clear column (⌫ in a CSV table header) empties one column's values, with Undo, in User import CSV and Account import CSV. Clear is on Base64 / URL, Diff and JSON, and Clear all is on the Graph batch builder, to match the other tools. Undo after Edit on a saved set or template now also leaves edit mode. The file name box is wider. The plus buttons use the same + everywhere, and the Entra group members download button just says Download. Backups include the Reference tables dropdown orders. In the Saviynt rule builder, in and not in boxes now suggest from your Reference tables too: it suggests for the item you are typing after the last comma and leaves out ones already in the list.",
+    "Reference tables page (Settings menu, or Find a tool): your own tables of Saviynt endpoints (endpoint name, key, system name, tags, note) and employee types (name and note only), plus tables you create yourself (+ New table) with your own columns, tags, Filter, Add and Import. Custom property labels are an option on a custom table. A table's own headings work as an import header, and skipped import rows are listed with the reason. Each table has a Dropdown order menu: as listed (drag rows by the grip, or Alt+↑/↓ on it) or A–Z. Sorting a column, Tags included, only changes the view, and the dropdown keeps its own order. Sort by any column, filter endpoints by tag, hide the add bar once the list is built, import (paste comma or tab text) and search; click a name or key to copy. Endpoint names are suggested with their key in Account import CSV, a typed key finds its name, and Manage endpoints… opens the table. Custom property labels show next to customproperty65 and similar in column suggestions. Backups include them.",
+    "Saved items rows are the same in every tool: grip, expand arrow and name on one row, with Load (Insert for snippets), Edit, Copy and ✕. Double-click a name to rename it. Rows expand in place.",
+    "Edit on a template or column set loads it into the builder with an Editing bar: Update overwrites it, Save as new… keeps the original, Cancel leaves.",
+    "Account import CSV now matches User import CSV: file name and Download in the toolbar, Copy CSV in the output header, a Column fill panel with a dashed add box, and Checks as a badge in the Rows header.",
+    "Settings: rows with a title, description and On/Off switch.",
+    "User import CSV: new Column fill panel under the columns. Give a column a value and new rows start with it; Apply to rows fills the rows already there (optionally only empty cells). It replaces the old Fill column bar. Paste usernames into the username box in the same panel. Each box has an Insert menu: dates with d, m and y steps ({today+60d}, {today+2m}, {today-1y}), another column's value, a typed value such as {ticket} (asked for once, at the top), and your own saved items. Save... keeps the columns as a column set, or with Include fill values ticked as a template. Existing saved sets are unchanged.",
+    "Insert menu: a long text typed into New value is no longer cut off at 30 characters. It is kept, with a note that a name is a short word and a whole message belongs in Save this box as an item.",
+    "User import CSV layout: Column fill is its own panel and lists only columns that have a fill (add more from the dashed + Add a column to fill box, remove with ✕). Quick adds sit under the Add a column box. The Copy CSV button sits in the CSV output header, and the file name is joined to the Download button. Checks are a badge in the Rows header that opens by itself when there are warnings or problems. A Preview link replaces the long \"A new row gets\" line. The Insert menu shows four date chips (Today, +30d, +60d, +90d) and a custom date builder that is always open, with no sideways scroll. Snippets in the Insert menu only insert; edit or delete them in Saved items.",
+    "Side panels are all titled Saved items (no count), replacing My rules, My queries, My batches and My sets and templates. In User import CSV it has Templates, Column sets and My snippets sections. Saved fill items are now called snippets (Insert menu, side panel, Settings), and can be dragged into a new order like the sets.",
+    "Account import CSV: Save… stores the current column list, and the new Saved items panel lists those column sets to Load, Copy or delete. Backups include them.",
+    "Typed values (like {ticket}) are listed one per line in the Enter once box, each with the columns that use it.",
+    "A fill value that uses another column ({enddate}) is now held back, with a note, until that column has a fill value, the same as a typed value that is still empty.",
+    "Side panel: renamed to My sets and templates. The list has Templates, Column sets and My items headings, each with a count. A new My items section lists your saved fill items, and each item can be edited (name and text) there or with the pencil in the Insert menu.",
+    "Loading a set or template, or pressing Clear columns, empties the typed values (such as the ticket number) so an old value can't carry over.",
+    "Backups now keep the names of saved sets, which were being dropped, and include saved fill items.",
+    "The \"no row has a username\" warning stays quiet while rows hold only fill values. Long values in the rows grid get a wider column and a tooltip.",
+    "Pasting a header row (username,enddate,comments...) into the Add a column box adds each name as its own column. Only Saviynt attributes are added, each once, and names already in the table are skipped; anything not recognised is reported and left in the box."] },
+  { version: "1.1.3", date: "2026-12-15", items: [
+    "Settings: Clear all now sits under the Saved items rows (in red), instead of inside the Backup box."] },
+  { version: "1.1.2", date: "2026-12-15", items: [
+    "Column and attribute search is fixed. Typing customproperty65 (or just 65) now lists only customproperty65, not customproperty6 and 60-64. Matching ignores case, spaces and underscores, and the best match is highlighted so Enter adds it. Applies to User import CSV and the Saviynt and Entra rule builders. In the User import CSV column boxes, Esc clears what you typed."] },
+  { version: "1.1.1", date: "2026-12-14", items: [
+    "Account import CSV now matches a working Saviynt file: ENDPOINT NAME and CUSTOM PROPERTY1 headers, USER NAME optional, and entitlement type columns (Groups, Roles...) you name yourself. Any unrecognised header on import is kept as an entitlement type column."] },
+  { version: "1.1.0", date: "2026-12-14", items: [
+    "New tool: Account import CSV (Saviynt section). Builds the Upload Account file with USER NAME, ACCOUNT NAME, ENDPOINT, STATUS and the optional owner, operation, entitlement type and custom property columns, with checks and drop-downs for the values Saviynt accepts.",
+    "CSV downloads now have a File name box. Leave it blank to use the generated name; names you type are cleaned up and given .csv. Applies to User import CSV, Entra group members CSV and Account import CSV."] },
+  { version: "1.0.1", date: "2026-12-07", items: [
+    "Now works in Firefox: the toolbar button opens or focuses the toolkit tab there too.",
+    "Settings page no longer assigns markup with innerHTML (no change in behaviour)."] },
   { version: "1.0.0", date: "2026-12-03", items: [
     "First public release. Includes the Saviynt rule builder and user import CSV, Entra rule builders, Graph query and batch builders, decoders, time tools and list, diff and JSON utilities.",
     "Everything runs locally: no network access, no host permissions, nothing collected.",

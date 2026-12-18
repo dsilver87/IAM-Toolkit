@@ -116,3 +116,28 @@ dialog::backdrop { background: #000a; }
 .segmented button:hover:not(.on) { background: var(--hover); }
 .segmented button.on { background: var(--accent); color: var(--on-accent); }
 .compact .segmented button { height: calc(var(--btn-h-sm) - 2px); padding: 0 8px; font-size: var(--fs-sm); }
+
+/* Settings rows: title + description left, control right */
+.sform .srow2{display:flex;align-items:center;gap:16px;padding:9px 0;border-top:1px solid var(--border2)}
+.sform h4+.srow2{border-top:0}
+.sform .srow2 .st{text-align:left;align-items:flex-start;flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--text)}
+.sform .srow2 .st b{font-weight:500}
+.sform .srow2 .st .sub{margin:0}
+.sform .srow2 select{width:150px;margin:0;flex:none}
+.sform .seg{display:inline-flex;flex:none;border:1px solid var(--border2);border-radius:6px;overflow:hidden}
+.sform .seg button{border:0;background:none;color:var(--text2);font:inherit;font-size:12px;padding:5px 14px;cursor:pointer}
+.sform .seg button+button{border-left:1px solid var(--border2)}
+.sform .seg button:hover{background:var(--surface2)}
+.sform .seg button.on{background:var(--accent);color:var(--on-accent);font-weight:500}
+.reft th .sorth{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+.reft th .sorth:hover,.reft th .sorth.on{color:var(--accent-text)}
+.tagpill{border:1px solid var(--border2);border-radius:999px;background:none;color:var(--text2);font:inherit;font-size:11px;padding:1px 9px;margin:0 4px 0 0;cursor:pointer}
+.tagpill:hover{background:var(--accent-soft)}.tagpill.on{background:var(--accent-soft);color:var(--accent-text);border-color:var(--accent-line)}
+.fwrap{position:relative;display:inline-block}
+.fpop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:200px;max-height:260px;overflow:auto;background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px #0006}
+.fopt{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13px;color:var(--text);cursor:pointer}
+.btn.on{border-color:var(--accent-line);color:var(--accent-text);background:var(--accent-soft)}
+.refpill.add{border-style:dashed;color:var(--muted)}
+.bchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--border2);border-radius:999px;padding:1px 4px 1px 10px;font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--text)}
+.bchip button{border:0;background:none;color:var(--muted);cursor:pointer;font:inherit;padding:0 4px}
+.bchip button:hover{color:var(--danger-text)}

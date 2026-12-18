@@ -1,56 +1,103 @@
 // Settings form, shared by the pop-up in panel.html and the extension options page.
 // Styled like Runbook Recorder's Settings: section headings, full-width selects, Cancel / Save.
-const KINDS = [["saviynt", "Saviynt rules"], ["entra", "Entra user rules"], ["entra-device", "Entra device rules"], ["graph-query", "MS Graph queries"], ["graph-batch", "MS Graph batches"], ["saviynt-csv", "Saviynt CSV column sets"]];
+// Saved item types as Settings lists them: groups of [kinds, label, tool to open]. Each group opens out to its types.
+const SAVED_GROUPS = [
+  ["Saviynt", [[["saviynt"], "Saviynt rules", "saviynt-saviynt-rule-builder"], [["saviynt-csv"], "Saviynt CSV sets and templates", "saviynt-user-import-csv"], [["account-csv"], "Account import column sets", "saviynt-account-import-csv"], [["analytics"], "Analytics queries", "saviynt-analytics-builder"], [["fill-item"], "Snippets", null]]],
+  ["Microsoft", [[["entra"], "Entra user rules", "microsoft-entra-user-rule-builder"], [["entra-device"], "Entra device rules", "microsoft-entra-device-rule-builder"], [["graph-query"], "MS Graph queries", "microsoft-graph-query-builder"], [["graph-batch"], "MS Graph batches", "microsoft-graph-batch-builder"]]],
+  ["Reference tables", [[["ref-endpoint"], "Endpoints", "reference"], [["ref-employeetype"], "Employee types", "reference"], [["ref-customprop"], "Custom properties", "reference"], [["ref-extattr"], "Extension attributes", "reference"], [["ref-ctable", "ref-crow"], "Your own tables and their values", "reference"]]],
+];
 import { buildBackup, parseBackup, mergeSaved } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
 const TEMPLATE = `
   <section class="grp">
     <h4>Appearance</h4>
-    <label class="fld">Theme
-      <select id="setTheme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select>
-    </label>
+    <div class="srow2"><div class="st"><b>Theme</b><span class="sub">Follow the system, or pick light or dark.</span></div>
+      <select id="setTheme" aria-label="Theme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="srow2"><div class="st"><b>Accent colour</b><span class="sub">Buttons, highlights, the logo and the toolbar icon.</span></div>
+      <div class="swatches" data-swatches role="radiogroup" aria-label="Accent colour"></div></div>
   </section>
   <section class="grp">
     <h4>Side panel</h4>
-    <label class="line" style="gap:8px"><input type="checkbox" id="setExamples" checked> Show examples in the side panel</label>
+    <div class="srow2"><div class="st"><b>Show examples in the side panel</b><span class="sub">Example rules and snippets beside each builder.</span></div>
+      <input type="checkbox" id="setExamples" checked hidden>
+      <div class="seg" role="radiogroup" aria-label="Show examples in the side panel" data-seg="setExamples"><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
   </section>
   <section class="grp">
-    <h4>Saved items</h4>
+    <h4>Saved items <span class="n" data-saved-total>0</span></h4>
     <div data-saved-list></div>
+    <div class="clearall"><span class="sub">Clear all removes every saved item.</span><button type="button" class="btn danger" data-clear>Clear all</button></div>
   </section>
   <section class="grp">
     <h4>Backup</h4>
     <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
-    <p class="sub" data-bkmsg>Backup covers saved items and the theme. Saved items live only in this browser profile.</p>
-    <div class="line"><button type="button" class="btn" data-clear>Clear all saved items</button></div>
+    <p class="sub" data-bkmsg>Backup covers saved items, Reference tables dropdown orders, the theme and the accent colour. Saved items live only in this browser profile.</p>
   </section>
   <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div>`;
 
 export async function renderSettings(root, { onDone } = {}) {
   root.classList.add("sform");
-  root.innerHTML = TEMPLATE;
+  root.replaceChildren(...new DOMParser().parseFromString(TEMPLATE, "text/html").body.childNodes); // static markup, no user data
   const $ = (s) => root.querySelector(s);
+  // On/Off segmented switches drive a hidden checkbox, so the rest of the form reads one value as before.
+  const paintSegs = () => root.querySelectorAll("[data-seg]").forEach((g) => { const on = $("#" + g.dataset.seg).checked; g.querySelectorAll("button").forEach((b) => { const sel = (b.dataset.v === "1") === on; b.classList.toggle("on", sel); b.setAttribute("aria-checked", String(sel)); }); });
+  root.querySelectorAll("[data-seg] button").forEach((b) => b.addEventListener("click", () => { $("#" + b.closest("[data-seg]").dataset.seg).checked = b.dataset.v === "1"; paintSegs(); }));
+  paintSegs();
 
+  const openGroups = new Set(); // which groups are expanded; kept across redraws
+  const mkClear = (label, kinds, n) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Clear"; b.setAttribute("aria-label", `Clear ${label}`); b.disabled = n === 0;
+    b.addEventListener("click", async () => {
+      if (!confirm(`Delete the ${n} saved ${n === 1 ? "item" : "items"} in "${label}"? This can't be undone.`)) return;
+      await chrome.storage.local.set({ savedRules: (await load()).filter((x) => !kinds.includes(x.kind)) }); refreshSaved();
+    });
+    return b;
+  };
   async function refreshSaved() {
-    const all = await load(), box = $("[data-saved-list]");
-    box.replaceChildren(...KINDS.map(([kind, label]) => {
-      const n = all.filter((s) => s.kind === kind).length;
-      const row = document.createElement("div"); row.className = "srow2";
-      const t = document.createElement("span"); t.textContent = label;
-      const c = document.createElement("span"); c.className = "n"; c.textContent = String(n);
-      const b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = "Clear"; b.disabled = n === 0;
-      b.addEventListener("click", async () => {
-        if (!confirm(`Delete ${n} saved ${label.toLowerCase()}?`)) return;
-        await chrome.storage.local.set({ savedRules: (await load()).filter((s) => s.kind !== kind) }); refreshSaved();
-      });
-      row.append(t, c, b); return row;
-    }));
+    const all = await load(), box = $("[data-saved-list]"), kids = [];
+    for (const [title, rows] of SAVED_GROUPS) {
+      const types = rows.map(([kinds, label, tool]) => ({ kinds, label, tool, n: all.filter((x) => kinds.includes(x.kind)).length })), allKinds = types.flatMap((r) => r.kinds), total = types.reduce((a, r) => a + r.n, 0), isOpen = openGroups.has(title);
+      const g = document.createElement("div"); g.className = "srow2 sgrp";
+      const tg = document.createElement("button"); tg.type = "button"; tg.className = "sgt"; tg.setAttribute("aria-expanded", String(isOpen));
+      const ch = document.createElement("span"); ch.className = "chev"; ch.setAttribute("aria-hidden", "true"); ch.textContent = isOpen ? "▾" : "▸";
+      const tl = document.createElement("span"); tl.className = "sgl"; tl.textContent = title;
+      tg.append(ch, tl); tg.addEventListener("click", () => { isOpen ? openGroups.delete(title) : openGroups.add(title); refreshSaved(); });
+      const c = document.createElement("span"); c.className = "n"; c.textContent = String(total);
+      g.append(tg, c, mkClear(title, allKinds, total)); kids.push(g);
+      if (!isOpen) continue;
+      const sub = document.createElement("div"); sub.className = "ssub";
+      for (const r of types) {
+        const row = document.createElement("div"); row.className = "srow2 stype";
+        const t = document.createElement("span"); t.textContent = r.label;
+        const cn = document.createElement("span"); cn.className = "n"; cn.textContent = String(r.n);
+        row.append(t, cn);
+        if (onDone && r.tool) { const o = document.createElement("button"); o.type = "button"; o.className = "linkbtn"; o.textContent = "Open"; o.setAttribute("aria-label", `Open ${r.label}`); o.addEventListener("click", () => { onDone(false); location.hash = r.tool; }); row.append(o); }
+        else if (onDone) { const gs = document.createElement("span"); gs.className = "oslot"; gs.textContent = "Open"; gs.setAttribute("aria-hidden", "true"); row.append(gs); }
+        row.append(mkClear(r.label, r.kinds, r.n)); sub.append(row);
+      }
+      kids.push(sub);
+    }
+    box.replaceChildren(...kids);
+    $("[data-saved-total]").textContent = String(all.length);
     $("[data-clear]").disabled = all.length === 0;
   }
 
   $("#setTheme").value = localStorage.getItem("theme") || "system";
-  chrome.storage.local.get("showExamples").then((r) => { $("#setExamples").checked = r.showExamples !== false; }).catch(() => {});
+  // Accent colour: pick a preset or your own; it previews at once, and Save keeps it (Cancel puts the saved one back).
+  const T = window.IAMTheme; let accent = T ? T.stored() : null; const savedAccent = accent;
+  function drawSwatches() {
+    const box = $("[data-swatches]"); if (!T || !box) return;
+    const same = (a, b) => (a || "") === (b || ""), isPreset = T.PRESETS.some((p) => same(p[1], accent));
+    const pick = (hex) => { accent = hex; T.applyAccent(hex); drawSwatches(); };
+    const mk = (name, hex) => { const b = document.createElement("button"); b.type = "button"; b.className = "sw" + (same(hex, accent) ? " on" : ""); b.title = name; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(same(hex, accent))); b.setAttribute("aria-label", name);
+      b.style.setProperty("--sw", hex || "#00d5ff"); b.addEventListener("click", () => pick(hex)); return b; };
+    const custom = document.createElement("label"); custom.className = "sw custom" + (!isPreset && accent ? " on" : ""); custom.title = "Custom colour"; if (!isPreset && accent) custom.style.setProperty("--sw", accent);
+    const ci = document.createElement("input"); ci.type = "color"; ci.value = accent || "#00d5ff"; ci.setAttribute("aria-label", "Custom accent colour"); ci.addEventListener("input", () => { accent = T.cleanAccent(ci.value); T.applyAccent(accent); custom.style.setProperty("--sw", accent); custom.classList.add("on"); box.querySelectorAll(".sw:not(.custom)").forEach((x) => { x.classList.remove("on"); x.setAttribute("aria-checked", "false"); }); });
+    custom.append(ci);
+    box.replaceChildren(...T.PRESETS.map(([n, h]) => mk(n, h)), custom);
+  }
+  drawSwatches();
+  chrome.storage.local.get("showExamples").then((r) => { $("#setExamples").checked = r.showExamples !== false; paintSegs(); }).catch(() => {});
 
   $("[data-clear]").addEventListener("click", async () => {
     if (!confirm("Delete ALL saved items?")) return;
@@ -58,7 +105,7 @@ export async function renderSettings(root, { onDone } = {}) {
   });
   const msg = (t) => { $("[data-bkmsg]").textContent = t; };
   $("[data-export]").addEventListener("click", async () => {
-    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme") }, chrome.runtime.getManifest().version);
+    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), accent: window.IAMTheme ? window.IAMTheme.stored() : null, refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     a.download = `iam-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); msg("Backup downloaded.");
   });
@@ -69,13 +116,16 @@ export async function renderSettings(root, { onDone } = {}) {
     if (!r.ok) { msg(r.error); return; }
     const m = mergeSaved(await load(), r.savedRules);
     await chrome.storage.local.set({ savedRules: m.list });
+    if (r.settings.refOrder) { try { const cur = (await chrome.storage.local.get("refOrder")).refOrder || {}; await chrome.storage.local.set({ refOrder: { ...cur, ...r.settings.refOrder } }); } catch {} }
     if (r.settings.theme) { localStorage.setItem("theme", r.settings.theme); document.documentElement.setAttribute("data-theme", r.settings.theme); $("#setTheme").value = r.settings.theme; }
+    if (r.settings.accent && T) { accent = r.settings.accent; T.setAccent(accent); drawSwatches(); }
     msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();
   });
-  $("[data-cancel]").addEventListener("click", () => onDone ? onDone(false) : renderSettings(root));
+  $("[data-cancel]").addEventListener("click", () => { if (T && !((accent || "") === (savedAccent || ""))) T.applyAccent(savedAccent); return onDone ? onDone(false) : renderSettings(root); });
   $("[data-save]").addEventListener("click", async () => {
     const theme = $("#setTheme").value;
+    if (T) T.setAccent(accent);
     try { await chrome.storage.local.set({ showExamples: $("#setExamples").checked }); } catch {}
     if (theme === "system") { localStorage.removeItem("theme"); document.documentElement.removeAttribute("data-theme"); }
     else { localStorage.setItem("theme", theme); document.documentElement.setAttribute("data-theme", theme); }

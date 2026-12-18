@@ -1,3 +1,5 @@
+import { attachSuggest } from "./suggest.js";
+import { attrLabel } from "./reference.js";
 import { createDraft } from "./lib/drafts.js";
 import { reorderBy } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow, groupHandle, dropZone } from "./reorder.js";
@@ -150,8 +152,8 @@ export function createBuilder(cfg) {
           h("input", { type: "checkbox", class: "pick", title: "Tick adjacent rows, then press Group selected", checked: picked.has(row.id),
             onchange: (e) => { e.target.checked ? picked.add(row.id) : picked.delete(row.id); card.classList.toggle("picked", e.target.checked); refreshTools(); } }),
           showJoiner ? mixFlag(select(cfg.joiners, row.joiner, (v) => setJoiner(row.id, v), "joiner"), row.id) : h("span", { style: "width:64px" }),
-          clearable(h("input", { class: "grow mono", list: cfg.attrListId, value: row.attr, spellcheck: "false",
-            oninput: (e) => ctx.update({ attr: e.target.value }), onchange: () => renderRows() })),
+          clearable(attachSuggest(showAllOptions(h("input", { class: "grow mono", value: row.attr, spellcheck: "false",
+            oninput: (e) => ctx.update({ attr: e.target.value }), onchange: () => renderRows() })), () => (cfg.attrs && cfg.attrs.length ? cfg.attrs : [...(document.getElementById(cfg.attrListId)?.options || [])].map((o) => o.value)), { hint: attrLabel })),
           ...(cfg.rowExtras ? cfg.rowExtras(row, ctx, h, select) : [])),
         (() => { const f = cfg.renderFields(row, ctx, h, select); f.classList.add("fields"); return f; })(),
         L.badCloseRows.has(i) ? h("div", { class: "err" }, "Extra ) here — there is no matching ( before this row.") : null,
@@ -159,7 +161,7 @@ export function createBuilder(cfg) {
           stepper("(", row.groupOpen, (v) => ctx.update({ groupOpen: v }, true)),
           stepper(")", row.groupClose, (v) => ctx.update({ groupClose: v }, true))) : null,
         h("div", { class: "line racts" }, h("span", { class: "spacer" }), ...stepBtns(String(row.id), { row: row.id }),
-          h("button", { class: "btn ic", title: "Insert below", onclick: () => insertAfter(row.id) }, "＋"),
+          h("button", { class: "btn ic", title: "Insert below", onclick: () => insertAfter(row.id) }, "+"),
           h("button", { class: "btn ic", title: "Delete", onclick: () => remove(row.id) }, "✕")));
       if (L.balanced) {
         card.querySelector(".line").prepend(groupHandle(card, { scope: cfg.id, src: { row: row.id } }));
@@ -261,12 +263,12 @@ export function createBuilder(cfg) {
   const savedList = cfg.embed ? null : createSavedList(cfg.id, "Saved rules", (text) => { importTa.value = text; importBox.style.display = "block"; doImport(); });
 
   const status = createStatus();
-  const copyBtn = copyButton(status, () => generated(), { title: "Copy the generated rule" });
+  const copyStatus = createStatus(), copyBtn = copyButton(copyStatus, () => generated(), { title: "Copy the generated rule" });
   const saveBtn = h("button", { class: "btn", onclick: () => { const g = generated(); if (!g) return; savedList.save(g); status.show("Saved", { kind: "neu", ttl: 2000 }); } }, "Save");
 
   const condPanel = h("div", { class: "panel" },
       h("div", { class: "head" }, h("span", { class: "label" }, cfg.title), h("span", { class: "spacer" }),
-        h("button", { class: "btn", onclick: () => { snap(); rows = [...rows, cfg.newRow()]; renderRows(); } }, "＋ Add condition")),
+        h("button", { class: "btn", onclick: () => { snap(); rows = [...rows, cfg.newRow()]; renderRows(); } }, "+ Add condition")),
       toolsEl, rowsEl, warnEl);
   root.getRows = () => rows;
   root.setRows = (r) => { snap(); rows = r; renderRows(); };
@@ -277,21 +279,20 @@ export function createBuilder(cfg) {
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" },
     h("button", { class: "btn", onclick: () => (importBox.style.display = importBox.style.display === "none" ? "block" : "none") }, "Import existing rule…"),
     h("button", { class: "btn", title: "Remove every condition (Undo brings them back)", onclick: () => { if (!rows.length) return; snap(); rows = []; picked.clear(); renderRows(); } }, "Clear all"),
-    undoer.el, status.el, h("span", { class: "spacer" }), saveBtn, copyBtn);
+    undoer.el, status.el, h("span", { class: "spacer" }), saveBtn);
 
   root.append(
-    h("datalist", { id: cfg.attrListId }, cfg.attrs.map((a) => h("option", { value: a }))),
     importBox,
     condPanel,
     h("div", { class: "panel" },
-      h("div", { class: "head" }, h("span", { class: "label" }, cfg.outputLabel), h("span", { class: "spacer" }), countEl),
+      h("div", { class: "head" }, h("span", { class: "label" }, cfg.outputLabel), h("span", { class: "spacer" }), countEl, copyStatus.el, copyBtn),
       outEl),
     h("div", { class: "muted" }, cfg.footer));
   }
   altArrowMove(rowsEl, (rid, d) => step(rid, d, null));
   undoer.keys(root);
   renderRows();
-  if (savedList) root.rail = { label: "My rules", saved: [savedList.el], saveCopy: (t, n) => savedList.save(t, n),
+  if (savedList) root.rail = { label: "Saved items", saved: [savedList.el], saveCopy: (t, n) => savedList.save(t, n),
     snippets: (cfg.snippets || []).map((s) => ({ name: s.name, text: assembleWithGroups(s.rows.map((r) => cfg.newRow(r)), cfg.build, cfg.needsWrap), load: () => root.setRows(s.rows.map((r) => cfg.newRow(r))) })) };
   return root;
 }
