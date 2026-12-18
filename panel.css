@@ -1,7 +1,7 @@
 @import url("shared.css");
-:root{--g0:#f5b942;--g1:#c792ea;--g2:#7ee787;--g3:#ff7eb6;--page:var(--bg);--panel:var(--surface);--inset:var(--bg);--bd:var(--border);--bd2:var(--border2);--muted2:var(--text2);--acc:var(--accent);--acc-t:var(--accent-text);--chip:var(--surface2);--shadow:#000a;--j-key:#38bdf8;--j-str:#4ade80;--j-num:#22d3ee;--j-kw:#c084fc}
-:root[data-theme="light"]{--g0:#b45309;--g1:#7e22ce;--g2:#15803d;--g3:#be185d;--inset:var(--surface2);--shadow:#0003;--j-key:#0369a1;--j-str:#15803d;--j-num:#0e7490;--j-kw:#7e22ce}
-@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--g0:#b45309;--g1:#7e22ce;--g2:#15803d;--g3:#be185d;--inset:var(--surface2);--shadow:#0003;--j-key:#0369a1;--j-str:#15803d;--j-num:#0e7490;--j-kw:#7e22ce}}
+:root{--g0:#f5b942;--g1:#c792ea;--g2:#7ee787;--g3:#ff7eb6;--page:var(--bg);--panel:var(--surface);--inset:var(--bg);--bd:var(--border);--bd2:var(--border2);--muted2:var(--text2);--acc:var(--accent);--acc-t:var(--accent-text);--chip:var(--surface2);--shadow:#000a;--j-key:#9cdcfe;--j-str:#ce9178;--j-num:#b5cea8;--j-kw:#569cd6}
+:root[data-theme="light"]{--g0:#b45309;--g1:#7e22ce;--g2:#15803d;--g3:#be185d;--inset:var(--surface2);--shadow:#0003;--j-key:#0451a5;--j-str:#a31515;--j-num:#098658;--j-kw:#0000ff}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]){--g0:#b45309;--g1:#7e22ce;--g2:#15803d;--g3:#be185d;--inset:var(--surface2);--shadow:#0003;--j-key:#0451a5;--j-str:#a31515;--j-num:#098658;--j-kw:#0000ff}}
 *{box-sizing:border-box}
 html{scrollbar-gutter:stable}
 body{margin:0;background:var(--page);color:var(--text);font:13px system-ui,sans-serif}
@@ -564,3 +564,15 @@ button.btn.danger:disabled{color:var(--muted);border-color:var(--border)}
 .sqlout .k{color:var(--sql-kw)}.sqlout .s{color:var(--sql-str)}.sqlout .n{color:var(--sql-num)}.sqlout .f{color:var(--sql-fn)}.sqlout .al{color:var(--tc)}
 
 button[hidden],.btn[hidden]{display:none!important}
+
+/* accent colour swatches in Settings */
+.swatches{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.swatches .sw{width:22px;height:22px;border-radius:50%;border:2px solid transparent;background:var(--sw,#00d5ff);padding:0;cursor:pointer;position:relative;box-shadow:inset 0 0 0 1px #0003}
+.swatches .sw.on{border-color:var(--text);box-shadow:0 0 0 2px var(--surface) inset}
+.swatches .sw.custom{background:conic-gradient(#f43f5e,#f59e0b,#22c55e,#06b6d4,#8b5cf6,#f43f5e)}
+.swatches .sw.custom.on{background:var(--sw)}
+.swatches .sw.custom input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;padding:0;border:0}
+
+/* CSV output: one colour per column (the same palette as the table colours), bold header, muted commas */
+.csvc0{color:var(--t-u)}.csvc1{color:var(--t-a)}.csvc2{color:var(--t-e)}.csvc3{color:var(--t-ae)}.csvc4{color:var(--t-ev)}.csvc5{color:var(--t-m)}.csvc6{color:var(--t-ss)}.csvc7{color:var(--t-et)}
+.csvh{font-weight:700}.csvp{color:var(--muted)}

@@ -14,6 +14,8 @@ const TEMPLATE = `
     <h4>Appearance</h4>
     <div class="srow2"><div class="st"><b>Theme</b><span class="sub">Follow the system, or pick light or dark.</span></div>
       <select id="setTheme" aria-label="Theme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="srow2"><div class="st"><b>Accent colour</b><span class="sub">Buttons, highlights, the logo and the toolbar icon.</span></div>
+      <div class="swatches" data-swatches role="radiogroup" aria-label="Accent colour"></div></div>
   </section>
   <section class="grp">
     <h4>Side panel</h4>
@@ -29,7 +31,7 @@ const TEMPLATE = `
   <section class="grp">
     <h4>Backup</h4>
     <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
-    <p class="sub" data-bkmsg>Backup covers saved items, Reference tables dropdown orders and the theme. Saved items live only in this browser profile.</p>
+    <p class="sub" data-bkmsg>Backup covers saved items, Reference tables dropdown orders, the theme and the accent colour. Saved items live only in this browser profile.</p>
   </section>
   <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div>`;
 
@@ -81,6 +83,20 @@ export async function renderSettings(root, { onDone } = {}) {
   }
 
   $("#setTheme").value = localStorage.getItem("theme") || "system";
+  // Accent colour: pick a preset or your own; it previews at once, and Save keeps it (Cancel puts the saved one back).
+  const T = window.IAMTheme; let accent = T ? T.stored() : null; const savedAccent = accent;
+  function drawSwatches() {
+    const box = $("[data-swatches]"); if (!T || !box) return;
+    const same = (a, b) => (a || "") === (b || ""), isPreset = T.PRESETS.some((p) => same(p[1], accent));
+    const pick = (hex) => { accent = hex; T.applyAccent(hex); drawSwatches(); };
+    const mk = (name, hex) => { const b = document.createElement("button"); b.type = "button"; b.className = "sw" + (same(hex, accent) ? " on" : ""); b.title = name; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(same(hex, accent))); b.setAttribute("aria-label", name);
+      b.style.setProperty("--sw", hex || "#00d5ff"); b.addEventListener("click", () => pick(hex)); return b; };
+    const custom = document.createElement("label"); custom.className = "sw custom" + (!isPreset && accent ? " on" : ""); custom.title = "Custom colour"; if (!isPreset && accent) custom.style.setProperty("--sw", accent);
+    const ci = document.createElement("input"); ci.type = "color"; ci.value = accent || "#00d5ff"; ci.setAttribute("aria-label", "Custom accent colour"); ci.addEventListener("input", () => { accent = T.cleanAccent(ci.value); T.applyAccent(accent); custom.style.setProperty("--sw", accent); custom.classList.add("on"); box.querySelectorAll(".sw:not(.custom)").forEach((x) => { x.classList.remove("on"); x.setAttribute("aria-checked", "false"); }); });
+    custom.append(ci);
+    box.replaceChildren(...T.PRESETS.map(([n, h]) => mk(n, h)), custom);
+  }
+  drawSwatches();
   chrome.storage.local.get("showExamples").then((r) => { $("#setExamples").checked = r.showExamples !== false; paintSegs(); }).catch(() => {});
 
   $("[data-clear]").addEventListener("click", async () => {
@@ -89,7 +105,7 @@ export async function renderSettings(root, { onDone } = {}) {
   });
   const msg = (t) => { $("[data-bkmsg]").textContent = t; };
   $("[data-export]").addEventListener("click", async () => {
-    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
+    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), accent: window.IAMTheme ? window.IAMTheme.stored() : null, refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     a.download = `iam-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); msg("Backup downloaded.");
   });
@@ -102,12 +118,14 @@ export async function renderSettings(root, { onDone } = {}) {
     await chrome.storage.local.set({ savedRules: m.list });
     if (r.settings.refOrder) { try { const cur = (await chrome.storage.local.get("refOrder")).refOrder || {}; await chrome.storage.local.set({ refOrder: { ...cur, ...r.settings.refOrder } }); } catch {} }
     if (r.settings.theme) { localStorage.setItem("theme", r.settings.theme); document.documentElement.setAttribute("data-theme", r.settings.theme); $("#setTheme").value = r.settings.theme; }
+    if (r.settings.accent && T) { accent = r.settings.accent; T.setAccent(accent); drawSwatches(); }
     msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();
   });
-  $("[data-cancel]").addEventListener("click", () => onDone ? onDone(false) : renderSettings(root));
+  $("[data-cancel]").addEventListener("click", () => { if (T && !((accent || "") === (savedAccent || ""))) T.applyAccent(savedAccent); return onDone ? onDone(false) : renderSettings(root); });
   $("[data-save]").addEventListener("click", async () => {
     const theme = $("#setTheme").value;
+    if (T) T.setAccent(accent);
     try { await chrome.storage.local.set({ showExamples: $("#setExamples").checked }); } catch {}
     if (theme === "system") { localStorage.removeItem("theme"); document.documentElement.removeAttribute("data-theme"); }
     else { localStorage.setItem("theme", theme); document.documentElement.setAttribute("data-theme", theme); }

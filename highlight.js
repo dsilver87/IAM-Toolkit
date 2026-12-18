@@ -14,3 +14,21 @@ export function highlightJson(json) {
   }
   out.push(json.slice(last)); return out;
 }
+
+// CSV in the style of the Rainbow CSV editor extension: each column has its own colour, the header row is bold, the commas are muted, and a trailing "… (N rows in total)" note is dimmed.
+export function highlightCsv(text, headerRows = 1) {
+  const out = [];
+  String(text).split("\n").forEach((line, li, all) => {
+    if (li) out.push("\n");
+    const cr = line.endsWith("\r") ? "\r" : "", body = cr ? line.slice(0, -1) : line;
+    if (body.startsWith("…")) { out.push(h("span", { class: "csvp" }, body)); return; }
+    const re = /("(?:[^"]|"")*"|[^,]*)(,|$)/g; let m, k = 0, pos = 0;
+    while (pos <= body.length && (m = re.exec(body)) && (m[0] !== "" || pos < body.length)) {
+      if (m[1] !== "") out.push(h("span", { class: "csvc" + (k % 8) + (li < headerRows ? " csvh" : "") }, m[1]));
+      if (m[2]) out.push(h("span", { class: "csvp" }, ","));
+      k++; pos = re.lastIndex; if (!m[2]) break;
+    }
+    if (cr) out.push(cr);
+  });
+  return out;
+}

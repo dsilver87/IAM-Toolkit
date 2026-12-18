@@ -1,4 +1,5 @@
 import { h } from "./builder.js";
+import { highlightCsv } from "./highlight.js";
 import { createStatus } from "./status.js";
 import { fileNameField } from "./filenamefield.js";
 import { numberedFileNames } from "./lib/filename.js";
@@ -38,6 +39,8 @@ export function createGroupCsvView() {
     h("button", { class: "btn", onclick: () => { if (!text) return; undoSnap = { text, fileBase }; text = ""; fileBase = ""; area.value = ""; draw(); status.show("Cleared the list", { undo }); } }, "Clear"),
     status.el, h("span", { class: "spacer" }), copyBtn, dlBtn, fileInput);
 
+  // The first lines of a file for the preview: at most 40, with a note when there are more.
+  const previewOf = (f) => { const lines = buildCsv(f).split(/\r?\n/).filter((l, i, all) => l !== "" || i < all.length - 1); return lines.length > 41 ? lines.slice(0, 41).join("\n") + `\n… (${f.length} members in total)` : lines.join("\n"); };
   function draw() {
     [...modeSw.children].forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
     area.rows = rowsFor(text, 5, 14);
@@ -59,9 +62,10 @@ export function createGroupCsvView() {
     checkEl.replaceChildren(...lines);
     if (!n) { outEl.replaceChildren(h("span", { class: "label" }, "CSV output"), h("div", { class: "hint", style: "margin-top:4px" }, "Nothing to download yet.")); return; }
     outEl.replaceChildren(h("span", { class: "label" }, "CSV output"),
-      files.length === 1 ? h("textarea", { rows: rowsFor(buildCsv(files[0]), 3, 12), readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false" }, buildCsv(files[0]))
-        : h("div", {}, files.map((f, i) => h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "mono" }, names[i]), h("span", { class: "hint" }, `${f.length} member${f.length === 1 ? "" : "s"}`), h("span", { class: "spacer" }),
-          h("button", { class: "btn", onclick: () => download(names[i], buildCsv(f)) }, "Download")))),
+      files.length > 1 ? h("div", {}, files.map((f, i) => h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "mono" }, names[i]), h("span", { class: "hint" }, `${f.length} member${f.length === 1 ? "" : "s"}`), h("span", { class: "spacer" }),
+          h("button", { class: "btn", onclick: () => download(names[i], buildCsv(f)) }, "Download")))) : null,
+      files.length > 1 ? h("div", { class: "hint", style: "margin-top:8px" }, `Preview of ${names[0]} (file 1 of ${files.length})`) : null,
+      h("pre", { style: "margin-top:6px;max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, ...highlightCsv(previewOf(files[0]))),
       h("div", { class: "hint", style: "margin-top:6px" }, `Upload in the Entra admin center: Groups → All groups → the group → Members → Bulk operations → ${mode === "remove" ? "Remove members" : "Import members"}. Results are under Users → Bulk operation results.`));
   }
 
