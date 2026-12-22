@@ -704,11 +704,21 @@ async def main():
         check(await pg.locator("main .panel .head button.primary", has_text="Copy").count() == 1 and await pg.locator("#acts button", has_text="Copy").count() == 0, "Analytics: Copy sits by the SQL output")
         # accent colour: Settings swatches preview at once, recolour the logo, and Save keeps it
         await pg.locator("#cog").click(); await pg.locator("#mSettings").click(); await pg.wait_for_timeout(300)
-        await pg.locator(".swatches .sw[title=Orange]").click(); await pg.wait_for_timeout(500)
+        await pg.locator(".swatches .sw[title^=Orange]").click(); await pg.wait_for_timeout(500)
         check(await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()") == "#f59e0b", "Accent: picking a colour changes it straight away")
         check((await pg.locator(".brand img").get_attribute("src")).startswith("data:image/png"), "Accent: the logo is recoloured")
         await pg.locator("[data-save]").click(); await pg.wait_for_timeout(300)
         check(await pg.evaluate("localStorage.getItem('accent')") == "#f59e0b", "Accent: Save keeps it")
+        # section colour: the pairing goes with the accent, only section headings use it, and Cancel puts the saved one back
+        check(await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim()") == "#2f6fd0", "Section colour: Orange pairs with blue")
+        check(await pg.evaluate("(()=>{const i=document.createElement('i');i.style.color='var(--accent2-text)';document.body.append(i);const c=getComputedStyle(i).color;i.remove();return getComputedStyle(document.querySelector('#tools .sec')).color===c})()"), "Section colour: sidebar group titles use it")
+        await pg.locator("#cog").click(); await pg.locator("#mSettings").click(); await pg.wait_for_timeout(300)
+        await pg.locator("#accPanel summary").click(); await pg.locator("#accSecT").fill("#123456"); await pg.wait_for_timeout(100)
+        check(await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim()") == "#123456", "Section colour: typing a hex previews it")
+        await pg.locator("#accSecT").fill("#zzzzzz")
+        check("bad" in (await pg.locator("#accSecT").get_attribute("class") or ""), "Section colour: a bad hex is flagged")
+        await pg.locator("[data-cancel]").click(); await pg.wait_for_timeout(200)
+        check(await pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim()") == "#2f6fd0" and await pg.evaluate("localStorage.getItem('accent2')") is None, "Section colour: Cancel reverts the preview")
         # group CSV output preview with column colours and a file list when split
         await tool(pg, "Entra group members CSV"); await pg.wait_for_timeout(200)
         await pg.locator("textarea[aria-label=Members]").fill("\n".join(f"u{i}@example.edu.au" for i in range(1, 7))); await pg.wait_for_timeout(150)

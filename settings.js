@@ -6,7 +6,7 @@ const SAVED_GROUPS = [
   ["Microsoft", [[["entra"], "Entra user rules", "microsoft-entra-user-rule-builder"], [["entra-device"], "Entra device rules", "microsoft-entra-device-rule-builder"], [["graph-query"], "MS Graph queries", "microsoft-graph-query-builder"], [["graph-batch"], "MS Graph batches", "microsoft-graph-batch-builder"]]],
   ["Reference tables", [[["ref-endpoint"], "Endpoints", "reference"], [["ref-employeetype"], "Employee types", "reference"], [["ref-customprop"], "Custom properties", "reference"], [["ref-extattr"], "Extension attributes", "reference"], [["ref-ctable", "ref-crow"], "Your own tables and their values", "reference"]]],
 ];
-import { buildBackup, parseBackup, mergeSaved } from "./lib/backup.js";
+import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName, MAX_PAIRS } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
 const TEMPLATE = `
@@ -14,8 +14,28 @@ const TEMPLATE = `
     <h4>Appearance</h4>
     <div class="srow2"><div class="st"><b>Theme</b><span class="sub">Follow the system, or pick light or dark.</span></div>
       <select id="setTheme" aria-label="Theme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
-    <div class="srow2"><div class="st"><b>Accent colour</b><span class="sub">Buttons, highlights, the logo and the toolbar icon.</span></div>
+    <div class="srow2 accrow"><div class="st"><b>Accent colour</b><span class="sub">Buttons, highlights, the logo and the toolbar icon.</span></div>
       <div class="swatches" data-swatches role="radiogroup" aria-label="Accent colour"></div></div>
+    <details id="accPanel" class="accpanel">
+      <summary><span class="pairchip" id="accChip" aria-hidden="true"></span><span id="accSum">Section colour</span></summary>
+      <div class="accbody">
+        <p class="hint">The primary colour is for buttons, selection, the logo and the toolbar icon. The section colour is for the section headings in the sidebar and in Settings.</p>
+        <div class="accfields">
+          <label class="accfield"><span class="lab">Primary</span><span class="row"><input type="color" id="accPriC" aria-label="Primary colour"><input type="text" id="accPriT" maxlength="7" spellcheck="false" aria-label="Primary colour hex"></span></label>
+          <label class="accfield"><span class="lab">Section colour</span><span class="row"><input type="color" id="accSecC" aria-label="Section colour"><input type="text" id="accSecT" maxlength="7" spellcheck="false" aria-label="Section colour hex"></span></label>
+        </div>
+        <div class="accprev" aria-hidden="true">
+          <div class="mini"><div class="h1">Saviynt</div><div class="t on">Analytics builder</div><div class="t">Rule builder</div><div class="h1">Microsoft</div><div class="t">Graph query builder</div></div>
+          <div class="side"><span class="pbtn">Save</span></div>
+        </div>
+        <div class="accname">
+          <input type="text" id="accName" maxlength="24" placeholder="Name this pair to save it" aria-label="Name for this colour pair">
+          <button type="button" class="btn" id="accSave">Save as new</button>
+          <button type="button" class="btn danger" id="accDel" hidden>Delete</button>
+        </div>
+        <div class="accact"><button type="button" class="btn" id="accReset">Reset section colour</button><span class="hint" id="accNote"></span></div>
+      </div>
+    </details>
   </section>
   <section class="grp">
     <h4>Side panel</h4>
@@ -31,7 +51,7 @@ const TEMPLATE = `
   <section class="grp">
     <h4>Backup</h4>
     <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
-    <p class="sub" data-bkmsg>Backup covers saved items, Reference tables dropdown orders, the theme and the accent colour. Saved items live only in this browser profile.</p>
+    <p class="sub" data-bkmsg>Backup covers saved items, Reference tables dropdown orders, the theme, the accent and section colours and your saved colour pairs. Saved items live only in this browser profile.</p>
   </section>
   <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div>`;
 
@@ -83,20 +103,95 @@ export async function renderSettings(root, { onDone } = {}) {
   }
 
   $("#setTheme").value = localStorage.getItem("theme") || "system";
-  // Accent colour: pick a preset or your own; it previews at once, and Save keeps it (Cancel puts the saved one back).
-  const T = window.IAMTheme; let accent = T ? T.stored() : null; const savedAccent = accent;
+  // Accent colour: pick a preset pair or your own colours. It previews at once; Save keeps it and Cancel puts the saved one back.
+  // The section colour is used only for section headings; secPick null means the pairing that goes with the primary.
+  const T = window.IAMTheme;
+  let accentSaved = T ? T.stored() : null, secSaved = T ? T.stored2() : null, accentPick = accentSaved, secPick = secSaved;
+  let savedPairs = [], selPair = -1, pairsLoaded = false; // named pairs (up to 8); selPair is the one in use
+  const PAIR_NAMES = { Cyan: "violet", Blue: "pink", Violet: "teal", Pink: "teal", Red: "indigo", Orange: "blue", Green: "violet" };
+  const same = (a, b) => (a || "") === (b || "");
+  const pairIndex = () => savedPairs.findIndex((q) => same(q.p, accentPick) && same(q.s, secPick));
+  const nameTaken = (v, except = -1) => savedPairs.some((q, i) => i !== except && q.name.toLowerCase() === v.toLowerCase());
+  function applyAccentNow(redraw = true) {
+    if (selPair >= 0 && savedPairs[selPair]) Object.assign(savedPairs[selPair], { p: accentPick, s: secPick }); // edits update the pair in use
+    T.applyAccent(accentPick, secPick); if (redraw) drawSwatches(); syncAccPanel();
+  }
+  function syncAccPanel() {
+    if (!T || !$("#accPanel")) return;
+    const sec = secPick || T.pairFor(accentPick), pri = accentPick || "#00d5ff";
+    const set = (id, v) => { const el = $(id); if (el !== document.activeElement) el.value = v; el.classList.remove("bad"); };
+    set("#accPriC", pri); set("#accPriT", pri); set("#accSecC", sec); set("#accSecT", sec);
+    const chip = $("#accChip"); chip.style.setProperty("--pc1", pri); chip.style.setProperty("--pc2", sec);
+    const preset = T.PRESETS.find((x) => same(x[1], accentPick));
+    $("#accSum").textContent = secPick ? `Section colour: ${secPick}` : `Section colour: ${preset ? PAIR_NAMES[preset[0]] : sec} (automatic)`;
+    $("#accReset").disabled = !secPick;
+    const nm = $("#accName"), sel = selPair >= 0 ? savedPairs[selPair] : null, full = savedPairs.length >= MAX_PAIRS;
+    if (nm !== document.activeElement) nm.value = sel ? sel.name : (nm.value || "");
+    $("#accSave").hidden = !!sel; $("#accDel").hidden = !sel;
+    $("#accSave").disabled = !!sel || !cleanName(nm.value) || full || nameTaken(cleanName(nm.value));
+    $("#accNote").textContent = sel ? "Saved. Changes you make here update it." : full ? `You can save up to ${MAX_PAIRS} pairs. Delete one to add another.` : secPick ? "Your own section colour." : "Goes with the primary colour.";
+  }
   function drawSwatches() {
     const box = $("[data-swatches]"); if (!T || !box) return;
-    const same = (a, b) => (a || "") === (b || ""), isPreset = T.PRESETS.some((p) => same(p[1], accent));
-    const pick = (hex) => { accent = hex; T.applyAccent(hex); drawSwatches(); };
-    const mk = (name, hex) => { const b = document.createElement("button"); b.type = "button"; b.className = "sw" + (same(hex, accent) ? " on" : ""); b.title = name; b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(same(hex, accent))); b.setAttribute("aria-label", name);
-      b.style.setProperty("--sw", hex || "#00d5ff"); b.addEventListener("click", () => pick(hex)); return b; };
-    const custom = document.createElement("label"); custom.className = "sw custom" + (!isPreset && accent ? " on" : ""); custom.title = "Custom colour"; if (!isPreset && accent) custom.style.setProperty("--sw", accent);
-    const ci = document.createElement("input"); ci.type = "color"; ci.value = accent || "#00d5ff"; ci.setAttribute("aria-label", "Custom accent colour"); ci.addEventListener("input", () => { accent = T.cleanAccent(ci.value); T.applyAccent(accent); custom.style.setProperty("--sw", accent); custom.classList.add("on"); box.querySelectorAll(".sw:not(.custom)").forEach((x) => { x.classList.remove("on"); x.setAttribute("aria-checked", "false"); }); });
+    const isPreset = T.PRESETS.some((p) => same(p[1], accentPick));
+    const pick = (hex) => { selPair = -1; accentPick = hex; secPick = null; applyAccentNow(); };
+    const swatch = (title, label, on, p, s, onclick) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "sw" + (on ? " on" : ""); b.title = title;
+      b.setAttribute("role", "radio"); b.setAttribute("aria-checked", String(on)); b.setAttribute("aria-label", label);
+      b.style.setProperty("--sw", p || "#00d5ff"); b.style.setProperty("--sw2", s || T.pairFor(p)); b.addEventListener("click", onclick); return b;
+    };
+    const mk = ([name, hex]) => swatch(`${name}, with ${PAIR_NAMES[name]} section headings`, `${name}, with ${PAIR_NAMES[name]} section headings`, same(hex, accentPick) && selPair < 0, hex, null, () => pick(hex));
+    const mkSaved = (q, i) => swatch(q.name, `${q.name}, saved colour pair`, i === selPair, q.p, q.s, () => { selPair = i; accentPick = q.p; secPick = q.s; applyAccentNow(); $("#accPanel").open = true; });
+    const custom = document.createElement("label"); custom.className = "sw custom" + (selPair < 0 && !isPreset && accentPick ? " on" : ""); custom.title = "Custom colour"; if (!isPreset && accentPick) custom.style.setProperty("--sw", accentPick);
+    const ci = document.createElement("input"); ci.type = "color"; ci.value = accentPick || "#00d5ff"; ci.setAttribute("aria-label", "Custom accent colour");
+    ci.addEventListener("input", () => { // no redraw here, so the colour picker stays open
+      selPair = -1; accentPick = T.cleanAccent(ci.value); applyAccentNow(false);
+      custom.style.setProperty("--sw", accentPick); custom.classList.add("on");
+      box.querySelectorAll(".sw:not(.custom)").forEach((x) => { x.classList.remove("on"); x.setAttribute("aria-checked", "false"); });
+    });
     custom.append(ci);
-    box.replaceChildren(...T.PRESETS.map(([n, h]) => mk(n, h)), custom);
+    const add = document.createElement("button"); add.type = "button"; add.className = "sw add"; add.textContent = "+"; add.disabled = savedPairs.length >= MAX_PAIRS;
+    add.title = add.disabled ? `You can save up to ${MAX_PAIRS} pairs` : "Save this colour pair with a name"; add.setAttribute("aria-label", "Save this colour pair with a name");
+    add.addEventListener("click", () => { selPair = -1; $("#accPanel").open = true; $("#accName").value = ""; drawSwatches(); syncAccPanel(); $("#accName").focus(); });
+    box.replaceChildren(...T.PRESETS.map(mk), ...savedPairs.map(mkSaved), custom, add);
   }
-  drawSwatches();
+  // The primary / section colour panel: colour boxes and hex fields both work; a bad hex is flagged and ignored.
+  function wireAccPanel() {
+    if (!T || !$("#accPanel")) return;
+    const bind = (colorId, textId, apply) => {
+      $(colorId).addEventListener("input", () => apply(T.cleanAccent($(colorId).value)));
+      $(textId).addEventListener("input", () => {
+        const raw = $(textId).value, v = T.cleanAccent(raw.startsWith("#") ? raw : "#" + raw);
+        if (raw.length < 4) { $(textId).classList.remove("bad"); return; }
+        if (!v) { $(textId).classList.add("bad"); return; }
+        apply(v);
+      });
+      $(textId).addEventListener("blur", syncAccPanel);
+    };
+    bind("#accPriC", "#accPriT", (v) => { accentPick = v; applyAccentNow(); }); // a section colour you chose is kept when the primary changes
+    bind("#accSecC", "#accSecT", (v) => { secPick = v; applyAccentNow(); });
+    $("#accReset").addEventListener("click", () => { secPick = null; applyAccentNow(); });
+    $("#accName").addEventListener("input", () => {
+      const v = cleanName($("#accName").value);
+      if (selPair >= 0 && savedPairs[selPair]) { // renaming the pair in use
+        const clash = nameTaken(v, selPair);
+        if (v && !clash) { savedPairs[selPair].name = v; drawSwatches(); }
+        $("#accName").classList.toggle("bad", !v || clash);
+      } else { $("#accName").classList.toggle("bad", !!v && nameTaken(v)); syncAccPanel(); }
+    });
+    $("#accName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("#accSave").click(); } });
+    $("#accSave").addEventListener("click", () => {
+      const v = cleanName($("#accName").value);
+      if (!v || savedPairs.length >= MAX_PAIRS || nameTaken(v)) return;
+      savedPairs.push({ name: v, p: accentPick, s: secPick }); selPair = savedPairs.length - 1; drawSwatches(); syncAccPanel();
+    });
+    $("#accDel").addEventListener("click", () => { // deleting the pair in use goes back to the default cyan
+      if (selPair < 0) return;
+      savedPairs.splice(selPair, 1); selPair = -1; accentPick = null; secPick = null; $("#accName").value = ""; applyAccentNow();
+    });
+  }
+  wireAccPanel(); drawSwatches(); syncAccPanel();
+  chrome.storage.local.get("accentPairs").then((r) => { savedPairs = cleanPairs(r.accentPairs); pairsLoaded = true; selPair = pairIndex(); drawSwatches(); syncAccPanel(); }).catch(() => {});
   chrome.storage.local.get("showExamples").then((r) => { $("#setExamples").checked = r.showExamples !== false; paintSegs(); }).catch(() => {});
 
   $("[data-clear]").addEventListener("click", async () => {
@@ -105,7 +200,7 @@ export async function renderSettings(root, { onDone } = {}) {
   });
   const msg = (t) => { $("[data-bkmsg]").textContent = t; };
   $("[data-export]").addEventListener("click", async () => {
-    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), accent: window.IAMTheme ? window.IAMTheme.stored() : null, refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
+    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), accent: T ? T.stored() : null, accent2: T ? T.stored2() : null, accentPairs: cleanPairs((await chrome.storage.local.get("accentPairs")).accentPairs), refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     a.download = `iam-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); msg("Backup downloaded.");
   });
@@ -118,14 +213,18 @@ export async function renderSettings(root, { onDone } = {}) {
     await chrome.storage.local.set({ savedRules: m.list });
     if (r.settings.refOrder) { try { const cur = (await chrome.storage.local.get("refOrder")).refOrder || {}; await chrome.storage.local.set({ refOrder: { ...cur, ...r.settings.refOrder } }); } catch {} }
     if (r.settings.theme) { localStorage.setItem("theme", r.settings.theme); document.documentElement.setAttribute("data-theme", r.settings.theme); $("#setTheme").value = r.settings.theme; }
-    if (r.settings.accent && T) { accent = r.settings.accent; T.setAccent(accent); drawSwatches(); }
-    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
+    let pairsAdded = 0;
+    if (T && (r.settings.accent || r.settings.accent2)) { accentSaved = accentPick = r.settings.accent || null; secSaved = secPick = r.settings.accent2 || null; T.setAccent(accentSaved, secSaved); }
+    if (T && r.settings.accentPairs) { const mp = mergePairs(savedPairs, r.settings.accentPairs); savedPairs = mp.list; pairsAdded = mp.added; pairsLoaded = true; await chrome.storage.local.set({ accentPairs: savedPairs }); }
+    if (T) { selPair = pairIndex(); drawSwatches(); syncAccPanel(); }
+    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();
   });
-  $("[data-cancel]").addEventListener("click", () => { if (T && !((accent || "") === (savedAccent || ""))) T.applyAccent(savedAccent); return onDone ? onDone(false) : renderSettings(root); });
+  $("[data-cancel]").addEventListener("click", () => { if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });
   $("[data-save]").addEventListener("click", async () => {
     const theme = $("#setTheme").value;
-    if (T) T.setAccent(accent);
+    if (T) { T.setAccent(accentPick, secPick); accentSaved = accentPick; secSaved = secPick; }
+    if (T && pairsLoaded) { try { await chrome.storage.local.set({ accentPairs: savedPairs }); } catch {} }
     try { await chrome.storage.local.set({ showExamples: $("#setExamples").checked }); } catch {}
     if (theme === "system") { localStorage.removeItem("theme"); document.documentElement.removeAttribute("data-theme"); }
     else { localStorage.setItem("theme", theme); document.documentElement.setAttribute("data-theme", theme); }
