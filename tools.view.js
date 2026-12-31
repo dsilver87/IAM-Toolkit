@@ -24,10 +24,10 @@ export function createListsView() {
   const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), toolsEl = h("div", { class: "panel" }), sqlEl = h("div", { class: "panel" });
   const sqlOut = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The SQL list appears here" });
   const sqlNote = h("span", { class: "hint" });
-  let sqlText = "";
+  let sqlText = "", sqlHasR = false;
   const statsA = h("div", { class: "hint" }), statsB = h("div", { class: "hint" });
   const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; update(); });
-  const taB = area("One item per line", 6, (v) => { b = v; update(); });
+  const taB = area("One item per line. Add a second list here to compare it with List A", 6, (v) => { b = v; update(); });
   const stat = (t) => { const s = listStats(t, { ignoreCase }); return s.total ? `${s.total} item${s.total === 1 ? "" : "s"}, ${s.unique} unique${s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
   const KINDS = [["onlyA", "A only", "In A but not in B"], ["onlyB", "B only", "In B but not in A"], ["both", "Both", "In both A and B"], ["union", "All", "Everything in A or B, without duplicates"], ["either", "Not in both", "In A or B but not in both"]];
 
@@ -35,8 +35,9 @@ export function createListsView() {
     const r = compareLists(a, b, { ignoreCase, splitCommas });
     const [, , desc] = KINDS.find((k) => k[0] === show);
     const list = r[show]; curList = list;
+    resultEl.hidden = !b.trim();
     put(resultEl, 
-      h("div", { class: "label" }, "Result"),
+      h("div", { class: "head" }, h("span", { class: "label" }, "Result"), h("span", { class: "spacer" }), copyButton(status, () => curList.join("\n"), { cls: "", title: "Copy the result list", what: "the result list" })),
       h("div", { class: "seg", style: "margin:6px 0 0;flex-wrap:wrap" }, KINDS.map(([id, label]) => h("button", { class: "pill" + (show === id ? " on" : ""), onclick: () => { show = id; drawResult(); } }, `${label} (${r[id].length})`))),
       h("div", { class: "hint", style: "margin-top:6px" }, `${desc} — ${list.length} item${list.length === 1 ? "" : "s"}`),
       h("textarea", { rows: Math.min(10, Math.max(3, list.length)), readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false" }, list.join("\n")),
@@ -51,8 +52,9 @@ export function createListsView() {
     sqlNote.textContent = r.count ? `${r.count} value${r.count === 1 ? "" : "s"}${r.lists > 1 ? ` in ${r.lists} lists` : ""}, duplicates removed` : "";
   }
   function drawSqlCtl() {
+    sqlHasR = !!b.trim();
     put(sqlEl,
-      h("div", { class: "head" }, h("span", { class: "label" }, "SQL list"), sqlNote, h("span", { class: "spacer" }), h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ["R", "Result above"]], sq.src, (v) => { sq.src = v; drawSql(); }),
+      h("div", { class: "head" }, h("span", { class: "label" }, "SQL list"), sqlNote, h("span", { class: "spacer" }), h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ...(b.trim() ? [["R", "Result below"]] : [])], sq.src, (v) => { sq.src = v; drawSql(); }),
         copyBtn(status, () => sqlText, "Copy the SQL list", "the SQL list")),
       h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
         check("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), check("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), check("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); }),
@@ -60,7 +62,7 @@ export function createListsView() {
       sqlOut);
     drawSql();
   }
-  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); if (sqlEl.firstChild) drawSql(); }
+  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); if (!sqlEl.firstChild) return; const wantR = !!b.trim(); if (!wantR && sq.src === "R") sq.src = "A"; if (wantR !== sqlHasR) drawSqlCtl(); else drawSql(); }
 
   inputsEl.append(
     h("div", { class: "label" }, "List A"), taA, statsA,
@@ -77,7 +79,7 @@ export function createListsView() {
   const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,
     h("button", { class: "btn", onclick: () => { undo = { a, b, ta: taA.value, tb: taB.value }; a = b = ""; taA.value = taB.value = ""; update(); drawTools(); } }, "Clear both"),
-    status.el, h("span", { class: "spacer" }), copyBtn(status, () => curList.join("\n"), "Copy the result list", "the result list"));
+    status.el);
   function drawTools() {
     put(toolsEl, 
       h("div", { class: "head" }, h("span", { class: "label" }, "Clean up"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Apply to"), sel([["A", "List A"], ["B", "List B"]], target, (v) => { target = v; })),
@@ -89,7 +91,7 @@ export function createListsView() {
       null);
     undoBtn.disabled = !undo;
   }
-  root.append(inputsEl, resultEl, toolsEl, sqlEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Everything stays in this window — nothing is stored or sent anywhere."));
+  root.append(inputsEl, sqlEl, resultEl, toolsEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Everything stays in this window — nothing is stored or sent anywhere."));
   drawSqlCtl(); update(); drawTools();
   // Values sent from another tool (Merge CSV) go into List A; Undo last puts the old lists back.
   receive("lists-a", (text) => { undo = { a, b, ta: taA.value, tb: taB.value }; a = text; taA.value = text; sq.src = "A"; drawSqlCtl(); update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });

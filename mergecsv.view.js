@@ -14,7 +14,7 @@ const download = (name, text, type = "text/csv") => { const a = h("a", { href: U
 export function createMergeCsvView() {
   let files = [], merged = { columns: [], rows: [], parts: [], bom: false, eol: "\r\n" };
   let cols = [], filters = [], sel = null, sort = { by: "n", dir: -1 }, page = 0, undoSnap = null;   // sel: { values } for a heading (a prefix of the columns) or a full combination
-  let view = "grouped", collapsed = new Set(), totalsCol = false;
+  let view = "grouped", collapsed = new Set(), totalsCol = false, filesOpen = false;
   let dedupe = { on: false, col: -1, keep: "first" }, deduped = { rows: [], removed: 0 }, copyCol = 0, copyUnique = false, copySql = false;
   let filtered = [], groups = [], tree = [], matching = [];
   const srcRows = () => (dedupe.on ? deduped.rows : merged.rows);   // every count, filter and export starts from these
@@ -48,7 +48,10 @@ export function createMergeCsvView() {
       if (f.size > MAX_FILE) { status.show(`${f.name} is over 200 MB, too large to read here.`, { kind: "bad" }); continue; }
       if (total + f.size > MAX_TOTAL) { status.show(`Stopped at ${f.name}: the files add up to more than 400 MB, which is too much for the browser to hold.`, { kind: "bad" }); break; }
       status.show(`Reading ${f.name}…`, { kind: "neu" }); await new Promise((r) => setTimeout(r));
-      const d = decodeBytes(new Uint8Array(await f.arrayBuffer())); total += d.text.length; fresh.push({ name: f.name, text: d.text, bom: d.bom, eol: d.eol });
+      const bytes = new Uint8Array(await f.arrayBuffer()), d = decodeBytes(bytes);
+      if (d.text.includes("\u0000") || (bytes[0] === 0x50 && bytes[1] === 0x4b)) { status.show(`${f.name} looks like a binary file (an Excel workbook, say), not a CSV. Save it as CSV first.`, { kind: "bad" }); continue; }
+      if (!d.text.trim()) { status.show(`${f.name} is empty, so it was skipped`, { kind: "bad" }); continue; }
+      total += d.text.length; fresh.push({ name: f.name, text: d.text, bom: d.bom, eol: d.eol, single: !/[,\t;]/.test(d.text.split(/\r?\n/, 1)[0]) });
     }
     if (!fresh.length) return;
     undoSnap = files; files = [...files, ...fresh]; rebuild();
@@ -65,8 +68,9 @@ export function createMergeCsvView() {
   function removeFile(name) { undoSnap = files; files = files.filter((f) => f.name !== name); if (!files.length) { cols = []; filters = []; } rebuild(); status.show(`Removed ${name}`, { undo, ttl: 8000 }); }
   function clearAll() { if (!files.length) return; undoSnap = files; files = []; cols = []; filters = []; rebuild(); status.show("Cleared all files", { undo, ttl: 8000 }); }
 
-  const noteFor = (p) => {
+  const noteFor = (p, f) => {
     const bits = [];
+    if (f && f.single) bits.push("only one column, check it is a CSV");
     if (p.empty) bits.push("empty");
     if (!p.repeated && !p.empty) bits.push(p.added.length ? `adds ${p.added.join(", ")}` : "columns in a different order");
     if (p.missing.length) bits.push(`no ${p.missing.join(", ")}`);
@@ -80,22 +84,31 @@ export function createMergeCsvView() {
       [["first", "keeping the first"], ["last", "keeping the last"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === dedupe.keep) o.selected = true; return o; }));
     const box = h("input", { type: "checkbox", checked: dedupe.on, onchange: (e) => { dedupe.on = e.target.checked; sel = null; page = 0; changed(); drawFiles(); } });
     const what = dedupe.col >= 0 ? `duplicate ${colName(dedupe.col)} values` : "identical rows";
-    return h("div", {}, h("div", { class: "line", style: "margin-top:8px" }, h("label", { class: "hint" }, box, " Remove duplicates by "), colSel, keepSel),
+    return h("div", {}, h("div", { class: "line", style: "margin-top:8px" }, h("label", { class: "hint" }, box, dedupe.on ? " Remove duplicates by " : " Remove duplicates"), ...(dedupe.on ? [colSel, keepSel] : [])),
       dedupe.on ? h("div", { class: deduped.removed ? "chk warn" : "chk ok" }, deduped.removed ? `Removed ${plural(deduped.removed, "row")} (${what}), keeping the ${dedupe.keep} of each. ${fmt(deduped.rows.length)} remain.` : `No ${what} found.`) : null);
   }
   function drawFiles() {
-    if (!files.length) { filesEl.replaceChildren(h("div", { class: "hint" }, "Saviynt splits exports at 50,000 lines. Add every part (or drop them all here) and they are stacked into one table, in file name order, with a single header."),
-      h("div", { class: "line", style: "margin-top:8px" }, h("button", { class: "btn pri", onclick: () => fileInput.click() }, "Add files…"))); return; }
+    if (!files.length) {
+      filesEl.replaceChildren(
+        h("div", { class: "emptydrop", role: "button", tabindex: "0", "aria-label": "Add files", onclick: () => fileInput.click(), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } } },
+          h("div", { class: "big" }, "Drop CSV files here"), h("div", { class: "hint" }, "or click to choose them. Add every part of the export.")),
+        h("ul", { class: "emptyhelp" },
+          h("li", {}, "Saviynt splits exports at 50,000 lines. The parts are stacked into one table in file name order, with a single header."),
+          h("li", {}, "Count rows by endpoint, task type or any columns, filter them, and remove duplicates."),
+          h("li", {}, "Copy or download the rows behind any count, or a column as a SQL list.")),
+        h("div", { class: "hint" }, "Your files stay in this browser. Nothing is uploaded.")); return; }
     const byName = new Map(merged.parts.map((p, i) => [files[i].name, p]));
-    const rows = files.map((f) => { const p = byName.get(f.name), note = noteFor(p); return h("tr", {}, h("td", {}, f.name), h("td", { class: "num" }, fmt(p.rows)), h("td", { class: note ? "warnc" : "okc" }, note || "✓"), h("td", { class: "ra" }, h("button", { class: "btn ic", "aria-label": `Remove ${f.name}`, title: "Remove this file", onclick: () => removeFile(f.name) }, "×"))); });
-    const differ = merged.parts.some((p) => !p.repeated && !p.empty), ragged = merged.parts.reduce((s, p) => s + p.ragged, 0);
+    const rows = files.map((f) => { const p = byName.get(f.name), note = noteFor(p, f); return h("tr", {}, h("td", {}, f.name), h("td", { class: "num" }, fmt(p.rows)), h("td", { class: note ? "warnc" : "okc" }, note || "✓"), h("td", { class: "ra" }, h("button", { class: "btn ic", "aria-label": `Remove ${f.name}`, title: "Remove this file", onclick: () => removeFile(f.name) }, "×"))); });
+    const differ = merged.parts.some((p) => !p.repeated && !p.empty), ragged = merged.parts.reduce((s, p) => s + p.ragged, 0), single = files.filter((f) => f.single);
     filesEl.replaceChildren(...[
-      h("div", { class: "mscroll", style: "max-height:260px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, h("th", {}, "File"), h("th", { class: "num" }, "Rows"), h("th", {}, "Notes"), h("th"))), h("tbody", {}, rows))),
-      h("div", { class: "chk ok" }, `${plural(files.length, "file")} · ${plural(merged.rows.length, "row")} · ${plural(merged.columns.length, "column")}`),
+      h("div", { class: "line", style: "margin-top:0" }, h("span", { class: "chk ok", style: "margin:0" }, `${plural(files.length, "file")} · ${plural(merged.rows.length, "row")} · ${plural(merged.columns.length, "column")}`),
+        h("button", { class: "btn", "aria-expanded": String(filesOpen), onclick: () => { filesOpen = !filesOpen; drawFiles(); } }, filesOpen ? "Hide files" : "Show files")),
+      filesOpen ? h("div", { class: "mscroll", style: "max-height:260px;margin-top:6px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, h("th", {}, "File"), h("th", { class: "num" }, "Rows"), h("th", {}, "Notes"), h("th"))), h("tbody", {}, rows))) : null,
       dedupeLine(),
+      single.length ? h("div", { class: "chk warn" }, `${single.map((f) => f.name).join(", ")} ${single.length === 1 ? "has" : "have"} only one column. Check ${single.length === 1 ? "it is" : "they are"} a CSV and not another kind of text file.`) : null,
       differ ? h("div", { class: "chk warn" }, "Some parts don't have the same columns as the first. They were matched by column name and any gaps left blank.") : null,
       ragged ? h("div", { class: "chk warn" }, `${plural(ragged, "row")} had too few or too many cells and was padded or trimmed to fit.`) : null,
-      merged.rows.length > EXCEL_ROWS ? h("div", { class: "chk warn" }, `That is more rows than Excel can open (${fmt(EXCEL_ROWS)}). Count and filter here, then export just the lines you need.`) : null].filter(Boolean));
+      merged.rows.length > EXCEL_ROWS ? h("div", { class: "chk warn" }, `That is more rows than Excel can open (${fmt(EXCEL_ROWS)}). Count and filter here, then export just the rows you need.`) : null].filter(Boolean));
   }
 
   // ---- saved setups ----
@@ -155,32 +168,42 @@ export function createMergeCsvView() {
     const sortSel = h("select", { "aria-label": "Sort order", onchange: (e) => { const v = e.target.value; sort = v[0] === "n" ? { by: "n", dir: +v.slice(1) } : { by: sort.by === "n" ? 0 : sort.by, dir: +v.slice(1) }; resort(); } },
       SORTS.map(([v, l]) => { const o = h("option", { value: v }, l); if (v === cur) o.selected = true; return o; }));
     const several = cols.length >= 2;
+    totalsLbl.hidden = !several; totalsBox.checked = totalsCol; totalsTxt.textContent = ` Include ${several ? colName(cols[0]) : ""} total`;
     ctlEl.replaceChildren(
       h("div", { class: "line" }, h("span", { class: "hint" }, "Count rows by"), sels[0], h("span", { class: "hint" }, "and"), sels[1], h("span", { class: "hint" }, "and"), sels[2]),
       h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Sort"), sortSel,
         several ? h("div", { class: "segmented", role: "group", "aria-label": "View", style: "margin-left:8px" }, [["grouped", "Grouped"], ["flat", "Flat"]].map(([v, l]) => h("button", { class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { view = v; drawCtl(); drawCount(); } }, l))) : null,
         isGrouped() ? h("button", { class: "btn", onclick: () => { collapsed = new Set(); drawCount(); } }, "Expand all") : null,
         isGrouped() ? h("button", { class: "btn", onclick: () => { collapsed = new Set(parentKeys(tree)); drawCount(); } }, "Collapse all") : null,
-        several ? h("label", { class: "hint", style: "margin-left:8px" }, h("input", { type: "checkbox", checked: totalsCol, onchange: (e) => { totalsCol = e.target.checked; } }), ` Add a "${colName(cols[0])} total" column when copying or downloading`) : null));
+        null));
   }
-  const arrow = (by) => (sort.by === by ? (sort.dir < 0 ? " ▼" : " ▲") : "");
-  const markSel = () => countEl.querySelectorAll("tr.pick").forEach((tr) => tr.classList.toggle("on", sel != null && tr.dataset.key === nodeKey(sel.values)));
-  function pick(values) { sel = isSel(values) ? null : { values }; page = 0; markSel(); matching = sel != null ? rowsFor(filtered, cols.slice(0, sel.values.length), sel.values) : filtered; drawRows(); }
+  const arrow = (by) => (sort.by === by ? (sort.dir < 0 ? " ▼" : " ▲") : " ⇅");
+  const selBar = h("div", { class: "line selbar", hidden: true });
+  function drawSelBar() {
+    selBar.hidden = sel == null; if (sel == null) { selBar.replaceChildren(); return; }
+    selBar.replaceChildren(h("span", {}, h("b", {}, plural(matching.length, "row")), ` selected: ${selText()}`), h("span", { class: "spacer" }),
+      h("button", { class: "btn", onclick: () => rowsPanel.scrollIntoView({ behavior: "smooth", block: "start" }) }, "View rows ↓"), h("button", { class: "btn", onclick: () => clearSel.click() }, "Clear"));
+  }
+  const markSel = () => { countEl.querySelectorAll("tr.pick").forEach((tr) => tr.classList.toggle("on", sel != null && tr.dataset.key === nodeKey(sel.values))); drawSelBar(); };
+  function pick(values) { sel = isSel(values) ? null : { values }; page = 0; matching = sel != null ? rowsFor(filtered, cols.slice(0, sel.values.length), sel.values) : filtered; markSel(); drawRows(); }
   function drawCount() {
     const grouped = isGrouped(); copyCounts.hidden = dlCounts.hidden = !groups.length;
     if (!cols.length) { countEl.replaceChildren(h("div", { class: "hint" }, "Pick one to three columns, for example the endpoint and the task type, to count each combination.")); return; }
     if (!filtered.length) { countEl.replaceChildren(h("div", { class: "chk warn" }, "No rows match the filters.")); return; }
     const total = filtered.length, pct = (n) => (total ? (n / total * 100).toFixed(1) : "0.0") + "%";
     const sortBy = (by, first) => () => { sort = sort.by === by ? { by, dir: -sort.dir } : { by, dir: first }; resort(); };
-    const onKey = (values) => (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(values); } };
+    const onKey = (values, node) => (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(values); }
+      else if (node && node.children.length && (e.key === "ArrowRight" || e.key === "ArrowLeft")) { e.preventDefault(); const key = nodeKey(values), isOpen = !collapsed.has(key); if (e.key === "ArrowRight" && !isOpen) collapsed.delete(key); else if (e.key === "ArrowLeft" && isOpen) collapsed.add(key); else return; drawCount(); countEl.querySelector(`tr[data-key="${CSS.escape(key)}"]`)?.focus(); }
+    };
     let head, body, cap;
     if (grouped) {
       const vis = flattenTree(tree, collapsed), shown = vis.slice(0, MAX_GROUPS); cap = vis.length > MAX_GROUPS;
-      head = h("tr", {}, h("th", { class: "sortable", onclick: sortBy(sort.by === "n" ? 0 : sort.by, 1), title: "Sort A to Z, then Z to A" }, cols.map(colName).join(" › ") + (sort.by === "n" ? "" : arrow(sort.by))), h("th", { class: "sortable num", onclick: sortBy("n", -1), title: "Sort by count" }, "Count" + arrow("n")), h("th", { class: "num" }, "%"));
+      head = h("tr", {}, h("th", { class: "sortable", onclick: sortBy(sort.by === "n" ? 0 : sort.by, 1), title: "Sort A to Z, then Z to A" }, cols.map(colName).join(" › ") + (sort.by === "n" ? " ⇅" : arrow(sort.by))), h("th", { class: "sortable num", onclick: sortBy("n", -1), title: "Sort by count" }, "Count" + arrow("n")), h("th", { class: "num" }, "%"));
       body = shown.map((x) => { const key = nodeKey(x.values), open = !collapsed.has(key);
-        return h("tr", { class: `pick lv${x.level}` + (isSel(x.values) ? " on" : ""), tabindex: "0", "data-key": key, onclick: () => pick(x.values), onkeydown: onKey(x.values) },
+        return h("tr", { class: `pick lv${x.level}` + (isSel(x.values) ? " on" : ""), tabindex: "0", "data-key": key, "aria-expanded": x.children.length ? String(open) : null, onclick: () => pick(x.values), onkeydown: onKey(x.values, x) },
           h("td", { class: x.label === "" ? "blank" : "", style: `padding-left:${8 + x.level * 22}px` },
-            x.children.length ? h("button", { class: "tgl", "aria-expanded": String(open), "aria-label": `${open ? "Collapse" : "Expand"} ${showValue(x.label)}`, onclick: (e) => { e.stopPropagation(); if (open) collapsed.add(key); else collapsed.delete(key); drawCount(); } }, open ? "▾" : "▸") : h("span", { class: "tgl sp" }), showValue(x.label)),
+            x.children.length ? h("button", { class: "mtgl", tabindex: "-1", "aria-expanded": String(open), "aria-label": `${open ? "Collapse" : "Expand"} ${showValue(x.label)}`, onclick: (e) => { e.stopPropagation(); if (open) collapsed.add(key); else collapsed.delete(key); drawCount(); } }, open ? "▾" : "▸") : h("span", { class: "mtgl sp" }), showValue(x.label)),
           h("td", { class: "num" }, fmt(x.n)), h("td", { class: "num" }, pct(x.n))); });
     } else {
       const shown = groups.slice(0, MAX_GROUPS); cap = groups.length > MAX_GROUPS;
@@ -191,10 +214,12 @@ export function createMergeCsvView() {
     const foot = h("tr", { class: "tot" }, h("td", { colspan: grouped ? 1 : cols.length }, "Total"), h("td", { class: "num" }, fmt(total)), h("td", { class: "num" }, "100%"));
     countEl.replaceChildren(
       h("div", { class: "mscroll", style: "max-height:420px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, head), h("tbody", {}, body), h("tfoot", {}, foot))),
-      h("div", { class: "hint", style: "margin-top:4px" }, `${plural(groups.length, "combination")}${cap ? ` (showing the first ${fmt(MAX_GROUPS)} rows)` : ""}. Click a ${grouped ? "heading or a row" : "row"} to see its lines below, and click it again to clear.`));
+      h("div", { class: "hint", style: "margin-top:4px" }, `${plural(groups.length, "combination")}${cap ? ` (showing the first ${fmt(MAX_GROUPS)} rows)` : ""}. Click a ${grouped ? "heading or a row" : "row"} to select its rows, and click it again to clear.`));
+    drawSelBar();
   }
   // Copy and Download follow the order on screen and stay flat, so they sort and filter properly in a sheet.
   const countsOf = (tab) => countsTable(merged.columns, cols, isGrouped() ? flattenTree(tree).filter((x) => !x.children.length).map((x) => ({ values: x.values, n: x.n })) : groups, { tab, totals: totalsCol && cols.length >= 2 });
+  const totalsBox = h("input", { type: "checkbox", onchange: (e) => { totalsCol = e.target.checked; } }), totalsTxt = h("span"), totalsLbl = h("label", { class: "hint", title: "Add a column with each heading's total when you copy or download the counts", hidden: true }, totalsBox, totalsTxt);
   const copyCounts = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(countsOf(true)); countStatus.show(`✓ Copied ${plural(groups.length, "row")}`, { ttl: 2500 }); } }, "Copy counts");
   const dlCounts = h("button", { class: "btn", onclick: () => { const t = countsOf(false); download(`${base()}-counts.csv`, buildCsv(t.head, t.body, { eol: merged.eol, bom: merged.bom })); countStatus.show("✓ Downloaded", { ttl: 2500 }); } }, "Download counts");
 
@@ -214,9 +239,9 @@ export function createMergeCsvView() {
   // ---- matching lines ----
   const csvOf = (rows) => buildCsv(merged.columns, rows, { eol: merged.eol, bom: merged.bom });
   const rowsName = () => (sel != null ? `${base()}-${safeName(sel.values.map(showValue).join(" "))}.csv` : filters.length ? `${base()}-filtered.csv` : `${base()}-merged.csv`);
-  const clearSel = h("button", { class: "btn", onclick: () => { sel = null; page = 0; markSel(); compute(); drawRows(); } }, "Clear selection");
-  const copyRows = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(csvOf(matching)); rowsStatus.show(`✓ Copied ${plural(matching.length, "line")}`, { ttl: 2500 }); } }, "Copy");
-  const dlRows = h("button", { class: "btn pri", onclick: () => { download(rowsName(), csvOf(matching)); rowsStatus.show(`✓ Downloaded ${plural(matching.length, "line")}`, { ttl: 2500 }); } }, "Download");
+  const clearSel = h("button", { class: "btn", onclick: () => { sel = null; page = 0; compute(); markSel(); drawRows(); } }, "Clear selection");
+  const copyRows = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(csvOf(matching)); rowsStatus.show(`✓ Copied ${plural(matching.length, "row")}`, { ttl: 2500 }); } }, "Copy");
+  const dlRows = h("button", { class: "btn pri", onclick: () => { download(rowsName(), csvOf(matching)); rowsStatus.show(`✓ Downloaded ${plural(matching.length, "row")}`, { ttl: 2500 }); } }, "Download");
   // Copy or download the values of one column from the lines shown, one per line (blank values skipped).
   const colBar = h("div", { class: "line", style: "margin:8px 0 0" });
   const valuesOf = () => columnValues(matching, copyCol, { unique: copyUnique || copySql });
@@ -234,14 +259,14 @@ export function createMergeCsvView() {
   function drawRows() {
     const n = matching.length, pages = Math.max(1, Math.ceil(n / PAGE)); page = Math.min(page, pages - 1);
     clearSel.hidden = sel == null; copyRows.hidden = dlRows.hidden = !n; drawColBar();
-    rowsNote.textContent = plural(n, "line") + (sel != null ? ` · ${selText()}` : filters.length ? " · filtered" : "");
-    if (!n) { rowsEl.replaceChildren(h("div", { class: "hint" }, merged.rows.length ? "No lines to show." : "")); return; }
+    rowsNote.textContent = plural(n, "row") + (sel != null ? ` · ${selText()}` : filters.length ? " · filtered" : "");
+    if (!n) { rowsEl.replaceChildren(h("div", { class: "hint" }, merged.rows.length ? "No rows to show." : "")); return; }
     const from = page * PAGE, slice = matching.slice(from, from + PAGE);
     const cell = (v) => h("td", { title: v.length > 40 ? v : null }, v);
     rowsEl.replaceChildren(
       h("div", { class: "mscroll", style: "max-height:420px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, merged.columns.map((c, k) => h("th", {}, c || `(column ${k + 1})`)))), h("tbody", {}, slice.map((r) => h("tr", {}, merged.columns.map((_, k) => cell(r[k] ?? ""))))))),
       h("div", { class: "line", style: "margin:6px 0 0" },
-        h("button", { class: "btn", disabled: page === 0, onclick: () => { page--; drawRows(); } }, "Previous"), h("span", { class: "hint" }, `Lines ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(n)}`),
+        h("button", { class: "btn", disabled: page === 0, onclick: () => { page--; drawRows(); } }, "Previous"), h("span", { class: "hint" }, `Rows ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(n)}`),
         h("button", { class: "btn", disabled: page >= pages - 1, onclick: () => { page++; drawRows(); } }, "Next")));
   }
 
@@ -249,10 +274,10 @@ export function createMergeCsvView() {
   const fileInput = h("input", { type: "file", multiple: true, accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { await addFiles([...e.target.files]); e.target.value = ""; } });
   const dropZone = h("div", { class: "dropzone" }, h("div", { class: "big" }, "Drop the files here"), h("div", { class: "hint" }, "They are added to the list and stacked"));
   const filesPanel = h("div", { class: "panel dropwrap" }, h("div", { class: "head" }, h("span", { class: "label" }, "Files")), filesEl, dropZone);
-  const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, copyCounts, dlCounts), ctlEl, comboEl, h("div", { style: "margin-top:8px" }, countEl));
+  const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, totalsLbl, copyCounts, dlCounts), comboEl, ctlEl, h("div", { style: "margin-top:8px" }, countEl), selBar);
   const filterPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Filter"), filterNote, h("span", { class: "spacer" }),
     h("button", { class: "btn", onclick: () => { filters.push({ col: cols[0] ?? 0, op: "is", value: "" }); drawFilters(); filterEl.querySelector("input")?.focus(); } }, "+ Add filter")), filterEl);
-  const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching lines"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), colBar, rowsEl);
+  const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching rows"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), colBar, rowsEl);
   const addBtn = h("button", { class: "btn", onclick: () => fileInput.click() }, "Add files…");
   const clearBtn = h("button", { class: "btn", onclick: clearAll }, "Clear all");
   const dlMerged = h("button", { class: "btn pri", title: "All rows from every file in one CSV (without duplicates when that is on)", onclick: () => { const r = srcRows(); download(`${base()}-merged.csv`, csvOf(r)); status.show(`✓ Downloaded ${plural(r.length, "row")}`, { ttl: 3000 }); } }, "Download merged");

@@ -189,7 +189,7 @@ const SECTIONS = [
     ["Cron", "cal", "Read and build cron schedules", createCronView],
     ["Time converter", "clock", "Convert a time between time zones", createTimeView]]],
   ["Tools", [
-    ["Merge CSV", "stack", "Stack the parts of a Saviynt export into one file, count rows by endpoint and task type, and export the lines behind a count", createMergeCsvView, true],
+    ["Merge CSV", "stack", "Stack the parts of a Saviynt export into one file, count rows by endpoint and task type, and export the rows behind a count", createMergeCsvView, true],
     ["Lists", "list", "Clean up, compare and combine lists, and format values as a SQL IN list", createListsView],
     ["Diff", "diff", "Compare two versions of some text", createDiffView],
     ["JSON", "json", "Format, minify and validate JSON", createJsonView],
@@ -228,7 +228,7 @@ function show(id) {
   const t = TOOLS.find((x) => x.id === id) || TOOLS[0];
   [...nav.querySelectorAll(".tool")].forEach((b) => b.classList.toggle("on", b.dataset.id === t.id));
   curSec = t.sec; applyFold();
-  document.getElementById("tTitle").textContent = t.name; document.getElementById("tDesc").textContent = t.desc; document.title = t.name + " · IAM Toolkit";
+  document.getElementById("tTitle").textContent = t.name; document.getElementById("tDesc").textContent = t.desc; document.getElementById("tDesc").title = t.desc; document.title = t.name + " · IAM Toolkit";
   const v = (made[t.id] ||= t.make());
   main.replaceChildren(h("div", { class: "content" + (t.wide ? " wide" : "") }, v));
   setRail(v.rail); watchGutter();

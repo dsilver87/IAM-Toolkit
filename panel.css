@@ -626,12 +626,21 @@ button[hidden],.btn[hidden]{display:none!important}
 .mtbl .num{text-align:right;font-variant-numeric:tabular-nums}
 .mtbl th.sortable{cursor:pointer;user-select:none}.mtbl th.sortable:hover{color:var(--text)}
 .mtbl tr.pick{cursor:pointer}.mtbl tr.pick:hover td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
-.mtbl tr.pick.on td{background:color-mix(in srgb,var(--acc) 18%,transparent);font-weight:600}
+.mtbl tr.pick.on td{background:color-mix(in srgb,var(--acc) 28%,transparent);font-weight:600}
+.mtbl tr.pick.on td:first-child{box-shadow:inset 3px 0 0 var(--acc)}
 .mtbl tr.pick:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .mtbl tfoot td{border-top:2px solid var(--bd);font-weight:600;position:sticky;bottom:0;background:var(--inset)}
 .mtbl td.blank{color:var(--muted);font-style:italic}.mtbl td.okc{color:var(--muted)}.mtbl td.warnc{color:var(--warn);white-space:normal}
 .mtbl tr.lv0 td{font-weight:600;background:var(--inset)}
 .mtbl tr.lv1 td,.mtbl tr.lv2 td{font-weight:400}
 .mtbl tr.pick.on td{font-weight:600}
-.tgl{display:inline-block;border:0;background:transparent;color:var(--muted);cursor:pointer;width:18px;padding:0;font-size:12px;line-height:1}
-.tgl:hover{color:var(--text)}.tgl.sp{cursor:default}
+.mtgl{display:inline-block;border:0;background:transparent;color:var(--muted);cursor:pointer;width:24px;height:24px;margin:-8px 0;padding:0;font-size:12px;line-height:24px;vertical-align:middle;text-align:center}
+.mtgl:hover{color:var(--text)}.mtgl.sp{cursor:default}
+.stundo{min-height:24px;padding:4px 6px;margin:-4px -2px}
+.selbar{margin-top:8px;padding:6px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--accent-soft)}
+.selbar[hidden]{display:none}
+.emptydrop{border:2px dashed var(--bd);border-radius:10px;padding:26px 16px;text-align:center;cursor:pointer;display:flex;flex-direction:column;gap:4px;align-items:center}
+.emptydrop:hover,.emptydrop:focus-visible{border-color:var(--acc);background:color-mix(in srgb,var(--panel) 92%,var(--acc));outline:none}
+.emptydrop .big{font-size:18px;font-weight:600;color:var(--acc-t)}
+.emptyhelp{margin:10px 0 8px;padding-left:18px;font-size:13px;color:var(--text2);display:flex;flex-direction:column;gap:3px}
+.line[hidden]{display:none}
