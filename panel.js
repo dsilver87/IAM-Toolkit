@@ -9,6 +9,7 @@ import { createJwtView } from "./jwt.view.js";
 import { createPasswordView } from "./password.view.js";
 import { createSaviyntCsvView } from "./csv.view.js";
 import { createGroupCsvView } from "./groupcsv.view.js";
+import { createMergeCsvView } from "./mergecsv.view.js";
 import { createAccountCsvView } from "./accountcsv.view.js";
 import { createListsView, createEncodeView, createDiffView, createJsonView } from "./tools.view.js";
 import { renderSettings } from "./settings.js";
@@ -188,6 +189,7 @@ const SECTIONS = [
     ["Cron", "cal", "Read and build cron schedules", createCronView],
     ["Time converter", "clock", "Convert a time between time zones", createTimeView]]],
   ["Tools", [
+    ["Merge CSV", "stack", "Stack the parts of a Saviynt export into one file, count rows by endpoint and task type, and export the lines behind a count", createMergeCsvView, true],
     ["Lists", "list", "Clean up, compare and combine lists", createListsView],
     ["Diff", "diff", "Compare two versions of some text", createDiffView],
     ["JSON", "json", "Format, minify and validate JSON", createJsonView],

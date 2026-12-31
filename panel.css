@@ -617,3 +617,16 @@ button[hidden],.btn[hidden]{display:none!important}
 .accact .hint{margin:0}
 .accname{display:flex;gap:8px;align-items:center;margin-top:10px}
 .accname input{flex:1;max-width:240px}
+
+/* Merge CSV */
+.mscroll{overflow:auto;border:1px solid var(--bd);border-radius:6px}
+.mtbl{margin:0}
+.mtbl th,.mtbl td{padding:3px 10px;white-space:nowrap;text-align:left}
+.mtbl td{max-width:340px;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.mtbl .num{text-align:right;font-variant-numeric:tabular-nums}
+.mtbl th.sortable{cursor:pointer;user-select:none}.mtbl th.sortable:hover{color:var(--text)}
+.mtbl tr.pick{cursor:pointer}.mtbl tr.pick:hover td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.mtbl tr.pick.on td{background:color-mix(in srgb,var(--acc) 18%,transparent);font-weight:600}
+.mtbl tr.pick:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.mtbl tfoot td{border-top:2px solid var(--bd);font-weight:600;position:sticky;bottom:0;background:var(--inset)}
+.mtbl td.blank{color:var(--muted);font-style:italic}.mtbl td.okc{color:var(--muted)}.mtbl td.warnc{color:var(--warn);white-space:normal}
