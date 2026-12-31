@@ -674,3 +674,5 @@ button[hidden],.btn[hidden]{display:none!important}
 .pk button.primary{background:var(--acc);border-color:var(--acc);color:#04222b;font-weight:600}
 .accsw{width:32px;height:32px;padding:0;border:1px solid var(--bd);border-radius:7px;cursor:pointer;flex:none}
 .accsw.pkopen{outline:2px solid var(--acc);outline-offset:1px}
+.syncauto{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:13px;color:var(--muted)}
+#syncGrp[hidden]{display:none}

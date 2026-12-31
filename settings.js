@@ -7,6 +7,7 @@ const SAVED_GROUPS = [
   ["Reference tables", [[["ref-endpoint"], "Endpoints", "reference"], [["ref-employeetype"], "Employee types", "reference"], [["ref-customprop"], "Custom properties", "reference"], [["ref-extattr"], "Extension attributes", "reference"], [["ref-ctable", "ref-crow"], "Your own tables and their values", "reference"]]],
 ];
 import { openPicker } from "./colorpicker.js";
+import * as sync from "./syncfolder.js";
 import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName, MAX_PAIRS, cleanCombos, mergeCombos } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
@@ -53,6 +54,13 @@ const TEMPLATE = `
     <h4>Backup</h4>
     <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
     <p class="sub" data-bkmsg>Backup covers saved items, Reference tables dropdown orders, the theme, the accent and section colours and your saved colour pairs. Saved items live only in this browser profile.</p>
+  </section>
+  <section class="grp" id="syncGrp" hidden>
+    <h4>Sync folder</h4>
+    <p class="sub">Keep your saved items and settings in a folder you choose, such as OneDrive or a network drive. A reinstall or another computer picks them up from there. The folder holds one file, <code>iam-toolkit-sync.json</code>, which is also a normal backup.</p>
+    <div class="line"><button type="button" class="btn" id="syncConnect">Choose folder…</button><button type="button" class="btn" id="syncNow" hidden>Sync now</button><button type="button" class="btn danger" id="syncOff" hidden>Disconnect</button>
+      <label class="syncauto" id="syncAutoL" hidden><input type="checkbox" id="syncAuto"> Sync automatically</label></div>
+    <p class="sub" id="syncMsg" aria-live="polite"></p>
   </section>
   <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div>`;
 
@@ -231,8 +239,29 @@ export async function renderSettings(root, { onDone } = {}) {
     try { await chrome.storage.local.set({ showExamples: $("#setExamples").checked }); } catch {}
     if (theme === "system") { localStorage.removeItem("theme"); document.documentElement.removeAttribute("data-theme"); }
     else { localStorage.setItem("theme", theme); document.documentElement.setAttribute("data-theme", theme); }
+    sync.nudge();
     if (onDone) onDone(true);
     else { await renderSettings(root); const n = document.createElement("p"); n.className = "sub"; n.textContent = "Saved."; root.querySelector(".actions").before(n); }
   });
+  // Sync folder
+  (async () => {
+    if (!sync.supported()) return;
+    const g = $("#syncGrp"), say = (t) => { $("#syncMsg").textContent = t; };
+    g.hidden = false;
+    const draw = async () => {
+      const i = await sync.info();
+      $("#syncConnect").textContent = i.connected ? "Change folder…" : "Choose folder…";
+      for (const id of ["#syncNow", "#syncOff", "#syncAutoL"]) $(id).hidden = !i.connected;
+      $("#syncAuto").checked = i.auto;
+      say(i.connected ? `Folder: ${i.name}. ${i.last || "Not synced yet."}` : "Not connected. Nothing leaves this browser unless you choose a folder.");
+    };
+    await draw();
+    const onMsg = (e) => { if (!document.body.contains(g)) { removeEventListener("iamsync", onMsg); return; } if (e.detail === "changed") { refreshSaved(); } else draw(); };
+    addEventListener("iamsync", onMsg);
+    $("#syncConnect").addEventListener("click", async () => { try { await sync.connect(); } catch (e) { if (e && e.name !== "AbortError") say(`Couldn't use that folder: ${e.message}`); } draw(); });
+    $("#syncNow").addEventListener("click", async () => { say("Syncing…"); await sync.syncNow(true); draw(); });
+    $("#syncOff").addEventListener("click", async () => { await sync.disconnect(); draw(); });
+    $("#syncAuto").addEventListener("change", async (e) => { await sync.setAuto(e.target.checked); });
+  })();
   refreshSaved();
 }

@@ -1,0 +1,93 @@
+// Settings sync folder (Chrome and Edge). The folder handle lives in this browser's IndexedDB; the sync rules are in lib/foldersync.js.
+import { syncOnce, SYNC_FILE, PREV_FILE } from "./lib/foldersync.js";
+
+export const supported = () => typeof window.showDirectoryPicker === "function";
+const KEYS = ["savedRules", "accentPairs", "mergeCombos", "refOrder"];
+let timer = null, busy = false, applying = false;
+
+const idb = () => new Promise((res, rej) => { const q = indexedDB.open("iam-toolkit-sync", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+const kv = async (mode, fn) => { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction("kv", mode), s = t.objectStore("kv"), r = fn(s); t.oncomplete = () => { d.close(); res(r && r.result); }; t.onerror = () => { d.close(); rej(t.error); }; }); };
+const get = (k) => kv("readonly", (s) => s.get(k));
+const put = (k, v) => kv("readwrite", (s) => s.put(v, k));
+const del = (k) => kv("readwrite", (s) => s.delete(k));
+
+const emit = (text) => { try { dispatchEvent(new CustomEvent("iamsync", { detail: text })); } catch {} };
+
+export async function info() {
+  if (!supported()) return { supported: false };
+  const h = await get("handle");
+  return { supported: true, connected: !!h, name: h ? h.name : "", auto: (await get("auto")) !== false, last: (await get("last")) || "" };
+}
+export async function setAuto(on) { await put("auto", !!on); if (on) schedule(500); }
+
+async function allowed(h, ask) {
+  const o = { mode: "readwrite" };
+  if ((await h.queryPermission(o)) === "granted") return true;
+  return ask && (await h.requestPermission(o)) === "granted";
+}
+
+async function getState() {
+  const s = await chrome.storage.local.get(KEYS), T = window.IAMTheme, ls = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const theme = ls("theme");
+  return { savedRules: s.savedRules || [], accentPairs: s.accentPairs || [], mergeCombos: s.mergeCombos || [], refOrder: s.refOrder || {},
+    theme: theme === "light" || theme === "dark" ? theme : null, accent: T ? T.stored() : null, accent2: T ? T.stored2() : null };
+}
+async function setState(st) {
+  applying = true;
+  try {
+    await chrome.storage.local.set({ savedRules: st.savedRules, accentPairs: st.accentPairs, mergeCombos: st.mergeCombos, refOrder: st.refOrder });
+    const root = document.documentElement;
+    if (st.theme) { localStorage.setItem("theme", st.theme); root.setAttribute("data-theme", st.theme); } else { localStorage.removeItem("theme"); root.removeAttribute("data-theme"); }
+    const T = window.IAMTheme; if (T) T.setAccent(st.accent || null, st.accent2 || null);
+  } finally { setTimeout(() => { applying = false; }, 400); }
+}
+
+// interactive = a click, so the browser may ask for access to the folder again
+export async function syncNow(interactive = false) {
+  if (!supported() || busy) return null;
+  const h = await get("handle");
+  if (!h) return null;
+  busy = true;
+  try {
+    if (!(await allowed(h, interactive))) { const t = "Click Sync now to allow access to the folder again."; emit(t); return { ok: false, message: t, needsAccess: true }; }
+    const io = {
+      read: async () => { try { return await (await (await h.getFileHandle(SYNC_FILE)).getFile()).text(); } catch (e) { if (e && e.name === "NotFoundError") return null; throw e; } },
+      write: async (text, previous) => {
+        const put1 = async (name, t) => { const w = await (await h.getFileHandle(name, { create: true })).createWritable(); await w.write(t); await w.close(); };
+        if (previous) await put1(PREV_FILE, previous);   // one step of undo if a delete was a mistake
+        await put1(SYNC_FILE, text);
+      },
+      getState, setState, base: (await get("base")) || {}, version: chrome.runtime.getManifest().version,
+    };
+    const r = await syncOnce(io);
+    if (r.ok) await put("base", r.base);
+    const msg = `${r.ok ? "" : "Sync stopped: "}${r.message}${r.ok ? ` ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}`;
+    await put("last", msg); emit(msg);
+    if (r.ok && r.changed) emit("changed");
+    return r;
+  } catch (e) {
+    const t = `Sync stopped: ${e && e.message ? e.message : e}`; emit(t); return { ok: false, message: t };
+  } finally { busy = false; }
+}
+
+export async function connect() {
+  const h = await window.showDirectoryPicker({ id: "iam-toolkit-sync", mode: "readwrite" });
+  await put("handle", h); await del("base"); await put("auto", true);
+  return syncNow(true);
+}
+export async function disconnect() { await del("handle"); await del("base"); await del("last"); emit("Disconnected."); }
+
+function schedule(ms) { clearTimeout(timer); timer = setTimeout(() => syncNow(false), ms); }
+
+// Call once when the panel opens: sync now, and again a few seconds after anything that is synced changes.
+// The listeners are always on (cheap); each change checks whether a folder is connected and automatic sync is on.
+let watching = false;
+const maybe = async (ms) => { try { const i = await info(); if (i.connected && i.auto) schedule(ms); } catch {} };
+export async function startAuto() {
+  if (!supported() || watching) return;
+  watching = true;
+  maybe(1200);
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && !applying && KEYS.some((k) => k in ch)) maybe(4000); }); } catch {}
+  addEventListener("storage", (e) => { if (!applying && ["theme", "accent", "accent2"].includes(e.key)) maybe(4000); });
+}
+export const nudge = () => maybe(800); // after Settings are saved
