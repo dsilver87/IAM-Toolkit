@@ -1,5 +1,6 @@
 import { h } from "./builder.js";
 import { createStatus } from "./status.js";
+import { sqlList } from "./lib/lists.js";
 import { OPS, EXCEL_ROWS, naturalCompare, decodeBytes, mergeParts, baseName, safeName, countBy, sortGroups, showValue, applyFilters, rowsFor, buildCsv, countsTable, guessColumns, dedupeRows, columnValues, groupTree, sortTree, flattenTree, nodeKey, parentKeys } from "./lib/csvmerge.js";
 
 const fmt = (n) => n.toLocaleString("en-AU");
@@ -13,7 +14,7 @@ export function createMergeCsvView() {
   let files = [], merged = { columns: [], rows: [], parts: [], bom: false, eol: "\r\n" };
   let cols = [], filters = [], sel = null, sort = { by: "n", dir: -1 }, page = 0, undoSnap = null;   // sel: { values } for a heading (a prefix of the columns) or a full combination
   let view = "grouped", collapsed = new Set(), totalsCol = false;
-  let dedupe = { on: false, col: -1 }, deduped = { rows: [], removed: 0 }, copyCol = 0, copyUnique = false;
+  let dedupe = { on: false, col: -1 }, deduped = { rows: [], removed: 0 }, copyCol = 0, copyUnique = false, copySql = false;
   let filtered = [], groups = [], tree = [], matching = [];
   const srcRows = () => (dedupe.on ? deduped.rows : merged.rows);   // every count, filter and export starts from these
   const runDedupe = () => { deduped = dedupe.on ? dedupeRows(merged.rows, dedupe.col) : { rows: merged.rows, removed: 0 }; };
@@ -168,14 +169,16 @@ export function createMergeCsvView() {
   const dlRows = h("button", { class: "btn pri", onclick: () => { download(rowsName(), csvOf(matching)); rowsStatus.show(`✓ Downloaded ${plural(matching.length, "line")}`, { ttl: 2500 }); } }, "Download");
   // Copy or download the values of one column from the lines shown, one per line (blank values skipped).
   const colBar = h("div", { class: "line", style: "margin:8px 0 0" });
-  const valuesOf = () => columnValues(matching, copyCol, { unique: copyUnique });
+  const valuesOf = () => columnValues(matching, copyCol, { unique: copyUnique || copySql });
+  const valuesText = () => (copySql ? sqlList(valuesOf(), { dedupe: false }).text : valuesOf().join("\n"));
   function drawColBar() {
     if (!matching.length) { colBar.replaceChildren(); colBar.hidden = true; return; } colBar.hidden = false;
     const colSel = h("select", { "aria-label": "Column to copy", onchange: (e) => { copyCol = +e.target.value; } }, merged.columns.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === copyCol) o.selected = true; return o; }));
     const uq = h("input", { type: "checkbox", checked: copyUnique, onchange: (e) => { copyUnique = e.target.checked; } });
     colBar.replaceChildren(h("span", { class: "hint" }, "Values of"), colSel, h("label", { class: "hint" }, uq, " Unique only"),
-      h("button", { class: "btn", onclick: async () => { const v = valuesOf(); await navigator.clipboard.writeText(v.join("\n")); rowsStatus.show(`✓ Copied ${plural(v.length, "value")}${copyUnique ? "" : ` (${plural(new Set(v.map((x) => x.toLowerCase())).size, "unique value")})`}`, { ttl: 3500 }); } }, "Copy values"),
-      h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}.txt`, v.join("\n") + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"));
+      h("label", { class: "hint", title: "Quoted, comma-separated and in brackets, for an IN (...) clause. Duplicates are removed." }, h("input", { type: "checkbox", checked: copySql, onchange: (e) => { copySql = e.target.checked; } }), " As SQL list"),
+      h("button", { class: "btn", onclick: async () => { const v = valuesOf(); await navigator.clipboard.writeText(valuesText()); rowsStatus.show(`✓ Copied ${plural(v.length, "value")}${copySql ? " as a SQL list" : ""}${copyUnique || copySql ? "" : ` (${plural(new Set(v.map((x) => x.toLowerCase())).size, "unique value")})`}`, { ttl: 3500 }); } }, "Copy values"),
+      h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}${copySql ? "-sql" : ""}.txt`, valuesText() + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"));
   }
   function drawRows() {
     const n = matching.length, pages = Math.max(1, Math.ceil(n / PAGE)); page = Math.min(page, pages - 1);

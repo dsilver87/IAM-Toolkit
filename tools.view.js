@@ -1,7 +1,7 @@
 import { createStatus, copyButton } from "./status.js";
 import { h, exampleChips } from "./builder.js";
 import { highlightJson } from "./highlight.js";
-import { compareLists, LINE_TOOLS, listStats } from "./lib/lists.js";
+import { compareLists, LINE_TOOLS, listStats, sqlList } from "./lib/lists.js";
 import { b64Encode, b64Decode, urlEncode, urlDecode } from "./lib/encode.js";
 import { diffLines, collapseContext } from "./lib/diff.js";
 import { formatJson, minifyJson, parseJson, jsonStats } from "./lib/jsonfmt.js";
@@ -17,9 +17,13 @@ const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 
 // ---------------- Lists ----------------
 export function createListsView() {
   let a = "", b = "", ignoreCase = true, splitCommas = false, show = "both", target = "A", undo = null;
+  let sq = { src: "A", quote: true, brackets: true, multiline: false, chunk: 0 };
   let curList = [];
   const status = createStatus();
-  const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), toolsEl = h("div", { class: "panel" });
+  const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), toolsEl = h("div", { class: "panel" }), sqlEl = h("div", { class: "panel" });
+  const sqlOut = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The SQL list appears here" });
+  const sqlNote = h("span", { class: "hint" });
+  let sqlText = "";
   const statsA = h("div", { class: "hint" }), statsB = h("div", { class: "hint" });
   const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; update(); });
   const taB = area("One item per line", 6, (v) => { b = v; update(); });
@@ -38,7 +42,24 @@ export function createListsView() {
       h("div", { class: "line", style: "margin-top:6px" },
         h("span", { class: "hint" }, r.dupesA.length || r.dupesB.length ? `Duplicates ignored: ${r.dupesA.length} in A, ${r.dupesB.length} in B` : "")));
   }
-  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); }
+  // SQL list: the values of A, B or the result shown above, formatted for an IN (...) clause.
+  const sqlSource = () => (sq.src === "A" ? a : sq.src === "B" ? b : curList.join("\n"));
+  function drawSql() {
+    const r = sqlList(sqlSource(), { quote: sq.quote, brackets: sq.brackets, multiline: sq.multiline, chunk: sq.chunk, ignoreCase });
+    sqlText = r.text; sqlOut.value = r.text; sqlOut.rows = Math.min(10, Math.max(3, r.text.split("\n").length));
+    sqlNote.textContent = r.count ? `${r.count} value${r.count === 1 ? "" : "s"}${r.lists > 1 ? ` in ${r.lists} lists` : ""}, duplicates removed` : "";
+  }
+  function drawSqlCtl() {
+    put(sqlEl,
+      h("div", { class: "head" }, h("span", { class: "label" }, "SQL list"), sqlNote, h("span", { class: "spacer" }), h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ["R", "Result above"]], sq.src, (v) => { sq.src = v; drawSql(); }),
+        copyBtn(status, () => sqlText, "Copy the SQL list")),
+      h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
+        check("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), check("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), check("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); }),
+        h("span", { class: "hint", style: "margin-left:8px" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawSql(); }), h("span", { class: "hint" }, "values")),
+      sqlOut);
+    drawSql();
+  }
+  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); if (sqlEl.firstChild) drawSql(); }
 
   inputsEl.append(
     h("div", { class: "label" }, "List A"), taA, statsA,
@@ -67,8 +88,8 @@ export function createListsView() {
       null);
     undoBtn.disabled = !undo;
   }
-  root.append(inputsEl, resultEl, toolsEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Everything stays in this window — nothing is stored or sent anywhere."));
-  update(); drawTools();
+  root.append(inputsEl, resultEl, toolsEl, sqlEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Everything stays in this window — nothing is stored or sent anywhere."));
+  drawSqlCtl(); update(); drawTools();
   return root;
 }
 

@@ -190,7 +190,7 @@ const SECTIONS = [
     ["Time converter", "clock", "Convert a time between time zones", createTimeView]]],
   ["Tools", [
     ["Merge CSV", "stack", "Stack the parts of a Saviynt export into one file, count rows by endpoint and task type, and export the lines behind a count", createMergeCsvView, true],
-    ["Lists", "list", "Clean up, compare and combine lists", createListsView],
+    ["Lists", "list", "Clean up, compare and combine lists, and format values as a SQL IN list", createListsView],
     ["Diff", "diff", "Compare two versions of some text", createDiffView],
     ["JSON", "json", "Format, minify and validate JSON", createJsonView],
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],
