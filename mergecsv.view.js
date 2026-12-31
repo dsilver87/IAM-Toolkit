@@ -123,7 +123,7 @@ export function createMergeCsvView() {
       h("button", { class: "btn", disabled: !cols.length, onclick: () => { form = { mode: "save", replace: false }; drawCombos(); comboEl.querySelector("input[type=text]")?.focus(); } }, "Save current…"),
       cur ? h("button", { class: "btn", onclick: () => { form = { mode: "rename", replace: false }; drawCombos(); comboEl.querySelector("input[type=text]")?.focus(); } }, "Rename") : null,
       cur ? h("button", { class: "btn", onclick: async () => { combos = combos.filter((c) => c !== cur); comboPick = ""; form = null; drawCombos(); await storeCombos(); status.show(`Deleted "${cur.name}"`, { kind: "neu", ttl: 3000 }); } }, "Delete") : null);
-    comboEl.replaceChildren(line, form ? comboForm(cur) : null);
+    comboEl.replaceChildren(...[line, form ? comboForm(cur) : null].filter(Boolean));
   }
   function comboForm(cur) {
     const rename = form.mode === "rename", inc = { filters: false, dedupe: false, copy: false };

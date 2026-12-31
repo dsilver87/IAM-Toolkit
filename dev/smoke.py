@@ -747,6 +747,7 @@ async def main():
         d = await dl.value; await d.save_as("/tmp/col-smoke.txt"); check(sorted(open("/tmp/col-smoke.txt").read().split("\n")[:-1]) == ["Create Account", "Delete Account", "Disable Account", "Update Account"], "Merge CSV: a column's unique values can be downloaded as a list")
         async with pg.expect_download() as dl: await pg.get_by_role("button", name="Download merged").click()
         check((await dl.value).suggested_filename == "Task_export-merged.csv", "Merge CSV: Download merged writes one file named from the parts")
+        check("null" not in await pg.locator("main .panel", has_text="Count by").inner_text(), "Merge CSV: no stray text under the saved setups row")
         await pg.get_by_role("button", name="Save current…").click(); await pg.locator("input[aria-label='Setup name']").fill("Smoke setup"); await pg.get_by_role("button", name="Save", exact=True).click(); await pg.wait_for_timeout(250)
         await pg.locator("main select[aria-label='Count by column 1']").select_option(label="Status"); await pg.wait_for_timeout(150)
         await pg.locator("main select[aria-label='Saved setups']").select_option(label="Smoke setup"); await pg.wait_for_timeout(300)
