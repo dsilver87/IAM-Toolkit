@@ -732,7 +732,11 @@ async def main():
         check(await pg.locator("main .panel").first.locator("tbody tr td:first-child").all_inner_texts() == ["Task_export_part1.csv", "Task_export_part2.csv", "Task_export_part10.csv"] and "3 files \u00b7 90 rows" in await pg.locator("main .chk.ok").first.inner_text(), "Merge CSV: three parts are stacked in file name order (part2 before part10), one header")
         check(await pg.locator("main select[aria-label^='Count by column']").evaluate_all("els=>els.map(e=>e.selectedOptions[0].textContent)") == ["Endpoint Name", "Task Type", "(none)"] and await pg.locator("main tfoot td").nth(1).inner_text() == "90", "Merge CSV: counts start on the endpoint and task type columns and total the rows")
         await pg.locator("main table").nth(1).locator("tbody tr").first.click(); await pg.wait_for_timeout(150)
-        check(await pg.locator("main .panel", has_text="Matching lines").locator("tbody tr").count() == int(await pg.locator("main table").nth(1).locator("tbody tr").first.locator("td").nth(2).inner_text()), "Merge CSV: clicking a count shows the lines behind it")
+        check(await pg.locator("main .panel", has_text="Matching lines").locator("tbody tr").count() == int(await pg.locator("main table").nth(1).locator("tbody tr").first.locator("td").nth(1).inner_text()), "Merge CSV: clicking an endpoint heading shows all of its lines")
+        check(await pg.locator("main table").nth(1).locator("tbody tr.lv0").count() == 4 and await pg.locator("main table").nth(1).locator("tbody tr.lv1").count() == 16, "Merge CSV: grouped view has the endpoints as headings with their task types under them")
+        await pg.locator("main select[aria-label='Sort order']").select_option(label="A to Z"); await pg.wait_for_timeout(150)
+        eps = [e.strip("\u25be\u25b8 \n") for e in await pg.locator("main table").nth(1).locator("tbody tr.lv0 td:first-child").all_inner_texts()]
+        check(eps == sorted(eps, key=str.lower), "Merge CSV: sort order can be changed to A to Z")
         await pg.get_by_role("button", name="+ Add filter").click(); await pg.locator("main select[aria-label='Filter column']").select_option(label="Status"); await pg.locator("main input[aria-label='Filter value']").fill("failed"); await pg.wait_for_timeout(450)
         check(await pg.locator("main tfoot td").nth(1).inner_text() == "18", "Merge CSV: a filter narrows the counts")
         async with pg.expect_download() as dl: await pg.get_by_role("button", name="Download merged").click()

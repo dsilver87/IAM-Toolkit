@@ -630,3 +630,8 @@ button[hidden],.btn[hidden]{display:none!important}
 .mtbl tr.pick:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .mtbl tfoot td{border-top:2px solid var(--bd);font-weight:600;position:sticky;bottom:0;background:var(--inset)}
 .mtbl td.blank{color:var(--muted);font-style:italic}.mtbl td.okc{color:var(--muted)}.mtbl td.warnc{color:var(--warn);white-space:normal}
+.mtbl tr.lv0 td{font-weight:600;background:var(--inset)}
+.mtbl tr.lv1 td,.mtbl tr.lv2 td{font-weight:400}
+.mtbl tr.pick.on td{font-weight:600}
+.tgl{display:inline-block;border:0;background:transparent;color:var(--muted);cursor:pointer;width:18px;padding:0;font-size:12px;line-height:1}
+.tgl:hover{color:var(--text)}.tgl.sp{cursor:default}
