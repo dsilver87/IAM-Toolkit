@@ -6,6 +6,7 @@ const SAVED_GROUPS = [
   ["Microsoft", [[["entra"], "Entra user rules", "microsoft-entra-user-rule-builder"], [["entra-device"], "Entra device rules", "microsoft-entra-device-rule-builder"], [["graph-query"], "MS Graph queries", "microsoft-graph-query-builder"], [["graph-batch"], "MS Graph batches", "microsoft-graph-batch-builder"]]],
   ["Reference tables", [[["ref-endpoint"], "Endpoints", "reference"], [["ref-employeetype"], "Employee types", "reference"], [["ref-customprop"], "Custom properties", "reference"], [["ref-extattr"], "Extension attributes", "reference"], [["ref-ctable", "ref-crow"], "Your own tables and their values", "reference"]]],
 ];
+import { openPicker } from "./colorpicker.js";
 import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName, MAX_PAIRS, cleanCombos, mergeCombos } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
@@ -21,8 +22,8 @@ const TEMPLATE = `
       <div class="accbody">
         <p class="hint">The primary colour is for buttons, selection, the logo and the toolbar icon. The section colour is for the section headings in the sidebar and in Settings.</p>
         <div class="accfields">
-          <label class="accfield"><span class="lab">Primary</span><span class="row"><input type="color" id="accPriC" aria-label="Primary colour"><input type="text" id="accPriT" maxlength="7" spellcheck="false" aria-label="Primary colour hex"></span></label>
-          <label class="accfield"><span class="lab">Section colour</span><span class="row"><input type="color" id="accSecC" aria-label="Section colour"><input type="text" id="accSecT" maxlength="7" spellcheck="false" aria-label="Section colour hex"></span></label>
+          <label class="accfield"><span class="lab">Primary</span><span class="row"><button type="button" class="accsw" id="accPriC" aria-label="Primary colour, open the colour picker" title="Open the colour picker"></button><input type="text" id="accPriT" maxlength="7" spellcheck="false" aria-label="Primary colour hex"></span></label>
+          <label class="accfield"><span class="lab">Section colour</span><span class="row"><button type="button" class="accsw" id="accSecC" aria-label="Section colour, open the colour picker" title="Open the colour picker"></button><input type="text" id="accSecT" maxlength="7" spellcheck="false" aria-label="Section colour hex"></span></label>
         </div>
         <div class="accprev" aria-hidden="true">
           <div class="mini"><div class="h1">Saviynt</div><div class="t on">Analytics builder</div><div class="t">Rule builder</div><div class="h1">Microsoft</div><div class="t">Graph query builder</div></div>
@@ -119,7 +120,7 @@ export async function renderSettings(root, { onDone } = {}) {
   function syncAccPanel() {
     if (!T || !$("#accPanel")) return;
     const sec = secPick || T.pairFor(accentPick), pri = accentPick || "#00d5ff";
-    const set = (id, v) => { const el = $(id); if (el !== document.activeElement) el.value = v; el.classList.remove("bad"); };
+    const set = (id, v) => { const el = $(id); if (el.tagName === "BUTTON") { el.style.background = v; return; } if (el !== document.activeElement) el.value = v; el.classList.remove("bad"); };
     set("#accPriC", pri); set("#accPriT", pri); set("#accSecC", sec); set("#accSecT", sec);
     const chip = $("#accChip"); chip.style.setProperty("--pc1", pri); chip.style.setProperty("--pc2", sec);
     const preset = T.PRESETS.find((x) => same(x[1], accentPick));
@@ -159,7 +160,7 @@ export async function renderSettings(root, { onDone } = {}) {
   function wireAccPanel() {
     if (!T || !$("#accPanel")) return;
     const bind = (colorId, textId, apply) => {
-      $(colorId).addEventListener("input", () => apply(T.cleanAccent($(colorId).value)));
+      $(colorId).addEventListener("click", () => openPicker($(colorId), $(textId).value, { change: (hex) => { const v = T.cleanAccent(hex); if (v) apply(v); } }));
       $(textId).addEventListener("input", () => {
         const raw = $(textId).value, v = T.cleanAccent(raw.startsWith("#") ? raw : "#" + raw);
         if (raw.length < 4) { $(textId).classList.remove("bad"); return; }
