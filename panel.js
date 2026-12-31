@@ -45,6 +45,7 @@ import {
 } from "./lib/saviyntRule.js";
 import { entraTips } from "./lib/entraTips.js";
 import { installA11y } from "./a11y.js";
+import { installShortcuts } from "./shortcuts.js";
 import {
   ENTRA_RULE_LIMIT, ENTRA_BUILDER_EXPR_LIMIT, ENTRA_ATTRIBUTES, DEVICE_ATTRIBUTES, DEVICE_VALUE_HINTS, entraAtomRe, ENTRA_OPERATORS, LIST_OPS,
   entraAttrType, operatorsForEntraAttr, formatEntraValue, newEntraRow, parseEntraAtom, ENTRA_ATOM_RE,
@@ -348,3 +349,5 @@ document.getElementById("jumpBtn").addEventListener("click", openJump);
 document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); jump.open ? jump.close() : openJump(); } });
 
 installA11y();
+const shortcuts = installShortcuts({ tools: TOOLS, current: () => nav.querySelector(".tool.on")?.dataset.id, go, openJump });
+document.getElementById("mKeys").addEventListener("click", () => { closeMenu(); shortcuts.open(); });
