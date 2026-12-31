@@ -1,7 +1,8 @@
 import { h } from "./builder.js";
 import { createStatus } from "./status.js";
 import { sqlList } from "./lib/lists.js";
-import { OPS, EXCEL_ROWS, naturalCompare, decodeBytes, mergeParts, baseName, safeName, countBy, sortGroups, showValue, applyFilters, rowsFor, buildCsv, countsTable, guessColumns, dedupeRows, columnValues, groupTree, sortTree, flattenTree, nodeKey, parentKeys } from "./lib/csvmerge.js";
+import { send } from "./handoff.js";
+import { OPS, EXCEL_ROWS, naturalCompare, decodeBytes, mergeParts, baseName, safeName, countBy, sortGroups, showValue, applyFilters, rowsFor, buildCsv, countsTable, guessColumns, MAX_COMBOS, cleanCombos, cleanComboName, makeCombo, resolveCombo, dedupeRows, columnValues, groupTree, sortTree, flattenTree, nodeKey, parentKeys } from "./lib/csvmerge.js";
 
 const fmt = (n) => n.toLocaleString("en-AU");
 const plural = (n, one, many = one + "s") => `${fmt(n)} ${n === 1 ? one : many}`;
@@ -14,10 +15,10 @@ export function createMergeCsvView() {
   let files = [], merged = { columns: [], rows: [], parts: [], bom: false, eol: "\r\n" };
   let cols = [], filters = [], sel = null, sort = { by: "n", dir: -1 }, page = 0, undoSnap = null;   // sel: { values } for a heading (a prefix of the columns) or a full combination
   let view = "grouped", collapsed = new Set(), totalsCol = false;
-  let dedupe = { on: false, col: -1 }, deduped = { rows: [], removed: 0 }, copyCol = 0, copyUnique = false, copySql = false;
+  let dedupe = { on: false, col: -1, keep: "first" }, deduped = { rows: [], removed: 0 }, copyCol = 0, copyUnique = false, copySql = false;
   let filtered = [], groups = [], tree = [], matching = [];
   const srcRows = () => (dedupe.on ? deduped.rows : merged.rows);   // every count, filter and export starts from these
-  const runDedupe = () => { deduped = dedupe.on ? dedupeRows(merged.rows, dedupe.col) : { rows: merged.rows, removed: 0 }; };
+  const runDedupe = () => { deduped = dedupe.on ? dedupeRows(merged.rows, dedupe.col, { keep: dedupe.keep }) : { rows: merged.rows, removed: 0 }; };
   const status = createStatus(), countStatus = createStatus(), rowsStatus = createStatus();
   const filesEl = h("div"), ctlEl = h("div"), countEl = h("div"), filterEl = h("div"), rowsEl = h("div");
   const filterNote = h("span", { class: "hint" }), rowsNote = h("span", { class: "hint" });
@@ -35,7 +36,7 @@ export function createMergeCsvView() {
     if (sel != null && !groups.some((g) => sel.values.every((v, i) => g.values[i] === v))) sel = null;
     matching = sel != null ? rowsFor(filtered, cols.slice(0, sel.values.length), sel.values) : filtered;
   }
-  function refresh() { compute(); drawFiles(); drawCtl(); drawCount(); drawFilters(); drawRows(); drawChrome(); }
+  function refresh() { compute(); drawFiles(); drawCtl(); drawCombos(); drawCount(); drawFilters(); drawRows(); drawChrome(); }
   function changed() { compute(); drawCount(); drawFilterNote(); drawRows(); }
   let timer; const changedSoon = () => { clearTimeout(timer); timer = setTimeout(changed, 200); };
 
@@ -60,7 +61,7 @@ export function createMergeCsvView() {
     if (!cols.length && n) cols = guessColumns(merged.columns).slice(0, 3);
     sel = null; page = 0; refresh();
   }
-  function undo() { if (!undoSnap) return; files = undoSnap; undoSnap = null; if (!files.length) { cols = []; filters = []; dedupe = { on: false, col: -1 }; } rebuild(); status.show("Undone", { kind: "neu", ttl: 2000 }); }
+  function undo() { if (!undoSnap) return; files = undoSnap; undoSnap = null; if (!files.length) { cols = []; filters = []; dedupe = { on: false, col: -1, keep: "first" }; } rebuild(); status.show("Undone", { kind: "neu", ttl: 2000 }); }
   function removeFile(name) { undoSnap = files; files = files.filter((f) => f.name !== name); if (!files.length) { cols = []; filters = []; } rebuild(); status.show(`Removed ${name}`, { undo, ttl: 8000 }); }
   function clearAll() { if (!files.length) return; undoSnap = files; files = []; cols = []; filters = []; rebuild(); status.show("Cleared all files", { undo, ttl: 8000 }); }
 
@@ -75,10 +76,12 @@ export function createMergeCsvView() {
   function dedupeLine() {
     const colSel = h("select", { "aria-label": "Remove duplicates by", disabled: !dedupe.on, onchange: (e) => { dedupe.col = +e.target.value; sel = null; page = 0; changed(); drawFiles(); } },
       [h("option", { value: -1 }, "whole row"), ...merged.columns.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === dedupe.col) o.selected = true; return o; })]);
+    const keepSel = h("select", { "aria-label": "Keep which duplicate", disabled: !dedupe.on, onchange: (e) => { dedupe.keep = e.target.value; sel = null; page = 0; changed(); drawFiles(); } },
+      [["first", "keeping the first"], ["last", "keeping the last"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === dedupe.keep) o.selected = true; return o; }));
     const box = h("input", { type: "checkbox", checked: dedupe.on, onchange: (e) => { dedupe.on = e.target.checked; sel = null; page = 0; changed(); drawFiles(); } });
     const what = dedupe.col >= 0 ? `duplicate ${colName(dedupe.col)} values` : "identical rows";
-    return h("div", {}, h("div", { class: "line", style: "margin-top:8px" }, h("label", { class: "hint" }, box, " Remove duplicates by "), colSel),
-      dedupe.on ? h("div", { class: deduped.removed ? "chk warn" : "chk ok" }, deduped.removed ? `Removed ${plural(deduped.removed, "row")} (${what}), keeping the first of each. ${fmt(deduped.rows.length)} remain.` : `No ${what} found.`) : null);
+    return h("div", {}, h("div", { class: "line", style: "margin-top:8px" }, h("label", { class: "hint" }, box, " Remove duplicates by "), colSel, keepSel),
+      dedupe.on ? h("div", { class: deduped.removed ? "chk warn" : "chk ok" }, deduped.removed ? `Removed ${plural(deduped.removed, "row")} (${what}), keeping the ${dedupe.keep} of each. ${fmt(deduped.rows.length)} remain.` : `No ${what} found.`) : null);
   }
   function drawFiles() {
     if (!files.length) { filesEl.replaceChildren(h("div", { class: "hint" }, "Saviynt splits exports at 50,000 lines. Add every part (or drop them all here) and they are stacked into one table, in file name order, with a single header."),
@@ -95,11 +98,58 @@ export function createMergeCsvView() {
       merged.rows.length > EXCEL_ROWS ? h("div", { class: "chk warn" }, `That is more rows than Excel can open (${fmt(EXCEL_ROWS)}). Count and filter here, then export just the lines you need.`) : null].filter(Boolean));
   }
 
+  // ---- saved setups ----
+  let combos = [], comboPick = "", form = null;   // form: null, or { mode: "save" | "rename", replace: false }
+  const comboEl = h("div", { style: "margin-top:8px" });
+  const loadCombos = () => { try { chrome.storage.local.get("mergeCombos").then((r) => { combos = cleanCombos(r.mergeCombos); drawCombos(); }).catch(() => {}); } catch {} };
+  const storeCombos = async () => { try { await chrome.storage.local.set({ mergeCombos: combos }); } catch {} };
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.mergeCombos) { combos = cleanCombos(ch.mergeCombos.newValue); drawCombos(); } }); } catch {}
+  const state = () => ({ cols, sort, view, totals: totalsCol, filters, dedupe, copyCol, copyUnique, copySql });
+  function applyCombo(c) {
+    const r = resolveCombo(c, merged.columns);
+    cols = r.cols; sort = r.sort; view = r.view; totalsCol = r.totals; collapsed = new Set(); sel = null; page = 0;
+    if (r.filters) filters = r.filters;
+    if (r.dedupe) dedupe = r.dedupe;
+    if (r.copy) { copyCol = r.copy.col; copyUnique = r.copy.unique; copySql = r.copy.sql; }
+    refresh();
+    if (r.missing.length) status.show(`Applied "${c.name}", but ${r.missing.map((x) => `"${x}"`).join(", ")} ${r.missing.length === 1 ? "isn't" : "aren't"} in these files, so ${r.missing.length === 1 ? "it was" : "they were"} skipped`, { kind: "bad", ttl: 9000 });
+    else status.show(`Applied "${c.name}"`, { kind: "neu", ttl: 3000 });
+  }
+  function drawCombos() {
+    const cur = combos.find((c) => c.name === comboPick);
+    const pickSel = h("select", { "aria-label": "Saved setups", onchange: (e) => { comboPick = e.target.value; form = null; const c = combos.find((x) => x.name === comboPick); if (c) applyCombo(c); else drawCombos(); } },
+      [h("option", { value: "" }, combos.length ? "Choose a saved setup…" : "No saved setups yet"), ...combos.map((c) => { const o = h("option", { value: c.name }, c.name); if (c.name === comboPick) o.selected = true; return o; })]);
+    const line = h("div", { class: "line" }, h("span", { class: "hint" }, "Saved"), pickSel,
+      h("button", { class: "btn", disabled: !cols.length, onclick: () => { form = { mode: "save", replace: false }; drawCombos(); comboEl.querySelector("input[type=text]")?.focus(); } }, "Save current…"),
+      cur ? h("button", { class: "btn", onclick: () => { form = { mode: "rename", replace: false }; drawCombos(); comboEl.querySelector("input[type=text]")?.focus(); } }, "Rename") : null,
+      cur ? h("button", { class: "btn", onclick: async () => { combos = combos.filter((c) => c !== cur); comboPick = ""; form = null; drawCombos(); await storeCombos(); status.show(`Deleted "${cur.name}"`, { kind: "neu", ttl: 3000 }); } }, "Delete") : null);
+    comboEl.replaceChildren(line, form ? comboForm(cur) : null);
+  }
+  function comboForm(cur) {
+    const rename = form.mode === "rename", inc = { filters: false, dedupe: false, copy: false };
+    const name = h("input", { type: "text", maxlength: 40, "aria-label": "Setup name", placeholder: "Name, e.g. Task export: endpoint × task type", value: rename ? cur.name : "", style: "min-width:260px" });
+    const note = h("span", { class: "hint" }), go = h("button", { class: "btn pri" }, rename ? "Rename" : "Save");
+    const tick = (label, k, on) => h("label", { class: "hint" }, h("input", { type: "checkbox", disabled: !on, onchange: (e) => { inc[k] = e.target.checked; } }), ` ${label}`);
+    const done = async () => {
+      const nm = cleanComboName(name.value); if (!nm) { note.textContent = "Give it a name."; return; }
+      const clash = combos.find((c) => c.name.toLowerCase() === nm.toLowerCase() && c !== (rename ? cur : null));
+      if (clash && !form.replace) { form.replace = true; go.textContent = `Replace "${clash.name}"`; note.textContent = "That name is already used."; return; }
+      if (rename) { const upd = { ...cur, name: nm }; combos = combos.filter((c) => c !== clash); combos[combos.indexOf(cur)] = upd; comboPick = nm }
+      else { const c = makeCombo(nm, state(), merged.columns, inc); if (!c) return; if (clash) combos = combos.filter((x) => x !== clash); else if (combos.length >= MAX_COMBOS) { note.textContent = `You can keep up to ${MAX_COMBOS} setups. Delete one first.`; return; } combos.push(c); comboPick = c.name; }
+      form = null; drawCombos(); await storeCombos(); status.show(`Saved "${nm}"`, { kind: "neu", ttl: 3000 });
+    };
+    go.onclick = done; name.onkeydown = (e) => { if (e.key === "Enter") done(); else if (e.key === "Escape") { form = null; drawCombos(); } };
+    name.oninput = () => { if (form.replace) { form.replace = false; go.textContent = rename ? "Rename" : "Save"; note.textContent = ""; } };
+    return h("div", { class: "line", style: "flex-wrap:wrap" }, name, go, h("button", { class: "btn", onclick: () => { form = null; drawCombos(); } }, "Cancel"),
+      rename ? null : h("span", { class: "hint", style: "margin-left:6px" }, "Also keep:"),
+      rename ? null : tick("filters", "filters", filters.length > 0), rename ? null : tick("remove duplicates", "dedupe", dedupe.on), rename ? null : tick("copy-column settings", "copy", true), note);
+  }
+
   // ---- count by ----
   const resort = () => { groups = sortGroups(groups, sort); tree = cols.length >= 2 ? sortTree(groupTree(groups), sort) : []; drawCtl(); drawCount(); };
   function drawCtl() {
     const c = merged.columns, chosen = () => sels.map((s) => +s.value).filter((k, i, a) => k >= 0 && a.indexOf(k) === i);
-    const sels = [0, 1, 2].map((i) => h("select", { "aria-label": `Count by column ${i + 1}`, onchange: () => { cols = chosen(); sel = null; collapsed = new Set(); sort = { by: "n", dir: -1 }; page = 0; refresh(); } },
+    const sels = [0, 1, 2].map((i) => h("select", { "aria-label": `Count by column ${i + 1}`, onchange: () => { comboPick = ""; cols = chosen(); sel = null; collapsed = new Set(); sort = { by: "n", dir: -1 }; page = 0; refresh(); } },
       [h("option", { value: -1 }, "(none)"), ...c.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === cols[i]) o.selected = true; return o; })]));
     const cur = (sort.by === "n" ? "n" : "a") + sort.dir;
     const sortSel = h("select", { "aria-label": "Sort order", onchange: (e) => { const v = e.target.value; sort = v[0] === "n" ? { by: "n", dir: +v.slice(1) } : { by: sort.by === "n" ? 0 : sort.by, dir: +v.slice(1) }; resort(); } },
@@ -178,6 +228,7 @@ export function createMergeCsvView() {
     colBar.replaceChildren(h("span", { class: "hint" }, "Values of"), colSel, h("label", { class: "hint" }, uq, " Unique only"),
       h("label", { class: "hint", title: "Quoted, comma-separated and in brackets, for an IN (...) clause. Duplicates are removed." }, h("input", { type: "checkbox", checked: copySql, onchange: (e) => { copySql = e.target.checked; } }), " As SQL list"),
       h("button", { class: "btn", onclick: async () => { const v = valuesOf(); await navigator.clipboard.writeText(valuesText()); rowsStatus.show(`✓ Copied ${plural(v.length, "value")}${copySql ? " as a SQL list" : ""}${copyUnique || copySql ? "" : ` (${plural(new Set(v.map((x) => x.toLowerCase())).size, "unique value")})`}`, { ttl: 3500 }); } }, "Copy values"),
+      h("button", { class: "btn", title: "Put these values into List A in the Lists tool", onclick: () => { const v = valuesOf(); if (!v.length) return; send("lists-a", v.join("\n")); location.hash = "tools-lists"; } }, "Send to Lists"),
       h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}${copySql ? "-sql" : ""}.txt`, valuesText() + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"));
   }
   function drawRows() {
@@ -198,7 +249,7 @@ export function createMergeCsvView() {
   const fileInput = h("input", { type: "file", multiple: true, accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { await addFiles([...e.target.files]); e.target.value = ""; } });
   const dropZone = h("div", { class: "dropzone" }, h("div", { class: "big" }, "Drop the files here"), h("div", { class: "hint" }, "They are added to the list and stacked"));
   const filesPanel = h("div", { class: "panel dropwrap" }, h("div", { class: "head" }, h("span", { class: "label" }, "Files")), filesEl, dropZone);
-  const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, copyCounts, dlCounts), ctlEl, h("div", { style: "margin-top:8px" }, countEl));
+  const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, copyCounts, dlCounts), ctlEl, comboEl, h("div", { style: "margin-top:8px" }, countEl));
   const filterPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Filter"), filterNote, h("span", { class: "spacer" }),
     h("button", { class: "btn", onclick: () => { filters.push({ col: cols[0] ?? 0, op: "is", value: "" }); drawFilters(); filterEl.querySelector("input")?.focus(); } }, "+ Add filter")), filterEl);
   const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching lines"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), colBar, rowsEl);
@@ -216,6 +267,7 @@ export function createMergeCsvView() {
   document.addEventListener("dragover", (e) => { if (isFiles(e)) e.preventDefault(); });
   document.addEventListener("dragleave", (e) => { if (isFiles(e) && --depth <= 0) { depth = 0; over(false); } });
   document.addEventListener("drop", async (e) => { if (!isFiles(e)) return; e.preventDefault(); depth = 0; over(false); await addFiles([...e.dataTransfer.files]); });
+  loadCombos(); drawCombos();
   refresh();
   return root;
 }

@@ -1,4 +1,5 @@
 import { createStatus, copyButton } from "./status.js";
+import { receive } from "./handoff.js";
 import { h, exampleChips } from "./builder.js";
 import { highlightJson } from "./highlight.js";
 import { compareLists, LINE_TOOLS, listStats, sqlList } from "./lib/lists.js";
@@ -9,7 +10,7 @@ import { formatJson, minifyJson, parseJson, jsonStats } from "./lib/jsonfmt.js";
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const sel = (opts, v, cb, cls = "") => h("select", { class: cls, onchange: (e) => cb(e.target.value) },
   opts.map((o) => { const [val, l] = Array.isArray(o) ? o : [o, o]; const el = h("option", { value: val }, l); if (String(val) === String(v)) el.selected = true; return el; }));
-const copyBtn = (status, get, title) => copyButton(status, get, { title });
+const copyBtn = (status, get, title, what = "") => copyButton(status, get, { title, what });
 const area = (ph, rows, cb, extra = {}) => h("textarea", { rows, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: ph, oninput: (e) => cb(e.target.value), ...extra });
 const check = (text, on, cb) => h("label", { class: "opt", style: "margin-top:6px" }, h("input", { type: "checkbox", checked: on, onchange: (e) => cb(e.target.checked) }), h("span", {}, text));
 const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 0" }, items.map(([id, label]) => h("button", { class: "pill" + (cur === id ? " on" : ""), onclick: () => cb(id) }, label)));
@@ -52,7 +53,7 @@ export function createListsView() {
   function drawSqlCtl() {
     put(sqlEl,
       h("div", { class: "head" }, h("span", { class: "label" }, "SQL list"), sqlNote, h("span", { class: "spacer" }), h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ["R", "Result above"]], sq.src, (v) => { sq.src = v; drawSql(); }),
-        copyBtn(status, () => sqlText, "Copy the SQL list")),
+        copyBtn(status, () => sqlText, "Copy the SQL list", "the SQL list")),
       h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
         check("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), check("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), check("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); }),
         h("span", { class: "hint", style: "margin-left:8px" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawSql(); }), h("span", { class: "hint" }, "values")),
@@ -76,7 +77,7 @@ export function createListsView() {
   const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,
     h("button", { class: "btn", onclick: () => { undo = { a, b, ta: taA.value, tb: taB.value }; a = b = ""; taA.value = taB.value = ""; update(); drawTools(); } }, "Clear both"),
-    status.el, h("span", { class: "spacer" }), copyBtn(status, () => curList.join("\n"), "Copy the result list"));
+    status.el, h("span", { class: "spacer" }), copyBtn(status, () => curList.join("\n"), "Copy the result list", "the result list"));
   function drawTools() {
     put(toolsEl, 
       h("div", { class: "head" }, h("span", { class: "label" }, "Clean up"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Apply to"), sel([["A", "List A"], ["B", "List B"]], target, (v) => { target = v; })),
@@ -90,6 +91,8 @@ export function createListsView() {
   }
   root.append(inputsEl, resultEl, toolsEl, sqlEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Everything stays in this window — nothing is stored or sent anywhere."));
   drawSqlCtl(); update(); drawTools();
+  // Values sent from another tool (Merge CSV) go into List A; Undo last puts the old lists back.
+  receive("lists-a", (text) => { undo = { a, b, ta: taA.value, tb: taB.value }; a = text; taA.value = text; sq.src = "A"; drawSqlCtl(); update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });
   return root;
 }
 

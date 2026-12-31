@@ -6,7 +6,7 @@ const SAVED_GROUPS = [
   ["Microsoft", [[["entra"], "Entra user rules", "microsoft-entra-user-rule-builder"], [["entra-device"], "Entra device rules", "microsoft-entra-device-rule-builder"], [["graph-query"], "MS Graph queries", "microsoft-graph-query-builder"], [["graph-batch"], "MS Graph batches", "microsoft-graph-batch-builder"]]],
   ["Reference tables", [[["ref-endpoint"], "Endpoints", "reference"], [["ref-employeetype"], "Employee types", "reference"], [["ref-customprop"], "Custom properties", "reference"], [["ref-extattr"], "Extension attributes", "reference"], [["ref-ctable", "ref-crow"], "Your own tables and their values", "reference"]]],
 ];
-import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName, MAX_PAIRS } from "./lib/backup.js";
+import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName, MAX_PAIRS, cleanCombos, mergeCombos } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
 const TEMPLATE = `
@@ -200,7 +200,7 @@ export async function renderSettings(root, { onDone } = {}) {
   });
   const msg = (t) => { $("[data-bkmsg]").textContent = t; };
   $("[data-export]").addEventListener("click", async () => {
-    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), accent: T ? T.stored() : null, accent2: T ? T.stored2() : null, accentPairs: cleanPairs((await chrome.storage.local.get("accentPairs")).accentPairs), refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
+    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), accent: T ? T.stored() : null, accent2: T ? T.stored2() : null, accentPairs: cleanPairs((await chrome.storage.local.get("accentPairs")).accentPairs), mergeCombos: cleanCombos((await chrome.storage.local.get("mergeCombos")).mergeCombos), refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     a.download = `iam-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); msg("Backup downloaded.");
   });
@@ -216,8 +216,10 @@ export async function renderSettings(root, { onDone } = {}) {
     let pairsAdded = 0;
     if (T && (r.settings.accent || r.settings.accent2)) { accentSaved = accentPick = r.settings.accent || null; secSaved = secPick = r.settings.accent2 || null; T.setAccent(accentSaved, secSaved); }
     if (T && r.settings.accentPairs) { const mp = mergePairs(savedPairs, r.settings.accentPairs); savedPairs = mp.list; pairsAdded = mp.added; pairsLoaded = true; await chrome.storage.local.set({ accentPairs: savedPairs }); }
+    let combosAdded = 0;
+    if (r.settings.mergeCombos) { try { const mc = mergeCombos((await chrome.storage.local.get("mergeCombos")).mergeCombos, r.settings.mergeCombos); combosAdded = mc.added; await chrome.storage.local.set({ mergeCombos: mc.list }); } catch {} }
     if (T) { selPair = pairIndex(); drawSwatches(); syncAccPanel(); }
-    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
+    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (combosAdded ? `, ${combosAdded} Merge CSV setup${combosAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();
   });
   $("[data-cancel]").addEventListener("click", () => { if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });

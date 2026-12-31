@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.3.1", date: "2026-12-16", items: [
+    "Merge CSV: saved setups (columns, sort, view, and optionally filters, duplicate removal and copy-column choice, stored by column name and included in the backup), keep the first or last duplicate, and Send to Lists to put a column straight into List A.",
     "Lists: new SQL list panel that formats List A, List B or the result as a quoted, comma-separated list for an IN (...) clause, with options for quotes, brackets, one value per line and splitting long lists. Merge CSV can copy a column the same way.",
     "New Merge CSV tool (Tools): stacks the parts of a Saviynt export (split at 50,000 lines) into one file, counts the rows by up to three columns such as endpoint and task type (grouped under each endpoint with counts at both levels, sortable by count or A to Z), filters, removes duplicates by a column or whole row, copies a column's values (optionally unique only), and exports the lines behind any count.",
     "Accent colour: a second colour for section headings. Each preset has a matching pair, a custom colour gets one generated, and you can type your own. Pairs can be saved by name (up to 8) and are part of the backup. Buttons, selection, the logo and the toolbar icon stay on the primary colour.",
