@@ -1,19 +1,22 @@
 import { h } from "./builder.js";
 import { createStatus } from "./status.js";
-import { OPS, EXCEL_ROWS, naturalCompare, decodeBytes, mergeParts, baseName, safeName, countBy, sortGroups, showValue, applyFilters, rowsFor, buildCsv, countsTable, guessColumns, groupTree, sortTree, flattenTree, nodeKey, parentKeys } from "./lib/csvmerge.js";
+import { OPS, EXCEL_ROWS, naturalCompare, decodeBytes, mergeParts, baseName, safeName, countBy, sortGroups, showValue, applyFilters, rowsFor, buildCsv, countsTable, guessColumns, dedupeRows, columnValues, groupTree, sortTree, flattenTree, nodeKey, parentKeys } from "./lib/csvmerge.js";
 
 const fmt = (n) => n.toLocaleString("en-AU");
 const plural = (n, one, many = one + "s") => `${fmt(n)} ${n === 1 ? one : many}`;
 const MAX_FILE = 200 * 1024 * 1024, MAX_TOTAL = 400 * 1024 * 1024, PAGE = 100, MAX_GROUPS = 3000;
 const SORTS = [["n-1", "Count, high to low"], ["n1", "Count, low to high"], ["a1", "A to Z"], ["a-1", "Z to A"]];
-const download = (name, text) => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
+const download = (name, text, type = "text/csv") => { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: type + ";charset=utf-8" })), download: name }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); };
 
 // Merge CSV: stack the parts of a Saviynt export (it splits at 50,000 lines), count the rows by one to three columns, filter, and export the lines behind a count.
 export function createMergeCsvView() {
   let files = [], merged = { columns: [], rows: [], parts: [], bom: false, eol: "\r\n" };
   let cols = [], filters = [], sel = null, sort = { by: "n", dir: -1 }, page = 0, undoSnap = null;   // sel: { values } for a heading (a prefix of the columns) or a full combination
   let view = "grouped", collapsed = new Set(), totalsCol = false;
+  let dedupe = { on: false, col: -1 }, deduped = { rows: [], removed: 0 }, copyCol = 0, copyUnique = false;
   let filtered = [], groups = [], tree = [], matching = [];
+  const srcRows = () => (dedupe.on ? deduped.rows : merged.rows);   // every count, filter and export starts from these
+  const runDedupe = () => { deduped = dedupe.on ? dedupeRows(merged.rows, dedupe.col) : { rows: merged.rows, removed: 0 }; };
   const status = createStatus(), countStatus = createStatus(), rowsStatus = createStatus();
   const filesEl = h("div"), ctlEl = h("div"), countEl = h("div"), filterEl = h("div"), rowsEl = h("div");
   const filterNote = h("span", { class: "hint" }), rowsNote = h("span", { class: "hint" });
@@ -24,7 +27,8 @@ export function createMergeCsvView() {
   const colName = (k) => merged.columns[k] || `(column ${k + 1})`;
 
   function compute() {
-    filtered = applyFilters(merged.rows, filters);
+    runDedupe();
+    filtered = applyFilters(srcRows(), filters);
     groups = cols.length ? sortGroups(countBy(filtered, cols), sort) : [];
     tree = cols.length >= 2 ? sortTree(groupTree(groups), sort) : [];
     if (sel != null && !groups.some((g) => sel.values.every((v, i) => g.values[i] === v))) sel = null;
@@ -51,11 +55,11 @@ export function createMergeCsvView() {
   function rebuild() {
     files = [...files].sort((a, b) => naturalCompare(a.name, b.name));
     merged = mergeParts(files);
-    const n = merged.columns.length; cols = cols.filter((k) => k < n); filters = filters.filter((f) => f.col < n);
+    const n = merged.columns.length; cols = cols.filter((k) => k < n); if (dedupe.col >= n) dedupe.col = -1; if (copyCol >= n) copyCol = 0; filters = filters.filter((f) => f.col < n);
     if (!cols.length && n) cols = guessColumns(merged.columns).slice(0, 3);
     sel = null; page = 0; refresh();
   }
-  function undo() { if (!undoSnap) return; files = undoSnap; undoSnap = null; if (!files.length) { cols = []; filters = []; } rebuild(); status.show("Undone", { kind: "neu", ttl: 2000 }); }
+  function undo() { if (!undoSnap) return; files = undoSnap; undoSnap = null; if (!files.length) { cols = []; filters = []; dedupe = { on: false, col: -1 }; } rebuild(); status.show("Undone", { kind: "neu", ttl: 2000 }); }
   function removeFile(name) { undoSnap = files; files = files.filter((f) => f.name !== name); if (!files.length) { cols = []; filters = []; } rebuild(); status.show(`Removed ${name}`, { undo, ttl: 8000 }); }
   function clearAll() { if (!files.length) return; undoSnap = files; files = []; cols = []; filters = []; rebuild(); status.show("Cleared all files", { undo, ttl: 8000 }); }
 
@@ -67,6 +71,14 @@ export function createMergeCsvView() {
     if (p.ragged) bits.push(`${plural(p.ragged, "row")} with the wrong number of cells, fixed`);
     return bits.join("; ");
   };
+  function dedupeLine() {
+    const colSel = h("select", { "aria-label": "Remove duplicates by", disabled: !dedupe.on, onchange: (e) => { dedupe.col = +e.target.value; sel = null; page = 0; changed(); drawFiles(); } },
+      [h("option", { value: -1 }, "whole row"), ...merged.columns.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === dedupe.col) o.selected = true; return o; })]);
+    const box = h("input", { type: "checkbox", checked: dedupe.on, onchange: (e) => { dedupe.on = e.target.checked; sel = null; page = 0; changed(); drawFiles(); } });
+    const what = dedupe.col >= 0 ? `duplicate ${colName(dedupe.col)} values` : "identical rows";
+    return h("div", {}, h("div", { class: "line", style: "margin-top:8px" }, h("label", { class: "hint" }, box, " Remove duplicates by "), colSel),
+      dedupe.on ? h("div", { class: deduped.removed ? "chk warn" : "chk ok" }, deduped.removed ? `Removed ${plural(deduped.removed, "row")} (${what}), keeping the first of each. ${fmt(deduped.rows.length)} remain.` : `No ${what} found.`) : null);
+  }
   function drawFiles() {
     if (!files.length) { filesEl.replaceChildren(h("div", { class: "hint" }, "Saviynt splits exports at 50,000 lines. Add every part (or drop them all here) and they are stacked into one table, in file name order, with a single header."),
       h("div", { class: "line", style: "margin-top:8px" }, h("button", { class: "btn pri", onclick: () => fileInput.click() }, "Add files…"))); return; }
@@ -76,6 +88,7 @@ export function createMergeCsvView() {
     filesEl.replaceChildren(...[
       h("div", { class: "mscroll", style: "max-height:260px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, h("th", {}, "File"), h("th", { class: "num" }, "Rows"), h("th", {}, "Notes"), h("th"))), h("tbody", {}, rows))),
       h("div", { class: "chk ok" }, `${plural(files.length, "file")} · ${plural(merged.rows.length, "row")} · ${plural(merged.columns.length, "column")}`),
+      dedupeLine(),
       differ ? h("div", { class: "chk warn" }, "Some parts don't have the same columns as the first. They were matched by column name and any gaps left blank.") : null,
       ragged ? h("div", { class: "chk warn" }, `${plural(ragged, "row")} had too few or too many cells and was padded or trimmed to fit.`) : null,
       merged.rows.length > EXCEL_ROWS ? h("div", { class: "chk warn" }, `That is more rows than Excel can open (${fmt(EXCEL_ROWS)}). Count and filter here, then export just the lines you need.`) : null].filter(Boolean));
@@ -135,7 +148,7 @@ export function createMergeCsvView() {
   const dlCounts = h("button", { class: "btn", onclick: () => { const t = countsOf(false); download(`${base()}-counts.csv`, buildCsv(t.head, t.body, { eol: merged.eol, bom: merged.bom })); countStatus.show("✓ Downloaded", { ttl: 2500 }); } }, "Download counts");
 
   // ---- filter ----
-  function drawFilterNote() { filterNote.textContent = filters.length ? `${fmt(filtered.length)} of ${fmt(merged.rows.length)} rows match` : ""; }
+  function drawFilterNote() { filterNote.textContent = filters.length ? `${fmt(filtered.length)} of ${fmt(srcRows().length)} rows match` : ""; }
   function drawFilters() {
     const c = merged.columns;
     const row = (f, i) => h("div", { class: "line" },
@@ -153,9 +166,20 @@ export function createMergeCsvView() {
   const clearSel = h("button", { class: "btn", onclick: () => { sel = null; page = 0; markSel(); compute(); drawRows(); } }, "Clear selection");
   const copyRows = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(csvOf(matching)); rowsStatus.show(`✓ Copied ${plural(matching.length, "line")}`, { ttl: 2500 }); } }, "Copy");
   const dlRows = h("button", { class: "btn pri", onclick: () => { download(rowsName(), csvOf(matching)); rowsStatus.show(`✓ Downloaded ${plural(matching.length, "line")}`, { ttl: 2500 }); } }, "Download");
+  // Copy or download the values of one column from the lines shown, one per line (blank values skipped).
+  const colBar = h("div", { class: "line", style: "margin:8px 0 0" });
+  const valuesOf = () => columnValues(matching, copyCol, { unique: copyUnique });
+  function drawColBar() {
+    if (!matching.length) { colBar.replaceChildren(); colBar.hidden = true; return; } colBar.hidden = false;
+    const colSel = h("select", { "aria-label": "Column to copy", onchange: (e) => { copyCol = +e.target.value; } }, merged.columns.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === copyCol) o.selected = true; return o; }));
+    const uq = h("input", { type: "checkbox", checked: copyUnique, onchange: (e) => { copyUnique = e.target.checked; } });
+    colBar.replaceChildren(h("span", { class: "hint" }, "Values of"), colSel, h("label", { class: "hint" }, uq, " Unique only"),
+      h("button", { class: "btn", onclick: async () => { const v = valuesOf(); await navigator.clipboard.writeText(v.join("\n")); rowsStatus.show(`✓ Copied ${plural(v.length, "value")}${copyUnique ? "" : ` (${plural(new Set(v.map((x) => x.toLowerCase())).size, "unique value")})`}`, { ttl: 3500 }); } }, "Copy values"),
+      h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}.txt`, v.join("\n") + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"));
+  }
   function drawRows() {
     const n = matching.length, pages = Math.max(1, Math.ceil(n / PAGE)); page = Math.min(page, pages - 1);
-    clearSel.hidden = sel == null; copyRows.hidden = dlRows.hidden = !n;
+    clearSel.hidden = sel == null; copyRows.hidden = dlRows.hidden = !n; drawColBar();
     rowsNote.textContent = plural(n, "line") + (sel != null ? ` · ${selText()}` : filters.length ? " · filtered" : "");
     if (!n) { rowsEl.replaceChildren(h("div", { class: "hint" }, merged.rows.length ? "No lines to show." : "")); return; }
     const from = page * PAGE, slice = matching.slice(from, from + PAGE);
@@ -174,10 +198,10 @@ export function createMergeCsvView() {
   const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, copyCounts, dlCounts), ctlEl, h("div", { style: "margin-top:8px" }, countEl));
   const filterPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Filter"), filterNote, h("span", { class: "spacer" }),
     h("button", { class: "btn", onclick: () => { filters.push({ col: cols[0] ?? 0, op: "is", value: "" }); drawFilters(); filterEl.querySelector("input")?.focus(); } }, "+ Add filter")), filterEl);
-  const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching lines"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), rowsEl);
+  const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching lines"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), colBar, rowsEl);
   const addBtn = h("button", { class: "btn", onclick: () => fileInput.click() }, "Add files…");
   const clearBtn = h("button", { class: "btn", onclick: clearAll }, "Clear all");
-  const dlMerged = h("button", { class: "btn pri", title: "All rows from every file in one CSV", onclick: () => { download(`${base()}-merged.csv`, csvOf(merged.rows)); status.show(`✓ Downloaded ${plural(merged.rows.length, "row")}`, { ttl: 3000 }); } }, "Download merged");
+  const dlMerged = h("button", { class: "btn pri", title: "All rows from every file in one CSV (without duplicates when that is on)", onclick: () => { const r = srcRows(); download(`${base()}-merged.csv`, csvOf(r)); status.show(`✓ Downloaded ${plural(r.length, "row")}`, { ttl: 3000 }); } }, "Download merged");
   function drawChrome() { const has = files.length > 0; [countPanel, filterPanel, rowsPanel].forEach((p) => { p.hidden = !has; }); clearBtn.hidden = dlMerged.hidden = !has; }
 
   const root = h("div", {}, filesPanel, countPanel, filterPanel, rowsPanel);
