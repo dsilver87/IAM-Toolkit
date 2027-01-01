@@ -72,12 +72,12 @@ export function createListsView() {
       snapshot(); if (which === "A") { taA.value = outPlain; a = outPlain; } else { taB.value = outPlain; b = outPlain; }
       status.show(`✓ Output put in List ${which}`, { ttl: 3000 }); update(); drawTools();
     } }, `Use as List ${which}`);
-    const seg = (id, label) => h("button", { type: "button", class: "pill" + (fmt === id ? " on" : ""), "aria-pressed": String(fmt === id), onclick: () => { fmt = id; drawOutCtl(); } }, label);
+    const fmtSeg = h("div", { class: "segmented", role: "group", "aria-label": "Format" }, [["plain", "Plain list"], ["sql", "SQL list"]].map(([id, label]) => h("button", { type: "button", class: fmt === id ? "on" : "", "aria-pressed": String(fmt === id), onclick: () => { if (fmt !== id) { fmt = id; drawOutCtl(); } } }, label)));
     put(outEl,
-      outputBar({ label: "Output", note: outNote, get: () => outText, filename: "list-output.txt", self: "tools-lists", status, what: "the output", copyTitle: "Copy the output" }),
-      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Show"), showSel, h("span", { class: "spacer" }), useAs("A"), useAs("B")),
+      outputBar({ label: "Output", note: outNote, lead: [useAs("A"), useAs("B")], get: () => outText, filename: "list-output.txt", self: "tools-lists", status, what: "the output", copyTitle: "Copy the output" }),
+      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Show"), showSel),
       ...(view === "compare" ? [h("div", { class: "seg", style: "margin:6px 0 0;flex-wrap:wrap" }, KINDS.map(([id, label]) => h("button", { class: "pill" + (show === id ? " on" : ""), onclick: () => { show = id; drawOutCtl(); } }, `${label} (${r[id].length})`)))] : []),
-      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Format"), seg("plain", "Plain list"), seg("sql", "SQL list")),
+      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Format"), fmtSeg),
       ...(fmt === "sql" ? [h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
         chip("Quote values", sq.quote, (v) => { sq.quote = v; drawOut(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawOut(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawOut(); }),
         h("span", { class: "hint" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawOut(); }), h("span", { class: "hint" }, "values"))] : []),

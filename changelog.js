@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "2.0.0", date: "2027-01-02", items: [
+    "2.0.0 beta 4. Lists: the Output buttons (Use as List A and B, Send to, Download, Copy) are one row and one size, and Format is a two-way toggle instead of two pills.",
     "2.0.0 beta 3. The SQL query builder has join rows. Each joined table is one row with a join type drop-down (INNER or LEFT) and a table drop-down, with the join condition shown beside it. Press Add join for another. Picking a table also joins the tables it needs, and a join that another table needs cannot be removed until that table goes. Start from is a drop-down.",
     "2.0.0 beta 2. The Analytics builder is now the SQL query builder (saved workspaces and your last-used tool carry over). Its table list uses toggle buttons with the join type beside each one instead of tick boxes and a grid, which also fits narrow panels.",
     "2.0.0 beta 1. First beta. Full technical and UX pass with no new features. Narrow panels (about 400 px wide) no longer scroll sideways in Analytics, the CSV tools, Graph query and Cron. Disabled Copy and Save buttons now look disabled. userAccountControl has its Copy button next to the value, like the other tools. Settings and the shortcut sheet use correct heading levels for screen readers. Automated tests no longer fail when the build machine is in a different time zone.",

@@ -1022,6 +1022,11 @@ async def main():
         check(float(await pg.locator("main .head button.primary").first.evaluate("e=>getComputedStyle(e).opacity")) < 0.9, "A disabled primary button looks disabled")
         await pg.goto(f"chrome-extension://{eid}/panel.html#decoders-useraccountcontrol"); await pg.wait_for_timeout(400)
         check(await pg.locator("main .head button.primary", has_text="Copy").count() == 1, "userAccountControl: Copy sits in the value header")
+        # beta 4: Lists output bar buttons are one size, Format is a toggle
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(400)
+        _hs = await pg.evaluate("()=>{const bar=[...document.querySelectorAll('main .head')].find(h=>h.querySelector('.label')&&h.querySelector('.label').textContent==='Output');return [...bar.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().height>0).map(b=>Math.round(b.getBoundingClientRect().height))}")
+        check(len(_hs) >= 5 and len(set(_hs)) == 1, f"Lists: every button in the Output bar is the same height ({_hs})")
+        check(await pg.locator('main .segmented[aria-label="Format"]').count() == 1, "Lists: Format is a toggle")
         # 2.0 alpha 7: density
         _bh = "()=>parseFloat(getComputedStyle(document.querySelector('main button.btn')).height)"
         _h0 = await pg.evaluate(_bh)
