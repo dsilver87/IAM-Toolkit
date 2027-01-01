@@ -7,7 +7,7 @@ import { send, receive } from "./handoff.js";
 import { parseCsv } from "./lib/csv.js";
 import { decodeBytes } from "./lib/csvmerge.js";
 import { cleanFindPresets, STARTER_PRESETS } from "./lib/findreplace.js";
-import { STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, cleanWorkflowName, cleanStep, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
+import { STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, EXTRACTS, FORMATS, FINAL_TYPES, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, mergeWorkflows, buildWorkflowsFile, parseWorkflowsFile, cleanWorkflowName, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const clip = (t, n = 40) => (String(t).length > n ? String(t).slice(0, n) + "…" : String(t));
@@ -61,8 +61,25 @@ export function createWorkflowsView() {
       cur ? h("button", { class: "btn" + (changed ? " pri" : ""), disabled: !can || !changed, title: "Overwrite this saved workflow with the steps below", onclick: async () => { const i = flows.indexOf(cur); flows[i] = cleanWorkflows([{ name: cur.name, steps }])[0]; await store(); drawSaved(); status.show(`✓ Updated "${cur.name}"`, { ttl: 3000 }); } }, "Update") : null,
       cur ? h("button", { class: "btn", onclick: () => { form = { mode: "rename", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); } }, "Rename") : null,
       cur ? h("button", { class: "btn", onclick: async () => { flows = flows.filter((w) => w !== cur); pick = ""; form = null; await store(); drawSaved(); status.show(`Deleted "${cur.name}"`, { ttl: 3000 }); } }, "Delete") : null,
-      changed ? h("span", { class: "hint" }, "Changed since saved") : null));
+      changed ? h("span", { class: "hint" }, "Changed since saved") : null),
+      h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Files"),
+        h("button", { class: "btn", onclick: () => importInput.click(), title: "Add workflows from a file. Ones with a name you already have are skipped." }, "Import…"),
+        h("button", { class: "btn", disabled: !cur, onclick: () => exportFile([cur], cur && cur.name), title: "Save the chosen workflow as a file to share" }, "Export this"),
+        h("button", { class: "btn", disabled: !flows.length, onclick: () => exportFile(flows, "all"), title: "Save every saved workflow as one file" }, "Export all"), importInput));
     drawForm();
+  }
+  const importInput = h("input", { type: "file", accept: ".json,application/json", style: "display:none", onchange: async (e) => {
+    const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const r = parseWorkflowsFile(await f.text());
+    if (!r.ok) { status.show(r.error, { kind: "bad", ttl: 5000 }); return; }
+    const m = mergeWorkflows(flows, r.list); flows = m.list; await store(); drawSaved();
+    const same = r.list.length - m.added;
+    status.show(m.added ? `✓ Added ${plural(m.added, "workflow")}${same ? `. ${plural(same, "one")} already had that name` : ""}` : `Nothing added. ${same === 1 ? "That name is" : "Those names are"} already used.`, { kind: m.added ? "ok" : "neu", ttl: 5000 });
+  } });
+  function exportFile(list, label) {
+    const a = h("a", { href: URL.createObjectURL(new Blob([buildWorkflowsFile(list)], { type: "application/json" })), download: label === "all" ? "iam-toolkit-workflows.json" : `iam-toolkit-workflow-${String(label).replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "workflow"}.json` });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    status.show(`✓ Exported ${plural(list.length, "workflow")}`, { ttl: 3000 });
   }
   function drawForm() {
     if (!form) { put(formEl); return; }
@@ -88,10 +105,12 @@ export function createWorkflowsView() {
   const drawSavedSoft = () => { const was = dirty(); if (was !== savedDirty) { savedDirty = was; drawSaved(); } };
   function addStep(type) {
     if (steps.length >= MAX_STEPS) { status.show(`A workflow can have up to ${MAX_STEPS} steps.`, { kind: "bad", ttl: 3500 }); return; }
-    if (steps.some((s) => s.type === type) && (type === "column" || type === "sql")) { status.show(`There is already a ${STEP_TYPES[type].title} step.`, { kind: "bad", ttl: 3500 }); return; }
+    const fin = FINAL_TYPES.includes(type);
+    if (type === "column" && steps.some((s) => s.type === "column")) { status.show(`There is already a ${STEP_TYPES[type].title} step.`, { kind: "bad", ttl: 3500 }); return; }
+    if (fin && steps.some((s) => FINAL_TYPES.includes(s.type))) { status.show("A workflow can have one format step, and it goes last.", { kind: "bad", ttl: 3500 }); return; }
     const s = STEP_TYPES[type].make();
     if (type === "column") steps.unshift(s);
-    else if (type !== "sql" && steps.length && steps[steps.length - 1].type === "sql") steps.splice(steps.length - 1, 0, s);
+    else if (!fin && steps.length && FINAL_TYPES.includes(steps[steps.length - 1].type)) steps.splice(steps.length - 1, 0, s);
     else steps.push(s);
     edited = true; drawSteps(); drawSavedSoft();
   }
@@ -115,6 +134,18 @@ export function createWorkflowsView() {
         return [h("div", { class: "line" }, f, h("span", { class: "hint" }, "→"), r), h("div", { class: "line" }, re, ic, h("span", { class: "spacer" }), use)];
       }
       case "clean": return [h("div", { class: "line", style: "flex-wrap:wrap" }, chip("Trim spaces", s.trim, (v) => { s.trim = v; touch(); }), chip("Remove blank items", s.blanks, (v) => { s.blanks = v; touch(); }), chip("Remove duplicates", s.dedupe, (v) => { s.dedupe = v; touch(); }), chip("Ignore case", s.ic, (v) => { s.ic = v; touch(); }, { title: "For finding duplicates" }))];
+      case "extract": {
+        const pat = text(s.pattern, "Pattern, e.g. S\\d+  (a (group) keeps just the group)", "Pattern", (v) => { s.pattern = v; touch(); });
+        const ic = chip("Ignore case", s.ic, (v) => { s.ic = v; touch(); });
+        return [h("div", { class: "line" }, sel(EXTRACTS, s.kind, (v) => { s.kind = v; edited = true; drawSteps(); drawSavedSoft(); }, "What to extract"), ...(s.kind === "custom" ? [pat, ic] : []))];
+      }
+      case "affix": return [h("div", { class: "line" }, h("span", { class: "hint" }, "Before"), text(s.prefix, "(nothing)", "Text before", (v) => { s.prefix = v; touch(); }), h("span", { class: "hint" }, "After"), text(s.suffix, "e.g. @example.com", "Text after", (v) => { s.suffix = v; touch(); }))];
+      case "format": {
+        const custom = s.kind === "custom";
+        return [h("div", { class: "line", style: "flex-wrap:wrap" }, sel(FORMATS, s.kind, (v) => { s.kind = v; edited = true; drawSteps(); drawSavedSoft(); }, "Format"), chip("One per line", s.multiline, (v) => { s.multiline = v; touch(); }), chip("Remove duplicates", s.dedupe, (v) => { s.dedupe = v; touch(); })),
+          ...(custom ? [h("div", { class: "line" }, h("span", { class: "hint" }, "Start with"), text(s.before, "e.g. userPrincipalName in (", "Start with", (v) => { s.before = v; touch(); }), h("span", { class: "hint" }, "End with"), text(s.after, "e.g. )", "End with", (v) => { s.after = v; touch(); })),
+            h("div", { class: "line" }, h("span", { class: "hint" }, "Between items"), text(s.sep, ",", "Between items", (v) => { s.sep = v; touch(); }, "othersep"), h("span", { class: "hint" }, "Quote each with"), text(s.quote, "none", "Quote each item with", (v) => { s.quote = v; touch(); }, "othersep"))] : [])];
+      }
       case "sort": return [h("div", { class: "line" }, sel(SORTS, s.mode, (v) => { s.mode = v; touch(); }, "Sort order"))];
       case "case": return [h("div", { class: "line" }, sel(CASES, s.mode, (v) => { s.mode = v; touch(); }, "Case"))];
       case "compare": {
@@ -136,7 +167,7 @@ export function createWorkflowsView() {
         ...controls(s), info, err);
       return { el, info, err };
     });
-    const opts = STEP_ORDER.filter((t) => !(["column", "sql"].includes(t) && steps.some((s) => s.type === t)));
+    const opts = STEP_ORDER.filter((t) => !(t === "column" && steps.some((s) => s.type === t)) && !(FINAL_TYPES.includes(t) && steps.some((s) => FINAL_TYPES.includes(s.type))));
     const add = h("select", { "aria-label": "Add a step", onchange: (e) => { const t = e.target.value; e.target.value = ""; if (t) addStep(t); } },
       [h("option", { value: "" }, steps.length ? "Add a step…" : "Add the first step…"), ...opts.map((t) => h("option", { value: t, title: STEP_TYPES[t].hint }, STEP_TYPES[t].title))]);
     put(stepsEl, cards.length ? cards.map((c) => c.el) : h("div", { class: "hint", style: "margin-top:8px" }, "No steps yet. Choose a saved workflow above or add a step."));
@@ -158,7 +189,7 @@ export function createWorkflowsView() {
       c.info.textContent = !st || st.error ? "" : st.note ? st.note : `${plural(st.count, "value")}${st.sample ? (st.sample[0] != null ? `. Example: ${clip(st.sample[0])}  →  ${clip(st.sample[1]) || "(empty)"}` : `. First: ${clip(st.sample[1])}`) : ""}`;
     });
     out.value = r.result; out.rows = Math.min(12, Math.max(4, r.result.split("\n").length));
-    resNote.textContent = steps.length ? (r.asSql ? `${plural(r.count, "value")} in the SQL list` : plural(r.count, "item")) : "";
+    resNote.textContent = steps.length ? (r.asSql ? `${plural(r.count, "value")} formatted` : plural(r.count, "item")) : "";
     sendBtn.disabled = !r.result || r.asSql;
   }
 

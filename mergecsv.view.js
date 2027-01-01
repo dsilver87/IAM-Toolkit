@@ -263,6 +263,28 @@ export function createMergeCsvView() {
       h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}${copySql ? "-sql" : ""}.txt`, valuesText() + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"));
   }
   const searchIn = h("input", { type: "search", class: "grow", placeholder: "Search the columns shown", "aria-label": "Search the matching rows", spellcheck: "false", oninput: (e) => { search = e.target.value; page = 0; drawRows(); } });
+  // Right-click (or the menu key) on a column heading: copy or send that column's values.
+  let ctxMenu = null;
+  const clip = (t, n) => (String(t).length > n ? String(t).slice(0, n) + "…" : String(t));
+  const closeCtx = () => { if (ctxMenu) { ctxMenu.remove(); ctxMenu = null; } };
+  function colCtx(ev, k) {
+    ev.preventDefault(); closeCtx();
+    const name = merged.columns[k] || `(column ${k + 1})`, vals = (unique) => columnValues(shown, k, { unique });
+    const item = (label, fn) => h("button", { type: "button", role: "menuitem", onclick: () => { closeCtx(); fn(); } }, label);
+    const copy = async (text, what) => { await navigator.clipboard.writeText(text); rowsStatus.show(`✓ Copied ${what}`, { ttl: 3500 }); };
+    const menu = h("div", { class: "menu ctxmenu", role: "menu", "aria-label": `Column ${name}`, style: `position:fixed;left:${Math.min(ev.clientX || 20, innerWidth - 250)}px;top:${Math.min(ev.clientY || 20, innerHeight - 230)}px` },
+      h("div", { class: "mhd", style: "padding:4px 10px;color:var(--accent-text);font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em" }, clip(name, 28)),
+      item("Copy values", () => copy(vals(false).join("\n"), plural(vals(false).length, "value"))),
+      item("Copy unique values", () => copy(vals(true).join("\n"), plural(vals(true).length, "unique value"))),
+      item("Copy as SQL list", () => copy(sqlList(vals(true), { dedupe: false }).text, `${plural(vals(true).length, "unique value")} as a SQL list`)),
+      item("Send to Workflows", () => { const v = vals(false); if (!v.length) return; send("workflows-input", v.join("\n")); location.hash = "tools-workflows"; }),
+      item("Send to Lists", () => { const v = vals(false); if (!v.length) return; send("lists-a", v.join("\n")); location.hash = "tools-lists"; }),
+      visCols().length > 1 ? item("Hide this column", () => { hiddenCols.add(k); page = 0; drawColMenu(); drawRows(); }) : null);
+    document.body.append(menu); ctxMenu = menu; menu.querySelector("button")?.focus();
+    menu.addEventListener("keydown", (e) => { const b = [...menu.querySelectorAll("button")], i = b.indexOf(document.activeElement); if (e.key === "Escape") { closeCtx(); } else if (e.key === "ArrowDown") { e.preventDefault(); b[(i + 1) % b.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); b[(i - 1 + b.length) % b.length].focus(); } });
+  }
+  document.addEventListener("mousedown", (e) => { if (ctxMenu && !ctxMenu.contains(e.target)) closeCtx(); });
+  addEventListener("blur", closeCtx); addEventListener("resize", closeCtx); addEventListener("hashchange", closeCtx);
   const colMenu = h("details", { class: "colmenu" });
   const viewBar = h("div", { class: "line", style: "margin:8px 0 0" }, searchIn, colMenu);
   document.addEventListener("click", (e) => { if (colMenu.open && !e.composedPath().includes(colMenu)) colMenu.open = false; });
@@ -287,7 +309,7 @@ export function createMergeCsvView() {
     const from = page * PAGE, slice = shown.slice(from, from + PAGE), vis = visCols();
     const cell = (v) => h("td", { title: v.length > 40 ? v : null }, v);
     rowsEl.replaceChildren(
-      h("div", { class: "mscroll", style: "max-height:420px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, vis.map((k) => h("th", {}, merged.columns[k] || `(column ${k + 1})`)))), h("tbody", {}, slice.map((r) => h("tr", {}, vis.map((k) => cell(r[k] ?? ""))))))),
+      h("div", { class: "mscroll", style: "max-height:420px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, vis.map((k) => h("th", { tabindex: "0", title: "Right-click for column options", oncontextmenu: (e) => colCtx(e, k) }, merged.columns[k] || `(column ${k + 1})`)))), h("tbody", {}, slice.map((r) => h("tr", {}, vis.map((k) => cell(r[k] ?? ""))))))),
       h("div", { class: "line", style: "margin:6px 0 0" },
         h("button", { class: "btn", disabled: page === 0, onclick: () => { page--; drawRows(); } }, "Previous"), h("span", { class: "hint" }, `Rows ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(n)}`),
         h("button", { class: "btn", disabled: page >= pages - 1, onclick: () => { page++; drawRows(); } }, "Next")));

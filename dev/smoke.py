@@ -1,7 +1,7 @@
 """UI smoke test: loads the unpacked extension in headless Chrome, visits every tab/sub-tab in dark and light,
 checks drafts, examples and the time zone picker, and fails on any console/page error.
 Usage: python3 dev/smoke.py [--shots DIR]   (needs: pip install playwright; a Chrome/Chromium binary)"""
-import asyncio, re, os, shutil, sys, tempfile
+import asyncio, json, re, os, shutil, sys, tempfile
 from playwright.async_api import async_playwright
 EXT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 CHROME = next((p for p in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser") if os.path.exists(p)), None)
@@ -756,6 +756,10 @@ async def main():
         await pg.locator("main select[aria-label='Column to copy']").select_option(label="Task Type"); await pg.get_by_role("button", name="Send to Lists").click(); await pg.wait_for_timeout(500)
         check(pg.url.endswith("#tools-lists") and len((await pg.locator("main textarea").first.input_value()).split("\n")) >= 1 and (await pg.locator("main textarea").first.input_value()).strip() != "", "Merge CSV: Send to Lists puts the column's values into List A")
         await pg.evaluate("location.hash = 'tools-merge-csv'"); await pg.wait_for_timeout(400)
+        await pg.locator("main table.mtbl thead th").last.click(button="right"); await pg.wait_for_timeout(150)
+        check(await pg.locator(".ctxmenu button").count() >= 5 and "Send to Workflows" in await pg.locator(".ctxmenu").inner_text(), "Merge CSV: right-click on a column heading opens the column menu")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(100)
+        check(await pg.locator(".ctxmenu").count() == 0, "Merge CSV: Esc closes the column menu")
         await pg.get_by_role("button", name="Send to Workflows").click(); await pg.wait_for_timeout(500)
         check(pg.url.endswith("#tools-workflows") and (await pg.locator("main textarea").first.input_value()).strip() != "", "Merge CSV: Send to Workflows puts the column's values into the Workflows input")
         await pg.evaluate("chrome.storage.local.remove('mergeCombos')")
@@ -824,6 +828,13 @@ async def main():
         check("Smoke flow" in [w["name"] for w in (await pg.evaluate("chrome.storage.local.get('workflows')"))["workflows"]], "Workflows: Save as stores the workflow")
         await WM.get_by_role("button", name="Delete").click(); await pg.wait_for_timeout(200)
         check("Smoke flow" not in await WM.locator("select[aria-label='Saved workflow']").inner_text(), "Workflows: Delete removes it")
+        await WM.locator("select[aria-label='Saved workflow']").select_option("CSV column → SQL IN list"); await pg.wait_for_timeout(150)
+        async with pg.expect_download() as dl: await WM.get_by_role("button", name="Export this").click()
+        await (await dl.value).save_as("/tmp/wf-smoke.json")
+        check(json.load(open("/tmp/wf-smoke.json"))["workflows"][0]["name"] == "CSV column → SQL IN list", "Workflows: Export this saves a file with the workflow")
+        await WM.locator("input[type=file][accept*=json]").set_input_files("/tmp/wf-smoke.json"); await pg.wait_for_timeout(300)
+        check("already used" in await pg.locator("body").inner_text(), "Workflows: importing a name you already have adds nothing")
+        check(await WM.locator("select[aria-label='Add a step'] option[value=format]").count() == 0 and await WM.locator("select[aria-label='Add a step'] option[value=extract]").count() == 1, "Workflows: a workflow with a SQL step isn't offered a second format step")
         await ctx.close()
     shutil.rmtree(prof, ignore_errors=True)
     sys.exit(1 if fails else 0)

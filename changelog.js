@@ -1,7 +1,8 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.4.0", date: "2026-12-31", items: [
-    "New tool, Workflows: run pasted text through a saved chain of steps (pick a CSV column, split, find and replace, clean up, sort, case, compare with a list, format as a SQL list). Starters included; save your own. Merge CSV can send a column to it. Saved workflows are in backups and the sync folder.",
+    "New tool, Workflows: run pasted text through a saved chain of steps (pick a CSV column, split, extract matches, find and replace, add text before or after, clean up, sort, case, compare with a list, then format as a SQL list or for PowerShell, JSON or KQL). Two starters included; save your own, and export or import them as a file. They are also in backups and the sync folder.",
+    "Merge CSV: right-click a column heading in Matching rows to copy its values, copy them as a SQL list, or send them to Workflows or Lists. Send to Workflows is also in the values bar.",
     "Lists and Merge CSV: option checkboxes for find and replace (Regex, Ignore case), the SQL list and copying column values are now chips, and the Replace all button sits on the right.",
     "Lists: the Edit bar's Apply to has a Both lists option, for the menus and for find and replace.",
     "Lists: Ignore case is now an On/Off toggle, and \"also split\" is replaced by Split on chips (Comma, Semicolon, Tab, Space, or your own separator). Item counts and the SQL list follow the split.",
