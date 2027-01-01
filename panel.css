@@ -757,3 +757,10 @@ button[hidden],.btn[hidden]{display:none!important}
 .sform .seg{overflow:hidden}
 .sform .srow2 .st{padding:0}   /* .st is also the status-pill class; its side padding pushed these labels in */
 .sform .seg{gap:0}   /* the general .seg has a 6px gap, which split the On and Off halves */
+/* Workspaces dialog */
+dialog.wsdlg{width:min(560px,94vw);max-width:none;max-height:90vh;overflow:auto;box-sizing:border-box;padding:18px;border-radius:10px}
+.wsbody>.line{margin:10px 0}.wsbody>.line input{flex:1;min-width:0}
+.wslist{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin:6px 0 10px}
+.wsrow{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface2)}
+.wsrow .wst{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.wsrow .wst b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsempty{padding:14px 4px}

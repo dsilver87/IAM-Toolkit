@@ -3,7 +3,7 @@ import { syncOnce, SYNC_FILE, PREV_FILE } from "./lib/foldersync.js";
 import { cleanQuickAdds, cleanPins, cleanBool } from "./lib/extras.js";
 
 export const supported = () => typeof window.showDirectoryPicker === "function";
-const KEYS = ["savedRules", "accentPairs", "mergeCombos", "findPresets", "workflows", "csvQuickAdds", "timeZoneSettings", "showExamples", "refOrder"];
+const KEYS = ["savedRules", "accentPairs", "mergeCombos", "findPresets", "workflows", "workspaces", "csvQuickAdds", "timeZoneSettings", "showExamples", "refOrder"];
 let timer = null, busy = false, applying = false;
 
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open("iam-toolkit-sync", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -31,19 +31,19 @@ async function allowed(h, ask) {
 async function getState() {
   const s = await chrome.storage.local.get(KEYS), T = window.IAMTheme, ls = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const theme = ls("theme");
-  return { savedRules: s.savedRules || [], accentPairs: s.accentPairs || [], mergeCombos: s.mergeCombos || [], findPresets: s.findPresets || [], workflows: s.workflows || [], csvQuickAdds: s.csvQuickAdds || [], tzPins: cleanPins(s.timeZoneSettings && s.timeZoneSettings.pins), showExamples: cleanBool(s.showExamples), bracketSteppers: ls("bracketSteppers") === "1" ? true : ls("bracketSteppers") === "0" ? false : null, refOrder: s.refOrder || {},
+  return { savedRules: s.savedRules || [], accentPairs: s.accentPairs || [], mergeCombos: s.mergeCombos || [], findPresets: s.findPresets || [], workflows: s.workflows || [], workspaces: s.workspaces || [], csvQuickAdds: s.csvQuickAdds || [], tzPins: cleanPins(s.timeZoneSettings && s.timeZoneSettings.pins), showExamples: cleanBool(s.showExamples), bracketSteppers: ls("bracketSteppers") === "1" ? true : ls("bracketSteppers") === "0" ? false : null, refOrder: s.refOrder || {},
     theme: theme === "light" || theme === "dark" ? theme : null, accent: T ? T.stored() : null, accent2: T ? T.stored2() : null };
 }
 async function setState(st) {
   applying = true;
   try {
-    const had = (await chrome.storage.local.get("findPresets")).findPresets !== undefined, hadWf = (await chrome.storage.local.get("workflows")).workflows !== undefined;   // the same for workflows   // never touched = the starter presets are in use, so don't replace them with an empty list
+    const had = (await chrome.storage.local.get("findPresets")).findPresets !== undefined, hadWf = (await chrome.storage.local.get("workflows")).workflows !== undefined, hadWs = (await chrome.storage.local.get("workspaces")).workspaces !== undefined;   // the same for workflows   // never touched = the starter presets are in use, so don't replace them with an empty list
     const cur = await chrome.storage.local.get(["csvQuickAdds", "timeZoneSettings"]);
     await chrome.storage.local.set({ ...(cur.csvQuickAdds !== undefined || st.csvQuickAdds.length ? { csvQuickAdds: st.csvQuickAdds } : {}),   // never edited = the built-in quick adds are in use
       ...(cur.timeZoneSettings !== undefined || st.tzPins.length ? { timeZoneSettings: { ...(cur.timeZoneSettings || {}), pins: st.tzPins } } : {}),   // the chosen zone stays local: it follows the computer
       ...(typeof st.showExamples === "boolean" ? { showExamples: st.showExamples } : {}) });
     if (typeof st.bracketSteppers === "boolean") { try { localStorage.setItem("bracketSteppers", st.bracketSteppers ? "1" : "0"); } catch {} }
-    await chrome.storage.local.set({ savedRules: st.savedRules, accentPairs: st.accentPairs, mergeCombos: st.mergeCombos, refOrder: st.refOrder, ...(had || st.findPresets.length ? { findPresets: st.findPresets } : {}), ...(hadWf || st.workflows.length ? { workflows: st.workflows } : {}) });
+    await chrome.storage.local.set({ savedRules: st.savedRules, accentPairs: st.accentPairs, mergeCombos: st.mergeCombos, refOrder: st.refOrder, ...(had || st.findPresets.length ? { findPresets: st.findPresets } : {}), ...(hadWf || st.workflows.length ? { workflows: st.workflows } : {}), ...(hadWs || (st.workspaces || []).length ? { workspaces: st.workspaces || [] } : {}) });
     const root = document.documentElement;
     if (st.theme) { localStorage.setItem("theme", st.theme); root.setAttribute("data-theme", st.theme); } else { localStorage.removeItem("theme"); root.removeAttribute("data-theme"); }
     const T = window.IAMTheme; if (T) T.setAccent(st.accent || null, st.accent2 || null);

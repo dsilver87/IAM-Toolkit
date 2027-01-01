@@ -11,6 +11,7 @@ import * as sync from "./syncfolder.js";
 import { STARTER_PRESETS as STARTERS } from "./lib/findreplace.js";
 import { STARTER_WORKFLOWS } from "./lib/workflows.js";
 import { DEFAULT_QUICK } from "./lib/extras.js";
+import { cleanWorkspaces, mergeWorkspaces } from "./lib/workspaces.js";
 import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName, MAX_PAIRS, cleanCombos, mergeCombos, cleanFindPresets, mergeFindPresets, cleanWorkflows, mergeWorkflows, cleanQuickAdds, mergeQuickAdds, cleanPins, mergePins } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
@@ -78,8 +79,8 @@ const TEMPLATE = `
 
 // Small saved things that go in a backup: quick adds, pinned time zones and two on/off preferences. Only what has been set is included.
 async function extraSettings() {
-  const s = await chrome.storage.local.get(["csvQuickAdds", "timeZoneSettings", "showExamples"]), ls = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-  return { csvQuickAdds: s.csvQuickAdds === undefined ? null : s.csvQuickAdds, tzPins: cleanPins(s.timeZoneSettings && s.timeZoneSettings.pins), showExamples: typeof s.showExamples === "boolean" ? s.showExamples : null, bracketSteppers: ls("bracketSteppers") === "1" ? true : ls("bracketSteppers") === "0" ? false : null };
+  const s = await chrome.storage.local.get(["csvQuickAdds", "timeZoneSettings", "showExamples", "workspaces"]), ls = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  return { workspaces: cleanWorkspaces(s.workspaces), csvQuickAdds: s.csvQuickAdds === undefined ? null : s.csvQuickAdds, tzPins: cleanPins(s.timeZoneSettings && s.timeZoneSettings.pins), showExamples: typeof s.showExamples === "boolean" ? s.showExamples : null, bracketSteppers: ls("bracketSteppers") === "1" ? true : ls("bracketSteppers") === "0" ? false : null };
 }
 
 export async function renderSettings(root, { onDone } = {}) {
@@ -258,8 +259,10 @@ export async function renderSettings(root, { onDone } = {}) {
     if (typeof r.settings.bracketSteppers === "boolean") { try { localStorage.setItem("bracketSteppers", r.settings.bracketSteppers ? "1" : "0"); } catch {} }
     let wfAdded = 0;
     if (r.settings.workflows) { try { const cur = (await chrome.storage.local.get("workflows")).workflows; const mw = mergeWorkflows(cur === undefined ? STARTER_WORKFLOWS : cur, r.settings.workflows); wfAdded = mw.added; await chrome.storage.local.set({ workflows: mw.list }); } catch {} }
+    let wsAdded = 0;
+    if (r.settings.workspaces) { try { const mw = mergeWorkspaces((await chrome.storage.local.get("workspaces")).workspaces, r.settings.workspaces); wsAdded = mw.added; await chrome.storage.local.set({ workspaces: mw.list }); } catch {} }
     if (T) { selPair = pairIndex(); drawSwatches(); syncAccPanel(); }
-    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (combosAdded ? `, ${combosAdded} Merge CSV setup${combosAdded === 1 ? "" : "s"}` : "") + (fpAdded ? `, ${fpAdded} find and replace preset${fpAdded === 1 ? "" : "s"}` : "") + (wfAdded ? `, ${wfAdded} workflow${wfAdded === 1 ? "" : "s"}` : "") + (qaAdded ? `, ${qaAdded} quick add${qaAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
+    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (combosAdded ? `, ${combosAdded} Merge CSV setup${combosAdded === 1 ? "" : "s"}` : "") + (fpAdded ? `, ${fpAdded} find and replace preset${fpAdded === 1 ? "" : "s"}` : "") + (wfAdded ? `, ${wfAdded} workflow${wfAdded === 1 ? "" : "s"}` : "") + (wsAdded ? `, ${wsAdded} workspace${wsAdded === 1 ? "" : "s"}` : "") + (qaAdded ? `, ${qaAdded} quick add${qaAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();
   });
   $("[data-cancel]").addEventListener("click", () => { if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });

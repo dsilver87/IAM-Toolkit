@@ -1,5 +1,7 @@
 import { SAVIYNT_SNIPPETS, ENTRA_USER_SNIPPETS, ENTRA_DEVICE_SNIPPETS } from "./lib/snippets.js";
 import { h, createBuilder } from "./builder.js";
+import { migrateStorage } from "./lib/schema.js";
+import { initWorkspaces } from "./workspaces.js";
 import { BUILD_DATE } from "./buildinfo.js";
 import { createGraphQueryView, createGraphBatchView } from "./graph.view.js";
 import { createGuidView, createSidView, createUacView } from "./identity.view.js";
@@ -227,9 +229,7 @@ function toggleSec(sec) {
   applyFold();
 }
 chrome.storage.local.get("foldedSections").then((r) => { if (Array.isArray(r.foldedSections)) { folded = new Set(r.foldedSections); applyFold(); } }).catch(() => {});
-const ID_ALIAS = { "saviynt-csv": "saviynt-user-import-csv", "tools-password": "tools-password-generator", "saviynt-rule-builder": "saviynt-saviynt-rule-builder", "microsoft-group-members-csv": "microsoft-entra-group-members-csv" }; // links and saved state from before the rename
 function show(id) {
-  id = ID_ALIAS[id] || id;
   const t = TOOLS.find((x) => x.id === id) || TOOLS[0];
   [...nav.querySelectorAll(".tool")].forEach((b) => b.classList.toggle("on", b.dataset.id === t.id));
   curSec = t.sec; applyFold();
@@ -241,20 +241,14 @@ function show(id) {
   main.scrollTop = 0;
   try { chrome.storage.local.set({ lastTool: t.id }); } catch {}
 }
+const workspaces = initWorkspaces(document.getElementById("workspaces"), { tools: TOOLS, made, current: () => location.hash.slice(1), ensure: (id) => (made[id] ||= TOOLS.find((t) => t.id === id).make()), open: (id) => { if (id) go(id); } });
+document.getElementById("mWorkspaces").addEventListener("click", () => { closeMenu(); workspaces.open(); });
 function go(id) { if (location.hash === "#" + id) show(id); else location.hash = id; }
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 // First load: a link wins, then the last tool used (older versions stored a tab name plus a sub-tab).
-chrome.storage.local.get(null).then((r) => {
-  let id = ID_ALIAS[location.hash.slice(1)] || location.hash.slice(1);
-  if (!TOOLS.some((t) => t.id === id)) {
-    id = ID_ALIAS[r.lastTool] || r.lastTool;
-    if (!TOOLS.some((t) => t.id === id)) {
-      const legacy = { "Rule builders": r["sub:rules"] === "Entra" ? "Microsoft" : "Saviynt", "MS Graph": "Microsoft", Graph: "Microsoft", Cron: "Time", JWT: "Decoders", Identity: "Decoders", Password: "Tools" };
-      const secName = legacy[r.lastTabName] || r.lastTabName, key = { Saviynt: "saviynt", Microsoft: "microsoft", Decoders: "identity", Time: "time", Tools: "tools" }[secName];
-      const sub = key && r["sub:" + key];
-      id = (TOOLS.find((t) => t.sec === secName && t.name === sub) || TOOLS.find((t) => t.sec === secName) || TOOLS[0]).id;
-    }
-  }
+migrateStorage(chrome.storage.local, TOOLS).catch(() => null).then(() => chrome.storage.local.get("lastTool")).then((r) => {
+  let id = location.hash.slice(1);
+  if (!TOOLS.some((t) => t.id === id)) id = TOOLS.some((t) => t.id === r.lastTool) ? r.lastTool : TOOLS[0].id;
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
   show(id);
 }).catch(() => show(TOOLS[0].id));
