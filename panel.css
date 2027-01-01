@@ -683,3 +683,6 @@ button[hidden],.btn[hidden]{display:none!important}
 .colscroll{max-height:240px;overflow:auto}
 .colopt{display:flex;align-items:center;gap:4px;padding:3px 2px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .ctll{display:inline-block;min-width:84px}
+.ctlbox{margin-top:8px}
+.ctlbox>.line{margin-top:8px}
+.ctlbox>.line:first-child{margin-top:0}

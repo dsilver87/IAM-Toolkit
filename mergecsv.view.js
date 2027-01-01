@@ -20,7 +20,7 @@ export function createMergeCsvView() {
   const srcRows = () => (dedupe.on ? deduped.rows : merged.rows);   // every count, filter and export starts from these
   const runDedupe = () => { deduped = dedupe.on ? dedupeRows(merged.rows, dedupe.col, { keep: dedupe.keep }) : { rows: merged.rows, removed: 0 }; };
   const status = createStatus(), countStatus = createStatus(), rowsStatus = createStatus();
-  const filesEl = h("div"), ctlEl = h("div"), countEl = h("div"), filterEl = h("div"), rowsEl = h("div");
+  const filesEl = h("div"), ctlEl = h("div", { class: "ctlbox" }), countEl = h("div"), filterEl = h("div"), rowsEl = h("div");
   const filterNote = h("span", { class: "hint" }), rowsNote = h("span", { class: "hint" });
   const base = () => baseName(files.map((f) => f.name));
   const isGrouped = () => cols.length >= 2 && view === "grouped";
@@ -170,7 +170,7 @@ export function createMergeCsvView() {
     const several = cols.length >= 2;
     ctlEl.replaceChildren(
       h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Count rows by"), sels[0], h("span", { class: "hint" }, "and"), sels[1], h("span", { class: "hint" }, "and"), sels[2]),
-      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint ctll" }, "Sort"), sortSel,
+      h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Sort"), sortSel,
         several ? h("div", { class: "segmented", role: "group", "aria-label": "View", style: "margin-left:8px" }, [["grouped", "Grouped"], ["flat", "Flat"]].map(([v, l]) => h("button", { class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { view = v; drawCtl(); drawCount(); } }, l))) : null,
         isGrouped() ? h("button", { class: "btn", onclick: () => { collapsed = new Set(); drawCount(); } }, "Expand all") : null,
         isGrouped() ? h("button", { class: "btn", onclick: () => { collapsed = new Set(parentKeys(tree)); drawCount(); } }, "Collapse all") : null,
