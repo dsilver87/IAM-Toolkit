@@ -237,17 +237,24 @@ export function createMergeCsvView() {
   }
 
   // ---- matching lines ----
-  const csvOf = (rows) => buildCsv(merged.columns, rows, { eol: merged.eol, bom: merged.bom });
+  // The table can be narrowed by a search and by hiding columns. Copy and Download use what is shown.
+  let shown = [], search = "", hiddenCols = new Set(), colKey = "";
+  const visCols = () => merged.columns.map((_, k) => k).filter((k) => !hiddenCols.has(k));
+  function applySearch() {
+    const q = search.trim().toLowerCase(), vis = visCols();
+    shown = !q ? matching : matching.filter((r) => vis.some((k) => String(r[k] ?? "").toLowerCase().includes(q)));
+  }
+  const csvOf = (rows) => { const v = visCols(); return v.length === merged.columns.length ? buildCsv(merged.columns, rows, { eol: merged.eol, bom: merged.bom }) : buildCsv(v.map((k) => merged.columns[k]), rows.map((r) => v.map((k) => r[k] ?? "")), { eol: merged.eol, bom: merged.bom }); };
   const rowsName = () => (sel != null ? `${base()}-${safeName(sel.values.map(showValue).join(" "))}.csv` : filters.length ? `${base()}-filtered.csv` : `${base()}-merged.csv`);
   const clearSel = h("button", { class: "btn", onclick: () => { sel = null; page = 0; compute(); markSel(); drawRows(); } }, "Clear selection");
-  const copyRows = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(csvOf(matching)); rowsStatus.show(`✓ Copied ${plural(matching.length, "row")}`, { ttl: 2500 }); } }, "Copy");
-  const dlRows = h("button", { class: "btn pri", onclick: () => { download(rowsName(), csvOf(matching)); rowsStatus.show(`✓ Downloaded ${plural(matching.length, "row")}`, { ttl: 2500 }); } }, "Download");
+  const copyRows = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(csvOf(shown)); rowsStatus.show(`✓ Copied ${plural(shown.length, "row")}`, { ttl: 2500 }); } }, "Copy");
+  const dlRows = h("button", { class: "btn pri", onclick: () => { download(rowsName(), csvOf(shown)); rowsStatus.show(`✓ Downloaded ${plural(shown.length, "row")}`, { ttl: 2500 }); } }, "Download");
   // Copy or download the values of one column from the lines shown, one per line (blank values skipped).
   const colBar = h("div", { class: "line", style: "margin:8px 0 0" });
-  const valuesOf = () => columnValues(matching, copyCol, { unique: copyUnique || copySql });
+  const valuesOf = () => columnValues(shown, copyCol, { unique: copyUnique || copySql });
   const valuesText = () => (copySql ? sqlList(valuesOf(), { dedupe: false }).text : valuesOf().join("\n"));
   function drawColBar() {
-    if (!matching.length) { colBar.replaceChildren(); colBar.hidden = true; return; } colBar.hidden = false;
+    if (!shown.length) { colBar.replaceChildren(); colBar.hidden = true; return; } colBar.hidden = false;
     const colSel = h("select", { "aria-label": "Column to copy", onchange: (e) => { copyCol = +e.target.value; } }, merged.columns.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === copyCol) o.selected = true; return o; }));
     const uq = h("input", { type: "checkbox", checked: copyUnique, onchange: (e) => { copyUnique = e.target.checked; } });
     colBar.replaceChildren(h("span", { class: "hint" }, "Values of"), colSel, h("label", { class: "hint" }, uq, " Unique only"),
@@ -256,15 +263,32 @@ export function createMergeCsvView() {
       h("button", { class: "btn", title: "Put these values into List A in the Lists tool", onclick: () => { const v = valuesOf(); if (!v.length) return; send("lists-a", v.join("\n")); location.hash = "tools-lists"; } }, "Send to Lists"),
       h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}${copySql ? "-sql" : ""}.txt`, valuesText() + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"));
   }
+  const searchIn = h("input", { type: "search", class: "grow", placeholder: "Search the columns shown", "aria-label": "Search the matching rows", spellcheck: "false", oninput: (e) => { search = e.target.value; page = 0; drawRows(); } });
+  const colMenu = h("details", { class: "colmenu" });
+  const viewBar = h("div", { class: "line", style: "margin:8px 0 0" }, searchIn, colMenu);
+  document.addEventListener("click", (e) => { if (colMenu.open && !e.composedPath().includes(colMenu)) colMenu.open = false; });
+  colMenu.addEventListener("keydown", (e) => { if (e.key === "Escape" && colMenu.open) { colMenu.open = false; e.stopPropagation(); colMenu.querySelector("summary").focus(); } });
+  function drawColMenu() {
+    const wasOpen = colMenu.open;
+    const box = (n, k) => h("label", { class: "colopt" }, h("input", { type: "checkbox", checked: !hiddenCols.has(k), onchange: (e) => { if (e.target.checked) hiddenCols.delete(k); else hiddenCols.add(k); if (!visCols().length) { hiddenCols.delete(k); e.target.checked = true; } page = 0; drawRows(); } }), " ", n || `(column ${k + 1})`);
+    colMenu.replaceChildren(h("summary", { class: "btn", title: "Choose which columns the table shows. Copy and Download use the columns shown." }),
+      h("div", { class: "colpop" },
+        h("div", { class: "line", style: "margin:0 0 6px" }, h("button", { class: "btn", onclick: () => { hiddenCols.clear(); drawColMenu(); drawRows(); } }, "Show all"), h("button", { class: "btn", title: "Keep only the first column", onclick: () => { hiddenCols = new Set(merged.columns.map((_, k) => k).slice(1)); drawColMenu(); drawRows(); } }, "Only first")),
+        h("div", { class: "colscroll" }, merged.columns.map(box))));
+    colMenu.open = wasOpen;
+  }
+  const drawColLabel = () => { const all = merged.columns.length, vis = visCols().length, sm = colMenu.querySelector("summary"); if (sm) sm.textContent = vis === all ? "Columns" : `Columns (${vis} of ${all})`; };
   function drawRows() {
-    const n = matching.length, pages = Math.max(1, Math.ceil(n / PAGE)); page = Math.min(page, pages - 1);
+    const key = merged.columns.join("\u0000"); if (key !== colKey) { colKey = key; hiddenCols = new Set(); search = ""; searchIn.value = ""; drawColMenu(); }
+    applySearch(); drawColLabel(); viewBar.hidden = !matching.length;
+    const n = shown.length, pages = Math.max(1, Math.ceil(n / PAGE)); page = Math.min(page, pages - 1);
     clearSel.hidden = sel == null; copyRows.hidden = dlRows.hidden = !n; drawColBar();
-    rowsNote.textContent = plural(n, "row") + (sel != null ? ` · ${selText()}` : filters.length ? " · filtered" : "");
-    if (!n) { rowsEl.replaceChildren(h("div", { class: "hint" }, merged.rows.length ? "No rows to show." : "")); return; }
-    const from = page * PAGE, slice = matching.slice(from, from + PAGE);
+    rowsNote.textContent = plural(n, "row") + (search.trim() ? ` of ${fmt(matching.length)} match the search` : "") + (hiddenCols.size ? ` · ${visCols().length} of ${merged.columns.length} columns` : "") + (sel != null ? ` · ${selText()}` : filters.length ? " · filtered" : "");
+    if (!n) { rowsEl.replaceChildren(h("div", { class: "hint" }, search.trim() ? "No rows match the search." : merged.rows.length ? "No rows to show." : "")); return; }
+    const from = page * PAGE, slice = shown.slice(from, from + PAGE), vis = visCols();
     const cell = (v) => h("td", { title: v.length > 40 ? v : null }, v);
     rowsEl.replaceChildren(
-      h("div", { class: "mscroll", style: "max-height:420px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, merged.columns.map((c, k) => h("th", {}, c || `(column ${k + 1})`)))), h("tbody", {}, slice.map((r) => h("tr", {}, merged.columns.map((_, k) => cell(r[k] ?? ""))))))),
+      h("div", { class: "mscroll", style: "max-height:420px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, vis.map((k) => h("th", {}, merged.columns[k] || `(column ${k + 1})`)))), h("tbody", {}, slice.map((r) => h("tr", {}, vis.map((k) => cell(r[k] ?? ""))))))),
       h("div", { class: "line", style: "margin:6px 0 0" },
         h("button", { class: "btn", disabled: page === 0, onclick: () => { page--; drawRows(); } }, "Previous"), h("span", { class: "hint" }, `Rows ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(n)}`),
         h("button", { class: "btn", disabled: page >= pages - 1, onclick: () => { page++; drawRows(); } }, "Next")));
@@ -277,7 +301,7 @@ export function createMergeCsvView() {
   const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, totalsLbl, copyCounts, dlCounts), comboEl, ctlEl, h("div", { style: "margin-top:8px" }, countEl), selBar);
   const filterPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Filter"), filterNote, h("span", { class: "spacer" }),
     h("button", { class: "btn", onclick: () => { filters.push({ col: cols[0] ?? 0, op: "is", value: "" }); drawFilters(); filterEl.querySelector("input")?.focus(); } }, "+ Add filter")), filterEl);
-  const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching rows"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), colBar, rowsEl);
+  const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching rows"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), viewBar, colBar, rowsEl);
   const addBtn = h("button", { class: "btn", onclick: () => fileInput.click() }, "Add files…");
   const clearBtn = h("button", { class: "btn", onclick: clearAll }, "Clear all");
   const dlMerged = h("button", { class: "btn pri", title: "All rows from every file in one CSV (without duplicates when that is on)", onclick: () => { const r = srcRows(); download(`${base()}-merged.csv`, csvOf(r)); status.show(`✓ Downloaded ${plural(r.length, "row")}`, { ttl: 3000 }); } }, "Download merged");

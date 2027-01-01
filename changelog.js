@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.4.0", date: "2026-12-31", items: [
+    "Merge CSV: the Matching rows table has a search box and a Columns menu to hide columns. Copy and Download use the rows and columns shown.",
     "Sync folder (Chrome and Edge): Settings → Sync folder keeps your saved items, Merge CSV setups, colour pairs, theme, accent colours and Reference tables orders in one file in a folder you choose, so a reinstall or another computer picks them up. It syncs when the toolkit opens and after changes, passes on deletes, keeps the previous file as a safety copy, and never overwrites a file it can't read.",
     "Keyboard shortcuts: press ? for the shortcut sheet. / opens Find a tool, [ and ] move between tools, and Ctrl+Enter (⌘Enter on a Mac) presses a tool's main button, even while typing.",
     "Colour picker: the accent and section colour swatches open a picker with a colour square, hue slider, hex, RGB and HSL fields and an eyedropper, in place of the browser's plain colour box.",
