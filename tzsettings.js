@@ -15,6 +15,7 @@ export async function loadTz() {
     if (s && Array.isArray(s.pins)) state.pins = s.pins.filter(isValidZone).slice(0, 6); } catch {}
   state.loaded = true; emit(); return state;
 }
+try { chrome.storage.onChanged.addListener((ch, area) => { const n = area === "local" && ch[KEY] && ch[KEY].newValue; if (n && Array.isArray(n.pins)) { const pins = n.pins.filter(isValidZone).slice(0, 6); if (JSON.stringify(pins) !== JSON.stringify(state.pins)) { state.pins = pins; emit(); } } }); } catch {}   // pins changed by a sync or an import
 export const setZone = (z) => { if (!isValidZone(z)) return; state.zone = z; save(); emit(); };
 export const togglePin = (z) => { state.pins = state.pins.includes(z) ? state.pins.filter((x) => x !== z) : [...state.pins, z].slice(0, 6); save(); emit(); };
 

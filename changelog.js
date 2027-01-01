@@ -6,6 +6,7 @@ export const CHANGELOG = [
     "Lists and Merge CSV: option checkboxes for find and replace (Regex, Ignore case), the SQL list and copying column values are now chips, and the Replace all button sits on the right.",
     "Lists: the Edit bar's Apply to has a Both lists option, for the menus and for find and replace.",
     "Lists: Ignore case is now an On/Off toggle, and \"also split\" is replaced by Split on chips (Comma, Semicolon, Tab, Space, or your own separator). Item counts and the SQL list follow the split.",
+    "Backups and the sync folder now also keep the User import CSV quick adds, pinned time zones, and the Show examples and Fine-tune brackets switches. The chosen time zone stays on each computer.",
     "Settings: two tabs, General and Save & backup (sync folder, backup, saved items). Headings use the primary accent colour; the section colour is for the sidebar. Sync automatically is an On/Off toggle.",
     "Lists: the Edit bar now sits above the lists, with Sort, Case and Clean up menus. New: Title Case, Sentence case, snake_case, kebab-case, camelCase, PascalCase, UPPER_SNAKE, numeric sort and sort by length.",
     "Lists: new Find and replace on every line of List A or B, with plain text or regex ($1 groups), a live count and example, Undo, and named presets you can save, update, rename and delete (two starters: Text inside ( ) and Text before (). Presets are included in the backup and the sync folder.",

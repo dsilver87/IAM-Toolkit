@@ -6,6 +6,7 @@ import { CSV_SNIPPETS } from "./lib/snippets.js";
 import { moveIndex } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
 import { SAVIYNT_ATTRIBUTES } from "./lib/saviyntRule.js";
+import { DEFAULT_QUICK } from "./lib/extras.js";
 import { parseSet, serializeSet, templateVars, expandDefaults } from "./lib/template.js";
 import { insertMenu } from "./insertmenu.js";
 import { createItemsList } from "./fillitemsui.js";
@@ -18,7 +19,6 @@ import { safeName, resolveFileName } from "./lib/filename.js";
 import { parseColumnList, parseCsv, toCsv, gridToTable, dateReport, mergeTables, checkTable, addUsernames, matchHeader, looksLikeHeaderRow, tidyHeaders } from "./lib/csv.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
-const DEFAULT_QUICK = [["Identity", ["username", "firstname", "lastname", "email"]], ["Dates", ["startdate", "enddate"]], ["Job", ["employeeType", "title", "departmentname", "manager"]]].map(([n, c]) => ({ name: n, cols: c.join(",") }));
 const QKEY = "csvQuickAdds";
 
 
@@ -180,6 +180,8 @@ export function createSaviyntCsvView() {
   altArrowMove(quickEdit, (rid, d) => { const [g, i] = rid.split(":").map(Number), l = quickCols(quick[g]), to = i + d; if (to < 0 || to >= l.length) return;
     quick[g].cols = moveIndex(l, i, to).join(","); saveQuick(); drawQuickEdit(); quickEdit.querySelector(`[data-rid="${g}:${to}"] .mv`)?.focus(); }, ["ArrowLeft", "ArrowRight"]);
   try { chrome.storage.local.get(QKEY).then((r) => { if (Array.isArray(r[QKEY])) { quick = r[QKEY]; drawQuickEdit(); } }); } catch {}
+  // A sync or an import changed them from outside: pick them up, unless they are what this window just saved.
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch[QKEY] && Array.isArray(ch[QKEY].newValue) && JSON.stringify(ch[QKEY].newValue) !== JSON.stringify(quick) && !quickOpen) { quick = ch[QKEY].newValue; drawQuickEdit(); } }); } catch {}
   drawQuickEdit();
 
   function drawCols() {

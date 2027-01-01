@@ -132,7 +132,7 @@ export function createBuilder(cfg) {
     groupHint.textContent = c.ok ? `${picked.size} rows ticked — they will be wrapped in ( )` : c.reason;
   };
   const fineBox = h("label", { class: "opt", style: "margin:0", title: "Show the raw ( and ) counters on every row" },
-    h("input", { type: "checkbox", checked: fine, onchange: (e) => { fine = e.target.checked; try { localStorage.setItem("bracketSteppers", fine ? "1" : "0"); } catch {} renderRows(); } }),
+    h("input", { type: "checkbox", checked: fine, onchange: (e) => { fine = e.target.checked; try { localStorage.setItem("bracketSteppers", fine ? "1" : "0"); dispatchEvent(new Event("iam-settings-changed")); } catch {} renderRows(); } }),
     h("span", {}, "Fine-tune brackets"));
   const toolsEl = h("div", { class: "line gtools" }, groupBtn,
     h("button", { class: "btn", onclick: () => { picked.clear(); renderRows(); } }, "Clear ticks"), groupHint, fineBox);
