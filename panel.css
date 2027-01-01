@@ -785,3 +785,6 @@ kbd.lbl{color:var(--muted)}
 .srtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}
 #acts .croncfg{margin:0}
+
+/* alpha 13: one size for every pill, wherever it sits */
+.pill{font-family:inherit;font-size:12px;line-height:1.4;min-height:24px;box-sizing:border-box}

@@ -23,7 +23,7 @@ const TEMPLATE = `
     <div class="srow2"><div class="st"><b>Theme</b><span class="sub">Follow the system, or pick light or dark.</span></div>
       <select id="setTheme" aria-label="Theme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
     <div class="srow2"><div class="st"><b>Density</b><span class="sub">Compact fits more on screen: smaller buttons, fields and text.</span></div>
-      <select id="setDensity" aria-label="Density"><option value="comfortable">Comfortable (default)</option><option value="compact">Compact</option></select></div>
+      <select id="setDensity" aria-label="Density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>
     <div class="srow2 accrow"><div class="st"><b>Accent colour</b><span class="sub">Buttons, highlights, the logo and the toolbar icon.</span></div>
       <div class="swatches" data-swatches role="radiogroup" aria-label="Accent colour"></div></div>
     <details id="accPanel" class="accpanel">
