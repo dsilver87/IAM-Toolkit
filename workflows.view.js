@@ -7,7 +7,7 @@ import { send, receive } from "./handoff.js";
 import { parseCsv } from "./lib/csv.js";
 import { decodeBytes } from "./lib/csvmerge.js";
 import { cleanFindPresets, STARTER_PRESETS } from "./lib/findreplace.js";
-import { STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, EXTRACTS, FORMATS, FINAL_TYPES, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, mergeWorkflows, buildWorkflowsFile, parseWorkflowsFile, cleanWorkflowName, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
+import { importWorkflows, MAX_DESCRIPTION, STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, EXTRACTS, FORMATS, FINAL_TYPES, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, buildWorkflowsFile, parseWorkflowsFile, cleanWorkflowName, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const clip = (t, n = 40) => (String(t).length > n ? String(t).slice(0, n) + "…" : String(t));
@@ -17,7 +17,7 @@ const sel = (opts, v, cb, label) => h("select", { "aria-label": label, onchange:
 
 export function createWorkflowsView() {
   const status = createStatus();
-  let input = "", steps = [], flows = cleanWorkflows(STARTER_WORKFLOWS), pick = "", form = null, findSaved = cleanFindPresets(STARTER_PRESETS), headKey = "", edited = false, savedDirty = false;
+  let input = "", steps = [], desc = "", flows = cleanWorkflows(STARTER_WORKFLOWS), pick = "", form = null, findSaved = cleanFindPresets(STARTER_PRESETS), headKey = "", edited = false, savedDirty = false;
   const root = h("div"), inputEl = h("div", { class: "panel" }), flowEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" });
   const stepsEl = h("div"), savedEl = h("div"), formEl = h("div"), addEl = h("div", { class: "line" });
   let cards = [];
@@ -47,21 +47,24 @@ export function createWorkflowsView() {
   // ---- saved workflows ----
   function choose(name) {
     const w = flows.find((x) => x.name === name); pick = w ? w.name : ""; form = null;
-    if (w) { steps = clone(w.steps); edited = true; }
+    if (w) { steps = clone(w.steps); desc = w.description || ""; edited = true; }
     drawSaved(); drawSteps();
   }
-  const dirty = () => { const cur = flows.find((w) => w.name === pick); return !!cur && JSON.stringify(cleanWorkflows([{ name: cur.name, steps }])[0]?.steps) !== JSON.stringify(cur.steps); };
+  const dirty = () => { const cur = flows.find((w) => w.name === pick); if (!cur) return false; const now = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; return JSON.stringify(now?.steps) !== JSON.stringify(cur.steps) || (now?.description || "") !== (cur.description || ""); };
+  const descIn = h("input", { type: "text", class: "grow", maxlength: MAX_DESCRIPTION, placeholder: "What this workflow is for (optional)", "aria-label": "Description", oninput: (e) => { desc = e.target.value; edited = true; drawSavedSoft(); } });
   function drawSaved() {
+    if (document.activeElement !== descIn) descIn.value = desc;
     const cur = flows.find((w) => w.name === pick), can = !!cleanWorkflows([{ name: "x", steps }]).length;
     const pickSel = h("select", { "aria-label": "Saved workflow", onchange: (e) => choose(e.target.value) },
-      [h("option", { value: "" }, flows.length ? "Choose a workflow…" : "None saved yet"), ...flows.map((w) => { const o = h("option", { value: w.name }, w.name); if (w.name === pick) o.selected = true; return o; })]);
+      [h("option", { value: "" }, flows.length ? "Choose a workflow…" : "None saved yet"), ...flows.map((w) => { const o = h("option", { value: w.name, title: w.description || null }, w.name); if (w.name === pick) o.selected = true; return o; })]);
     const changed = dirty(); savedDirty = changed;
     put(savedEl, h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Workflow"), pickSel,
       h("button", { class: "btn", disabled: !can, onclick: () => { form = { mode: "save", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); } }, "Save as…"),
-      cur ? h("button", { class: "btn" + (changed ? " pri" : ""), disabled: !can || !changed, title: "Overwrite this saved workflow with the steps below", onclick: async () => { const i = flows.indexOf(cur); flows[i] = cleanWorkflows([{ name: cur.name, steps }])[0]; await store(); drawSaved(); status.show(`✓ Updated "${cur.name}"`, { ttl: 3000 }); } }, "Update") : null,
+      cur ? h("button", { class: "btn" + (changed ? " pri" : ""), disabled: !can || !changed, title: "Overwrite this saved workflow with the steps below", onclick: async () => { const i = flows.indexOf(cur); flows[i] = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; await store(); drawSaved(); status.show(`✓ Updated "${cur.name}"`, { ttl: 3000 }); } }, "Update") : null,
       cur ? h("button", { class: "btn", onclick: () => { form = { mode: "rename", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); } }, "Rename") : null,
       cur ? h("button", { class: "btn", onclick: async () => { flows = flows.filter((w) => w !== cur); pick = ""; form = null; await store(); drawSaved(); status.show(`Deleted "${cur.name}"`, { ttl: 3000 }); } }, "Delete") : null,
       changed ? h("span", { class: "hint" }, "Changed since saved") : null),
+      h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Description"), descIn),
       h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Files"),
         h("button", { class: "btn", onclick: () => importInput.click(), title: "Add workflows from a file. Ones with a name you already have are skipped." }, "Import…"),
         h("button", { class: "btn", disabled: !cur, onclick: () => exportFile([cur], cur && cur.name), title: "Save the chosen workflow as a file to share" }, "Export this"),
@@ -72,9 +75,10 @@ export function createWorkflowsView() {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
     const r = parseWorkflowsFile(await f.text());
     if (!r.ok) { status.show(r.error, { kind: "bad", ttl: 5000 }); return; }
-    const m = mergeWorkflows(flows, r.list); flows = m.list; await store(); drawSaved();
-    const same = r.list.length - m.added;
-    status.show(m.added ? `✓ Added ${plural(m.added, "workflow")}${same ? `. ${plural(same, "one")} already had that name` : ""}` : `Nothing added. ${same === 1 ? "That name is" : "Those names are"} already used.`, { kind: m.added ? "ok" : "neu", ttl: 5000 });
+    const m = importWorkflows(flows, r.list, new Date().toLocaleDateString("en-CA"));
+    if (m.added) { flows = m.list; await store(); drawSaved(); }
+    const bits = [m.renamed ? `${m.renamed} renamed because the name was taken` : "", m.same ? `${plural(m.same, "identical one")} skipped` : "", m.overLimit ? `${m.overLimit} over the limit of ${MAX_WORKFLOWS} skipped` : ""].filter(Boolean);
+    status.show(m.added ? `✓ Added ${plural(m.added, "workflow")}${bits.length ? ` (${bits.join(", ")})` : ""}` : `Nothing added${bits.length ? ` (${bits.join(", ")})` : ""}`, { kind: m.added ? "ok" : "neu", ttl: 6000 });
   } });
   function exportFile(list, label) {
     const a = h("a", { href: URL.createObjectURL(new Blob([buildWorkflowsFile(list)], { type: "application/json" })), download: label === "all" ? "iam-toolkit-workflows.json" : `iam-toolkit-workflow-${String(label).replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "").toLowerCase() || "workflow"}.json` });
@@ -92,7 +96,7 @@ export function createWorkflowsView() {
       if (clash && !form.replace) { form.replace = true; go.textContent = `Replace "${clash.name}"`; note.textContent = "That name is already used."; return; }
       if (!clash && !rename && flows.length >= MAX_WORKFLOWS) { note.textContent = `You can keep up to ${MAX_WORKFLOWS}. Delete one first.`; return; }
       flows = flows.filter((w) => w !== clash);
-      if (rename) flows[flows.indexOf(cur)] = { ...cur, name: nm }; else flows.push(cleanWorkflows([{ name: nm, steps }])[0]);
+      if (rename) flows[flows.indexOf(cur)] = { ...cur, name: nm }; else flows.push(cleanWorkflows([{ name: nm, description: desc, steps }])[0]);
       pick = nm; form = null; await store(); drawSaved(); status.show(`✓ Saved "${nm}"`, { ttl: 3000 });
     };
     go.onclick = done; name.onkeydown = (e) => { if (e.key === "Enter") done(); else if (e.key === "Escape") { form = null; drawForm(); } };
