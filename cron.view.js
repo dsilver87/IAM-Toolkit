@@ -187,8 +187,8 @@ export function createCronView() {
       r.next.length ? h("div", { class: "hint" }, zoneTag(r.next[0].getTime(), tzState.zone) + " at the first run. Daylight saving is applied per run. Other zones: this computer, UTC and anything pinned in Time converter.") : null];
   }
   const status = createStatus();
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, status.el);
-  const top = h("div", { class: "line croncfg" }, fmtEl, segEl); root.append(top, loadEl, exprHolder, rowsEl, outEl);
+  root.toolbar = h("div", { class: "line croncfg", style: "margin:0;width:100%" }, fmtEl, segEl, status.el);   // format and mode are the tool's button row
+  root.append(loadEl, exprHolder, rowsEl, outEl);
   seg();
   const origDraw = drawRows; // keep seg in sync on mode change
   function draw() { seg(); origDraw(); }

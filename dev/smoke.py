@@ -983,6 +983,19 @@ async def main():
         await pg.goto(f"chrome-extension://{eid}/panel.html#saviynt-analytics-builder"); await pg.wait_for_timeout(500)
         _nm = await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Generated SQL$"))).first.locator(".head > button, .head > .mwrap > button").all_inner_texts()
         check([n.strip() for n in _nm][-3:] == ["Send to ▾", "Download", "Copy"], f"Layout: Analytics SQL output bar ends Send to, Download, Copy ({_nm})")
+        # 2.0 alpha 12: fixes from the UX review
+        await pg.goto(f"chrome-extension://{eid}/panel.html#decoders-jwt"); await pg.wait_for_timeout(400)
+        await pg.locator("main textarea").first.fill("not.a.token"); await pg.wait_for_timeout(200)
+        check("header isn't readable" in await pg.locator("main").inner_text() and "�" not in await pg.locator("main").inner_text(), "JWT: a bad token gets a plain message")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#saviynt-saviynt-rule-builder"); await pg.wait_for_timeout(400)
+        await pg.get_by_role("button", name="+ Add condition").click(); await pg.wait_for_timeout(200)
+        check(await pg.evaluate("document.activeElement && document.activeElement.tagName") == "INPUT", "Rule builder: a new condition puts the cursor in its attribute box")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-password-generator"); await pg.wait_for_timeout(500)
+        await pg.locator("#cog").click(); await pg.locator("#mWorkspaces").click(); await pg.wait_for_timeout(250)
+        await pg.locator("#workspaces input").first.fill("pwtest"); await pg.locator("#workspaces").get_by_role("button", name="Save current").click(); await pg.wait_for_timeout(400)
+        _saved = await pg.evaluate("chrome.storage.local.get('workspaces').then(r=>JSON.stringify((r.workspaces||[]).filter(w=>w.name==='pwtest').map(w=>Object.keys(w.views))))")
+        check(_saved == "[[]]" or _saved == "[]" or "tools-password-generator" not in _saved, f"Workspaces: the Password generator's output is never saved ({_saved})")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(150)
         # 2.0 alpha 7: density
         _bh = "()=>parseFloat(getComputedStyle(document.querySelector('main button.btn')).height)"
         _h0 = await pg.evaluate(_bh)

@@ -30,7 +30,7 @@ export function createPasswordView() {
     drawOut();
   }
 
-  const small = (value, on, ph = "") => h("input", { type: "number", min: 0, max: 128, value, placeholder: ph, style: "width:52px",
+  const small = (value, on, ph = "") => h("input", { type: "number", min: 0, max: 128, value, placeholder: ph, style: `width:${ph ? 66 : 52}px`,
     oninput: (e) => { on(e.target.value); save(); generate(); } });
   const check = (key, text, extra) => h("div", { class: "line" },
     h("span", { class: "grow" }, toggleChip(text, o[key], (v) => { o[key] = v; save(); drawOpts(); generate(); })),

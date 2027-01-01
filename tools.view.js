@@ -222,7 +222,7 @@ export function createListsView() {
       h("div", { class: "line" }, frRe, frIc, h("span", { class: "hint" }, "Leave Replace with empty to delete the match."), h("span", { class: "spacer" }), frGo),
       frInfo, frErr, frPresetEl));
   drawPresets(); loadPresets();
-  root.append(inputsEl, frEl, outEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));
+  root.append(inputsEl, frEl, outEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this browser and are never sent anywhere. They are kept only if you save a workspace. Saved find and replace entries are also kept in this browser."));
   update(); drawTools();
   // Values sent from another tool (Merge CSV) go into List A; Undo last puts the old lists back.
   receive("lists-a", (text) => { snapshot(); a = text; taA.value = text; view = "A"; update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });

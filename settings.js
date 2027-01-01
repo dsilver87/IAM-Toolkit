@@ -48,10 +48,10 @@ const TEMPLATE = `
     </details>
   </section>
   <section class="grp">
-    <h4>Side panel</h4>
-    <div class="srow2"><div class="st"><b>Show examples in the side panel</b><span class="sub">Example rules and snippets beside each builder.</span></div>
+    <h4>Saved items panel</h4>
+    <div class="srow2"><div class="st"><b>Show examples in the Saved items panel</b><span class="sub">Example rules and snippets beside each builder.</span></div>
       <input type="checkbox" id="setExamples" checked hidden>
-      <div class="seg" role="radiogroup" aria-label="Show examples in the side panel" data-seg="setExamples"><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
+      <div class="seg" role="radiogroup" aria-label="Show examples in the Saved items panel" data-seg="setExamples"><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
   </section>
   </div>
   <div data-pane="save" role="tabpanel" hidden>
@@ -69,7 +69,7 @@ const TEMPLATE = `
   <section class="grp">
     <h4>Backup</h4>
     <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
-    <p class="sub" data-bkmsg>Backup covers saved items, Merge CSV setups, find and replace presets, workflows, User import CSV quick adds, pinned time zones, the Show examples and Fine-tune brackets switches, Reference tables dropdown orders, the theme, the accent and section colours and your saved colour pairs. Saved items live only in this browser profile unless you use the sync folder.</p>
+    <p class="sub" data-bkmsg>Backup covers saved items, workspaces, Merge CSV setups, find and replace presets, workflows, User import CSV quick adds, pinned time zones, the Show examples and Fine-tune brackets settings, Reference tables dropdown orders, the theme, the accent and section colours and your saved colour pairs. Density is not included. Saved items live only in this browser profile unless you use the sync folder.</p>
   </section>
   <section class="grp">
     <h4>Saved items <span class="n" data-saved-total>0</span></h4>

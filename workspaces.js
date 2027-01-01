@@ -3,7 +3,7 @@
 import { h } from "./builder.js";
 import { createStatus } from "./status.js";
 import { moreMenu } from "./moremenu.js";
-import { cleanWorkspaces, cleanWsName, limitViews, matchFields, MAX_WS } from "./lib/workspaces.js";
+import { cleanWorkspaces, cleanWsName, limitViews, matchFields, MAX_WS, NO_SAVE } from "./lib/workspaces.js";
 
 const SKIP = "input[type=password],input[type=file],input[type=button],input[type=submit],input[type=reset],input[type=color],input[type=range],input[type=hidden],input[type=image]";
 const controls = (root) => [...root.querySelectorAll("textarea,input,select")];
@@ -14,7 +14,7 @@ const today = () => { const d = new Date(), p = (n) => String(n).padStart(2, "0"
 export function captureView(root) {
   const out = [];
   controls(root).forEach((el, i) => {
-    if (el.matches(SKIP)) return;
+    if (el.matches(SKIP) || el.readOnly) return;   // read-only boxes hold results (such as generated passwords), not input
     if (el.type === "checkbox" || el.type === "radio") { if (el.checked !== el.defaultChecked) out.push({ i, s: sig(el), v: el.checked }); }
     else if (el.tagName === "SELECT") { const d = [...el.options].findIndex((o) => o.defaultSelected); if (el.selectedIndex !== (d < 0 ? 0 : d)) out.push({ i, s: sig(el), v: el.value }); }
     else if (el.value !== "" && el.value !== el.defaultValue) out.push({ i, s: sig(el), v: el.value });
@@ -47,7 +47,7 @@ export function initWorkspaces(dlg, api) {
 
   function snapshot() {
     const views = {};
-    for (const [id, v] of Object.entries(api.made)) { const f = captureView(v); if (f.length) views[id] = f; }
+    for (const [id, v] of Object.entries(api.made)) { if (NO_SAVE.includes(id)) continue; const f = captureView(v); if (f.length) views[id] = f; }
     return limitViews(views);
   }
   const counts = (w) => { const n = Object.values(w.views).reduce((a, fs) => a + fs.length, 0), t = Object.keys(w.views).length; return `${t} tool${t === 1 ? "" : "s"}, ${n} field${n === 1 ? "" : "s"}`; };

@@ -268,7 +268,7 @@ export function createBuilder(cfg) {
 
   const condPanel = h("div", { class: "panel" },
       h("div", { class: "head" }, h("span", { class: "label" }, cfg.title), h("span", { class: "spacer" }),
-        h("button", { class: "btn", onclick: () => { snap(); rows = [...rows, cfg.newRow()]; renderRows(); } }, "+ Add condition")),
+        h("button", { class: "btn", onclick: () => { snap(); rows = [...rows, cfg.newRow()]; renderRows(); const f = [...rowsEl.querySelectorAll("input.mono")].pop(); if (f) { f.focus(); f.select(); } } }, "+ Add condition")),
       toolsEl, rowsEl, warnEl);
   root.getRows = () => rows;
   root.setRows = (r) => { snap(); rows = r; renderRows(); };

@@ -784,3 +784,4 @@ dialog.tourdlg{width:min(460px,94vw);max-width:none;box-sizing:border-box;paddin
 kbd.lbl{color:var(--muted)}
 .srtxt{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}}
+#acts .croncfg{margin:0}
