@@ -960,6 +960,27 @@ async def main():
         bar = pg.locator("main .panel", has=pg.locator(".label", has_text="Output")).locator(".head > button, .head > .mwrap > button")
         names = [t.strip() for t in await bar.all_inner_texts()]
         check(names[-3:] == ["Send to ▾", "Download", "Copy"], f"Layout: the Output bar ends Send to, Download, Copy ({names})")
+        # 2.0 alpha 10: the shared output bar in the other tools
+        async def _bar(hash_, fill, label, want):
+            await pg.goto(f"chrome-extension://{eid}/panel.html#{hash_}"); await pg.wait_for_timeout(500)
+            await fill(); await pg.wait_for_timeout(300)
+            names = await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile("^" + label + "$"))).first.locator(".head > button, .head > .mwrap > button").all_inner_texts()
+            check([n.strip() for n in names][-len(want):] == want, f"Layout: {label} output bar ends {want} ({names})")
+        async def _f1(): await pg.locator("main textarea").first.fill('{"b":1,"a":[1,2]}')
+        await _bar("tools-json", _f1, "Formatted", ["Send to ▾", "Download", "Copy"])
+        async def _f2(): await pg.locator("main textarea").first.fill("hello"); await pg.locator("main textarea").nth(1).fill("hallo")
+        await _bar("tools-diff", _f2, "Differences", ["Send to ▾", "Download", "Copy"])
+        async def _f3(): await pg.locator("main textarea").first.fill("hello")
+        await _bar("decoders-base64-url", _f3, "Encoded", ["Send to ▾", "Download", "Copy"])
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-json"); await pg.wait_for_timeout(400)
+        await pg.locator("main").get_by_role("button", name="Send to ▾").click(); await pg.get_by_role("menuitem", name="Diff · Original").click(); await pg.wait_for_timeout(500)
+        check(pg.url.endswith("#tools-diff") and '"a": [' in await pg.locator("main textarea").first.input_value(), "Send to: formatted JSON lands in the Diff Original box")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#decoders-jwt"); await pg.wait_for_timeout(400)
+        await pg.locator("main").get_by_role("button", name="Valid token").click(); await pg.wait_for_timeout(300)
+        check(await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Payload$"))).get_by_role("button", name="Send to ▾").count() == 1, "Layout: the JWT payload has Send to, Download and Copy")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#saviynt-analytics-builder"); await pg.wait_for_timeout(500)
+        _nm = await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Generated SQL$"))).first.locator(".head > button, .head > .mwrap > button").all_inner_texts()
+        check([n.strip() for n in _nm][-3:] == ["Send to ▾", "Download", "Copy"], f"Layout: Analytics SQL output bar ends Send to, Download, Copy ({_nm})")
         # 2.0 alpha 7: density
         _bh = "()=>parseFloat(getComputedStyle(document.querySelector('main button.btn')).height)"
         _h0 = await pg.evaluate(_bh)

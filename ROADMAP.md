@@ -9,7 +9,7 @@ Sizes: S is under half a day, M about a day, L several days.
 | 6 | Storage v2 with migrations, old tool-id aliases removed | M | 1 | Versioned schema, one-time migration, backup format 2 |
 | 2 | Saved workspaces | M | 1 | Inputs, selects and ticks across the tools you have opened, plus the tool to return to. Not chips or big files |
 | 1 | Send to, everywhere | M | 2 (done) | Send to menu in Merge CSV, Workflows and Lists; more outputs to follow |
-| 4 | One layout: inputs, options, output; same Copy and Download everywhere | L | 5 (Lists, Merge CSV, Workflows done; other tools to follow) | The change people will notice. Lists, Merge CSV and Workflows first |
+| 4 | One layout: inputs, options, output; same Copy and Download everywhere | L | 10 (done; CSV builders keep their own Copy and Download buttons) | The change people will notice. Lists, Merge CSV and Workflows first |
 | 3 | Command palette | M | 3 (done) | Extend Ctrl K to run actions and find saved items and workspaces |
 | 7 | Web Worker for large files | M | 4 (done, Merge CSV) | Merge CSV stacking runs in a worker. Measured at 500k rows: freeze 3.6 s to 0.6 s. Export (about 0.5 s) and counting stay on the page |
 | 5 | Density setting, first-run tour, shortcut sheet, accessibility pass | M | 9 (done) | Density, tour, shortcut sheet and axe-checked accessibility pass. A real screen reader test in Edge is still to do |

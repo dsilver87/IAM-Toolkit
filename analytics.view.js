@@ -1,4 +1,5 @@
 import { h, showAllOptions, clearable } from "./builder.js";
+import { outputBar } from "./outputbar.js";
 import { attachSuggest } from "./suggest.js";
 import { suggestRef } from "./refsuggest.js";
 import { refCache, attrLabel } from "./reference.js";
@@ -154,7 +155,6 @@ export function createAnalyticsView() {
   function draw() { drawTables(); drawCols(); drawConds(); drawOut(); }
 
   const savedList = createSavedList("analytics", "Saved queries", (t) => doImport(t, false));
-  const copyStatus = createStatus(), copyBtn = copyButton(copyStatus, () => sql(), { title: "Copy the SQL", what: "SQL" });
   const saveBtn = h("button", { class: "btn", onclick: () => { savedList.save(sql()); status.show("Saved", { kind: "neu", ttl: 2000 }); } }, "Save");
   const root = h("div");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" },
@@ -165,7 +165,7 @@ export function createAnalyticsView() {
     h("div", { class: "panel" }, h("span", { class: "label" }, "Tables"), tablesEl),
     h("div", { class: "panel" }, h("span", { class: "label" }, "Select columns"), colsEl),
     h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Where conditions"), h("span", { class: "spacer" }), h("button", { class: "btn", onclick: () => { snap(); s.conds = [...s.conds, newCond()]; draw(); } }, "+ Add condition")), condsEl),
-    h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Generated SQL"), h("span", { class: "spacer" }), copyStatus.el, copyBtn), outEl, problemsEl, notesEl),
+    h("div", { class: "panel" }, outputBar({ label: "Generated SQL", get: () => sql(), filename: "query.sql", self: "saviynt-analytics-builder", status, what: "SQL", copyTitle: "Copy the SQL" }), outEl, problemsEl, notesEl),
     h("div", { class: "muted" }, "Paste the SQL into Saviynt's Analytics Data Analyzer. Tables and columns follow Saviynt's schema guide; an AND or OR in a condition starts or continues a group, so OR splits the conditions into bracketed groups."));
   root.rail = { label: "Saved items", saved: [savedList.el], saveCopy: (t, n) => savedList.save(t, n),
     snippets: EXAMPLES.map((e) => ({ name: e.name, text: buildSql(e.state).sql, load: () => { snap(); s = structuredClone(e.state); draw(); } })) };

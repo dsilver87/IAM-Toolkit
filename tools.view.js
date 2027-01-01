@@ -14,7 +14,6 @@ import { formatJson, minifyJson, parseJson, jsonStats } from "./lib/jsonfmt.js";
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const sel = (opts, v, cb, cls = "") => h("select", { class: cls, onchange: (e) => cb(e.target.value) },
   opts.map((o) => { const [val, l] = Array.isArray(o) ? o : [o, o]; const el = h("option", { value: val }, l); if (String(val) === String(v)) el.selected = true; return el; }));
-const copyBtn = (status, get, title, what = "") => copyButton(status, get, { title, what });
 const area = (ph, rows, cb, extra = {}) => h("textarea", { rows, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: ph, oninput: (e) => cb(e.target.value), ...extra });
 const check = (text, on, cb) => h("label", { class: "opt", style: "margin-top:6px" }, h("input", { type: "checkbox", checked: on, onchange: (e) => cb(e.target.checked) }), h("span", {}, text));
 const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 0" }, items.map(([id, label]) => h("button", { class: "pill" + (cur === id ? " on" : ""), onclick: () => cb(id) }, label)));
@@ -245,12 +244,11 @@ export function createEncodeView() {
     return dir === "encode" ? urlEncode(input, urlMode) : urlDecode(input, { plusAsSpace });
   }
   const swapBtn = h("button", { class: "btn", title: "Use the result as the new input and flip direction", onclick: () => { input = last; ta.value = last; dir = dir === "encode" ? "decode" : "encode"; drawOpts(); drawOut(); } }, "⇅ Swap");
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, swapBtn, h("button", { class: "btn", onclick: () => { input = ""; ta.value = ""; drawOut(); ta.focus(); } }, "Clear"), status.el, h("span", { class: "spacer" }), copyBtn(status, () => last));
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, swapBtn, h("button", { class: "btn", onclick: () => { input = ""; ta.value = ""; drawOut(); ta.focus(); } }, "Clear"), status.el);
   function drawOut() {
     const r = compute(); last = r.text || ""; swapBtn.disabled = !last;
     put(outEl, 
-      h("div", { class: "head" }, h("span", { class: "label" }, dir === "encode" ? "Encoded" : "Decoded"), h("span", { class: "spacer" }),
-        ),
+      outputBar({ label: dir === "encode" ? "Encoded" : "Decoded", get: () => last, filename: dir === "encode" ? "encoded.txt" : "decoded.txt", self: "decoders-base64-url", status, what: dir === "encode" ? "the encoded text" : "the decoded text" }),
       r.error ? h("div", { class: "err" }, r.error) : h("textarea", { rows: 5, readonly: true, style: "width:100%;box-sizing:border-box", spellcheck: "false" }, last),
       r.note ? h("div", { class: "warn" }, r.note) : null);
   }
@@ -303,7 +301,7 @@ export function createDiffView() {
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" },
     h("button", { class: "btn", onclick: () => { [a, b] = [b, a]; taA.value = a; taB.value = b; drawOut(); } }, "⇅ Swap"),
     h("button", { class: "btn", onclick: () => { a = ""; b = ""; taA.value = ""; taB.value = ""; drawOut(); taA.focus(); } }, "Clear"),
-    status.el, h("span", { class: "spacer" }), copyBtn(status, () => diffText, "Copy the diff"));
+    status.el);
   function drawOut() {
     diffText = "";
     if (a === "" && b === "") { put(outEl, h("div", { class: "hint" }, "Paste two versions above to see what changed.")); return; }
@@ -314,8 +312,7 @@ export function createDiffView() {
     const rows = all ? r.ops : collapseContext(r.ops, 3);
     const shown = rows.slice(0, MAX_ROWS); diffText = toText(rows);
     put(outEl, 
-      h("div", { class: "head" }, h("span", { class: "label" }, "Differences"), h("span", { class: "spacer" }),
-        r.same ? null : h("span", { class: "hint" }, `+${r.added} added, −${r.removed} removed`)),
+      outputBar({ label: "Differences", note: r.same ? null : h("span", { class: "hint" }, `+${r.added} added, −${r.removed} removed`), get: () => diffText, filename: "diff.txt", self: "tools-diff", status, what: "the diff", copyTitle: "Copy the diff" }),
       r.same ? h("div", { class: "banner ok" }, "No differences" + (ignoreWs || ignoreCase || asJson ? " (with the options below applied)" : "")) :
         h("div", { class: "diff" }, shown.map((o) => o.type === "skip"
           ? h("div", { class: "dl skip" }, `… ${o.count} unchanged line${o.count === 1 ? "" : "s"} …`)
@@ -342,7 +339,7 @@ export function createJsonView() {
 
   const status = createStatus();
   const useBtn = h("button", { class: "btn", title: "Replace the input with the result", onclick: () => { if (!last) return; input = last; ta.value = last; drawOut(); } }, "Use as input");
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, useBtn, h("button", { class: "btn", onclick: () => { input = ""; ta.value = ""; drawOut(); ta.focus(); } }, "Clear"), status.el, h("span", { class: "spacer" }), copyBtn(status, () => last));
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, useBtn, h("button", { class: "btn", onclick: () => { input = ""; ta.value = ""; drawOut(); ta.focus(); } }, "Clear"), status.el);
   function drawOut() {
     last = ""; useBtn.disabled = true;
     if (input.trim() === "") { put(outEl, h("div", { class: "hint" }, "Paste some JSON above to format, minify or validate it.")); return; }
@@ -359,9 +356,7 @@ export function createJsonView() {
     pre.append(...(last.length > 200000 ? [last] : highlightJson(last)));
     put(outEl, 
       h("div", { class: "banner ok" }, `✓ Valid JSON — ${s.type}${s.top ? `, ${s.top}` : ""}, ${s.keys} key${s.keys === 1 ? "" : "s"} in total, nesting depth ${s.depth}`),
-      h("div", { class: "head", style: "margin-top:8px" }, h("span", { class: "label" }, mode === "minify" ? "Minified" : "Formatted"), h("span", { class: "spacer" }),
-        h("span", { class: "hint" }, `${last.length.toLocaleString()} characters`),
-        ),
+      h("div", { style: "margin-top:8px" }, outputBar({ label: mode === "minify" ? "Minified" : "Formatted", note: h("span", { class: "hint" }, `${last.length.toLocaleString()} characters`), get: () => last, filename: mode === "minify" ? "minified.json" : "formatted.json", self: "tools-json", status, what: "the JSON" })),
       pre);
   }
   inEl.append(

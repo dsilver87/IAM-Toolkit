@@ -11,6 +11,7 @@ export const DESTS = [
   { label: "Workflows · Input", tool: "tools-workflows", key: "workflows-input" },
   { label: "Diff · Original", tool: "tools-diff", pick: nth(0) },
   { label: "Diff · Changed", tool: "tools-diff", pick: nth(1) },
+  { label: "JSON · Input", tool: "tools-json", pick: nth(0) },
   { label: "Base64 / URL · Input", tool: "decoders-base64-url", pick: nth(0) },
   { label: "JWT · Token", tool: "decoders-jwt", pick: nth(0) },
 ];

@@ -1,4 +1,5 @@
 import { createStatus } from "./status.js";
+import { sendMenu } from "./sendto.js";
 import { h } from "./builder.js";
 import { highlightCsv } from "./highlight.js";
 import { createSavedList, replaceSaved } from "./saved.js";
@@ -377,7 +378,7 @@ export function createSaviyntCsvView() {
     const csv = toCsv(columns, rows, { eol, bom }), lines = csv.split(/\r?\n/);
     const preview = lines.length > 40 ? lines.slice(0, 40).join("\n") + `\n… (${rows.length} data rows in total)` : csv;
     put(outEl,
-      h("div", { class: "head" }, h("span", { class: "label" }, "CSV output"), h("span", { class: "spacer" }), copyBtn),
+      h("div", { class: "head" }, h("span", { class: "label" }, "CSV output"), h("span", { class: "spacer" }), sendMenu(() => (rows.some((r) => r.some(Boolean)) ? toCsv(columns, rows, { eol: "\n", bom: false }) : ""), { self: "saviynt-user-import-csv", status }), copyBtn),
       h("pre", { style: "max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, ...highlightCsv(preview)),
       h("details", { class: "fopts", open: optsOpen ? "" : null, ontoggle: (e) => { optsOpen = e.target.open; } }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),

@@ -11,11 +11,11 @@ export function download(name, text, type = "text/plain") {
 
 // lead: extra controls placed just before Send to (for example a "From" drop-down).
 // get(): the text. filename: a string or function; leave out for no Download. self: this tool's id, so Send to leaves it out.
-export function outputBar({ label, note = null, lead = [], get, filename = null, self = "", status, what = "", copyTitle = "Copy to the clipboard" }) {
+export function outputBar({ label, note = null, lead = [], get, filename = null, self = "", send = true, status, what = "", copyTitle = "Copy to the clipboard" }) {
   const dl = filename ? h("button", { class: "btn", title: "Save as a text file", onclick: () => {
     const t = get(); if (!t) { status.show("Nothing to download yet", { kind: "neu", ttl: 2500 }); return; }
     download(typeof filename === "function" ? filename() : filename, t.endsWith("\n") ? t : t + "\n"); status.show("✓ Downloaded", { kind: "neu", ttl: 2500 });
   } }, "Download") : null;
   return h("div", { class: "head" }, h("span", { class: "label" }, label), ...(note ? [note] : []), h("span", { class: "spacer" }), ...lead,
-    sendMenu(get, { self, status }), ...(dl ? [dl] : []), copyButton(status, get, { title: copyTitle, what }));
+    ...(send ? [sendMenu(get, { self, status })] : []), ...(dl ? [dl] : []), copyButton(status, get, { title: copyTitle, what }));
 }

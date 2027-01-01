@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "2.0.0", date: "2027-01-02", items: [
+    "2.0.0 alpha 10. Layout pass on the other tools: JSON, Diff, Base64 / URL, JWT payload, Analytics SQL, Graph request URL, Password generator and Cron now use the same output header as Lists and Workflows (Send to, Download, Copy, in that order where they apply). User and Account import CSV outputs gain Send to. Send to can now reach JSON. Copy moved out of the button row at the top of these tools and into the output.",
     "2.0.0 alpha 9. Accessibility pass, checked with axe on every tool in both themes and on Settings, Workspaces, the tour, the palette and the shortcut sheet. Unlabelled selects, inputs and the empty table header now have names, small caption text and the palette descriptions meet contrast, waiting workflow steps are no longer faded, pages declare their language, the tool header and actions are landmarks, the palette results list is named, and reduced-motion is respected. The Merge CSV drop area is named by its visible text.",
     "2.0.0 alpha 8. A short first-run tour (five steps) opens once on a fresh install. Take the tour is in the bottom-left menu and the Ctrl K palette.",
     "2.0.0 alpha 7. Settings: a Density option (Comfortable or Compact). Compact makes buttons, fields and text smaller so more fits on screen. Cancel in Settings puts the saved density back.",

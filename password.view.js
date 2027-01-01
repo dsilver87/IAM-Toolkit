@@ -1,5 +1,6 @@
 import { createStatus } from "./status.js";
 import { h } from "./builder.js";
+import { outputBar } from "./outputbar.js";
 import { generatePassword, estimateEntropyBits, entropyLabel, buildCharset } from "./lib/password.js";
 
 const LS = "pwOptions";
@@ -62,13 +63,12 @@ export function createPasswordView() {
   function drawOut() {
     outEl.replaceChildren(...(error ? [h("div", { class: "err" }, error)] : [
       h("div", { class: "panel" },
-        h("div", { class: "head" }, h("span", { class: "label" }, `${list.length} generated`), ),
+        outputBar({ label: `${list.length} generated`, get: () => list.join("\n"), send: false, status, what: `${list.length} password${list.length === 1 ? "" : "s"}`, copyTitle: "Copy all passwords, one per line" }),
         ...list.map((pw) => h("div", { class: "line" }, h("input", { class: "mono val grow", value: pw, readonly: true, spellcheck: "false", onfocus: (e) => e.target.select() }), copyBtn(pw))))]));
   }
 
   const status = createStatus();
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: generate }, "Regenerate"), status.el,
-    h("span", { class: "spacer" }), h("button", { class: "btn primary", title: "Copy all passwords, one per line", onclick: () => { navigator.clipboard.writeText(list.join("\n")); status.show(`✓ Copied ${list.length} password${list.length === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy"));
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: generate }, "Regenerate"), status.el);
   root.append(optsEl, outEl);
   drawOpts(); generate();
   return root;

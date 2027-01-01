@@ -1,4 +1,5 @@
 import { h } from "./builder.js";
+import { sendMenu } from "./sendto.js";
 import { highlightCsv } from "./highlight.js";
 import { createStatus } from "./status.js";
 import { fileNameField } from "./filenamefield.js";
@@ -201,7 +202,7 @@ export function createAccountCsvView() {
   function drawOut() {
     fname.setPlaceholder(resolveFileName("", generated()));
     const csv = csvText(), lines = csv.split(/\r?\n/), preview = lines.length > 40 ? lines.slice(0, 40).join("\n") + `\n… (${checkAccounts(columns, rows).used} data rows in total)` : csv;
-    put(outEl, h("div", { class: "head" }, h("span", { class: "label" }, "CSV output"), h("span", { class: "spacer" }), copyBtn),
+    put(outEl, h("div", { class: "head" }, h("span", { class: "label" }, "CSV output"), h("span", { class: "spacer" }), sendMenu(() => csvText({ eol: "\n", bom: false }), { self: "saviynt-account-import-csv", status }), copyBtn),
       h("pre", { style: "max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, ...highlightCsv(preview)),
       h("details", { class: "fopts" }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),
