@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "2.0.0", date: "2027-01-02", items: [
+    "2.0.0 alpha 3. Command palette: Ctrl K now finds actions (open Settings, save a workspace, switch light or dark, user guide and more) and your saved workspaces and workflows as well as tools. Choosing a workspace opens it; choosing a workflow opens it in Workflows.",
     "2.0.0 alpha 2. Send to: Merge CSV values, the Workflows result and the Lists SQL list now have a Send to menu that puts the text into Lists (A or B), Workflows, Diff (either side), Base64 / URL or JWT. It replaces the separate Send to Lists and Send to Workflows buttons.",
     "Workspaces now also save the state of the on/off chips (Regex, Ignore case, Quote values and the like) for tools you have changed from their defaults.",
     "2.0.0 alpha 1. Workspaces: save what is typed into the tools you have opened, plus the tool you are on, under a name, and open it later. Find it in the Settings menu. Passwords are not saved. Workspaces travel in backups and the sync folder.",
