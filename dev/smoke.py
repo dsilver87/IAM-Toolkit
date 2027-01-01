@@ -701,7 +701,7 @@ async def main():
         await tool(pg, "SQL query builder", "Saviynt"); await pg.wait_for_timeout(250)
         sqlo = lambda: pg.locator("main pre.sqlout").inner_text()
         check((await sqlo()).startswith("SELECT u.username\nFROM users u\nINNER JOIN user_accounts ua"), "Analytics: opens on the base query")
-        await pg.locator('main select[aria-label="Join type, row 2"]').select_option("LEFT"); await pg.wait_for_timeout(120)
+        await pg.locator('main .segmented[aria-label="Join type, row 2"] button', has_text="LEFT").click(); await pg.wait_for_timeout(120)
         check("LEFT JOIN accounts a" in await sqlo() and "INNER JOIN user_accounts ua" in await sqlo(), "Analytics: each table has its own INNER / LEFT toggle")
         await pg.get_by_role("button", name="Remove endpoints").click(); await pg.wait_for_timeout(120)
         check("endpoints" not in await sqlo(), "Analytics: a table can be left out")
@@ -1037,6 +1037,17 @@ async def main():
         await pg.locator('main select[aria-label="Show"]').select_option("compare"); await pg.wait_for_timeout(200)
         check(await pg.locator('main .segmented[aria-label="Show the result for"] button').count() == 5, "Lists: the compare results are a five-way toggle")
         await pg.locator('main select[aria-label="Show"]').select_option("A"); await pg.locator("main textarea").first.fill(""); await pg.locator("main textarea").nth(1).fill(""); await pg.wait_for_timeout(150)
+        # beta 6: short choices are toggles, options are pills
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-json"); await pg.wait_for_timeout(400)
+        check(await pg.locator('main .segmented[aria-label="Indent"] button').count() == 3, "Toggle: JSON Indent is a toggle")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#decoders-base64-url"); await pg.wait_for_timeout(400)
+        check(await pg.locator('main .segmented[aria-label="Text encoding"]').count() == 1, "Toggle: Base64 Text encoding is a toggle")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#microsoft-entra-user-rule-builder"); await pg.wait_for_timeout(400)
+        check(await pg.locator('main button.pill[aria-pressed]', has_text="Fine-tune brackets").count() == 1, "Rule builder: Fine-tune brackets is a pill, not a checkbox")
+        await pg.locator('main button', has_text="Add condition").first.click(); await pg.wait_for_timeout(250)
+        _not = pg.locator("main button.pill", has_text="NOT").first; await _not.click(); await pg.wait_for_timeout(250)
+        check(await _not.get_attribute("aria-pressed") == "true" and "-not (" in await pg.locator("main pre").first.inner_text(), "Rule builder: the NOT pill turns on and wraps the condition")
+        check(await pg.locator('main button', has_text="Group selected").evaluate("e => e.getBoundingClientRect().height") < 28, "Rule builder: Group selected is the compact size")
         # 2.0 alpha 7: density
         _bh = "()=>parseFloat(getComputedStyle(document.querySelector('main button.btn')).height)"
         _h0 = await pg.evaluate(_bh)

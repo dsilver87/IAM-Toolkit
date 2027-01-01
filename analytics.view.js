@@ -1,5 +1,5 @@
 import { h, showAllOptions, clearable } from "./builder.js";
-import { chip as toggleChip } from "./chips.js";
+import { chip as toggleChip, segmented } from "./chips.js";
 import { outputBar } from "./outputbar.js";
 import { attachSuggest } from "./suggest.js";
 import { suggestRef } from "./refsuggest.js";
@@ -90,8 +90,8 @@ export function createAnalyticsView() {
     const rows = on.map((a, i) => {
       const locked = !!J[a].always, used = new Set(on.filter((x) => x !== a)), need = deps(a).map((x) => SCHEMA[x].table);
       const opts = order.filter((x) => x === a || !used.has(x)).map((x) => [x, TABLE_LABELS[x]]);
-      const joinSel = locked ? h("select", { "aria-label": `Join type, row ${i + 1}`, disabled: true, title: "This join is always LEFT" }, h("option", {}, "LEFT JOIN"))
-        : sel([["INNER", "INNER JOIN"], ["LEFT", "LEFT JOIN"]], s.tables[a], (j) => { snap(); s.tables[a] = j; draw(); }, `Join type, row ${i + 1}`);
+      const joinSel = locked ? (() => { const g = segmented([["INNER", "INNER"], ["LEFT", "LEFT"]], "LEFT", () => {}, `Join type, row ${i + 1}`, { title: "This join is always LEFT" }); g.querySelectorAll("button").forEach((b) => { b.disabled = true; }); return g; })()
+        : segmented([["INNER", "INNER", "INNER JOIN: only rows that match"], ["LEFT", "LEFT", "LEFT JOIN: keep every row, match if there is one"]], s.tables[a], (j) => { snap(); s.tables[a] = j; draw(); }, `Join type, row ${i + 1}`);
       const tblSel = locked ? h("select", { class: "tsel", "aria-label": `Table, row ${i + 1}`, disabled: true }, h("option", {}, TABLE_LABELS[a])) : sel(opts, a, (to) => { if (to !== a) swap(a, to); }, `Table, row ${i + 1}`, "tsel");
       const rm = h("button", { type: "button", class: "btn ic", "aria-label": need.length ? `Remove ${SCHEMA[a].table} (needed by ${need.join(", ")})` : `Remove ${SCHEMA[a].table}`, disabled: !!need.length || locked,
         title: need.length ? `Needed by ${need.join(", ")}` : locked ? "Always joined" : "Remove this join", onclick: () => change(() => setTable(s, a, false), null, a) }, "✕");
@@ -99,7 +99,7 @@ export function createAnalyticsView() {
     });
     const free = order.filter((a) => !s.tables[a]), ready = free.filter((a) => J[a].needs.every((n) => n === root || s.tables[n]));
     const addTo = ready[0] || free[0];
-    const addBtn = h("button", { type: "button", class: "btn", disabled: !addTo, onclick: () => change(() => setTable(s, addTo, true, s.from === "users" ? "INNER" : "LEFT"), (added) => `Also joined ${added.filter((a) => a !== addTo).map((a) => SCHEMA[a].table).join(", ")}, because ${SCHEMA[addTo].table} needs ${added.length > 2 ? "them" : "it"}`) }, "+ Add join");
+    const addBtn = h("button", { type: "button", class: "btn sm", disabled: !addTo, onclick: () => change(() => setTable(s, addTo, true, s.from === "users" ? "INNER" : "LEFT"), (added) => `Also joined ${added.filter((a) => a !== addTo).map((a) => SCHEMA[a].table).join(", ")}, because ${SCHEMA[addTo].table} needs ${added.length > 2 ? "them" : "it"}`) }, "+ Add join");
     tablesEl.replaceChildren(
       h("div", { class: "jfrom" }, h("span", { class: "hint" }, "Start from"), sel(FROMS, s.from, changeFrom, "Start from", "fromsel"), h("span", { class: "hint" }, `${TABLE_LABELS[root]}: ${FROM_NOTE[s.from]}`)),
       h("div", { class: "jrows" }, ...rows), h("div", { class: "line", style: "margin-top:8px" }, addBtn, h("span", { class: "hint" }, free.length ? "" : "Every table is joined")),

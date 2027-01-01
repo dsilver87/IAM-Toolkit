@@ -831,4 +831,10 @@ kbd.lbl{color:var(--muted)}
 .jrow .tsel{font-family:ui-monospace,Menlo,Consolas,monospace}
 .jon{font:var(--fs-sm) ui-monospace,Menlo,Consolas,monospace;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jneed{font-family:system-ui,sans-serif;color:var(--muted2)}
-@media (max-width:640px){.jrow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"j x" "t t" "o o";row-gap:4px;padding:6px 0}.jrow>select:first-child{grid-area:j}.jrow>.tsel{grid-area:t}.jrow>.jon{grid-area:o;white-space:normal}.jrow>button{grid-area:x}}
+@media (max-width:640px){.jrow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"j x" "t t" "o o";row-gap:4px;padding:6px 0}.jrow>:first-child{grid-area:j}.jrow>.tsel{grid-area:t}.jrow>.jon{grid-area:o;white-space:normal}.jrow>button{grid-area:x}}
+.segmented button:disabled{opacity:.55;cursor:not-allowed}
+/* beta 6: controls that share a row with pills or sit in an output bar use the compact size */
+main .head .segmented button{height:calc(var(--btn-h-sm) - 2px);padding:0 8px;font-size:var(--fs-sm)}
+main .head select,main .head input:not([type=checkbox]):not([type=radio]){height:var(--btn-h-sm);padding:0 8px;font-size:var(--fs-sm)}
+main .line:has(>.pill) select,main .line:has(>.pill) input:not([type=checkbox]):not([type=radio]),main .line:has(>.pill) .btn,main .line:has(>.pill) .segmented button{height:var(--btn-h-sm);padding:0 8px;font-size:var(--fs-sm)}
+main .line:has(>.pill) .segmented button{height:calc(var(--btn-h-sm) - 2px)}

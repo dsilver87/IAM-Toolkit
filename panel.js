@@ -128,8 +128,7 @@ const entraBuilder = (obj) => { const dev = obj === "device"; return createBuild
   // NOT, any/all and the type tag sit beside the attribute name so each condition is two lines, like Saviynt.
   rowExtras(row, ctx, h, select) {
     const type = entraAttrType(row.attr), list = LIST_OPS.has(row.op);
-    const not = h("label", { class: "opt", style: "margin:0", title: "Wrap this condition in -not ( )" },
-      h("input", { type: "checkbox", checked: !!row.negate, onchange: (e) => ctx.update({ negate: e.target.checked }) }), h("span", {}, "NOT"));
+    const not = h("button", { type: "button", class: "pill" + (row.negate ? " on" : ""), "aria-pressed": String(!!row.negate), title: "Wrap this condition in -not ( )", onclick: (e) => { const v = !row.negate; e.currentTarget.classList.toggle("on", v); e.currentTarget.setAttribute("aria-pressed", String(v)); ctx.update({ negate: v }); } }, "NOT");
     const quant = select([["any", "any item"], ["all", "all items"]], row.quant || "any", (v) => ctx.update({ quant: v }));
     const kinds = ["eq", "ne"].includes(row.op) ? ["string", "number", "null"] : ["string", "number"];
     if (type === "plans") return [quant, not];

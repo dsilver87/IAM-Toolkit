@@ -19,7 +19,6 @@ const area = (ph, rows, cb, extra = {}) => h("textarea", { rows, style: "width:1
 // An on/off option for an output: a chip (lit when on). title explains it; checks() lays a few of them in a row.
 const check = (text, on, cb, title = "") => toggleChip(text, on, cb, title ? { title } : {});
 const checks = (...chips) => h("div", { class: "line", style: "margin-top:8px" }, ...chips);
-const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 0" }, items.map(([id, label]) => h("button", { class: "pill" + (cur === id ? " on" : ""), onclick: () => cb(id) }, label)));
 
 // ---------------- Lists ----------------
 export function createListsView() {
@@ -266,11 +265,11 @@ export function createEncodeView() {
         : [["Encode a filter", () => { dir = "encode"; return "department eq 'Library & Info'"; }], ["Decode %20 text", () => { dir = "decode"; return "startswith%28displayName%2C%27Dan%27%29"; }]],
         (v) => { input = v; drawOpts(); ta.value = v; drawOut(); }),
       ...(kind === "base64" ? [
-        h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Text encoding"), sel([["utf8", "UTF-8 (default)"], ["utf16le", "UTF-16LE (PowerShell -EncodedCommand)"]], encoding, (v) => { encoding = v; drawOut(); }, "grow")),
+        h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Text encoding"), segmented([["utf8", "UTF-8", "Default"], ["utf16le", "UTF-16LE", "For PowerShell -EncodedCommand"]], encoding, (v) => { encoding = v; drawOut(); }, "Text encoding")),
         dir === "encode" ? checks(check("URL-safe", urlSafe, (v) => { urlSafe = v; drawOut(); }, "Use - and _ instead of + and /"), check("Include = padding", pad, (v) => { pad = v; drawOut(); })) : h("div", { class: "hint", style: "margin-top:6px" }, "Standard and URL-safe Base64 are both accepted, with or without padding."),
       ] : [
         dir === "encode"
-          ? h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Encode as"), sel([["component", "Value (encodes / ? & = : too)"], ["full", "Whole URL (keeps / ? & = :)"]], urlMode, (v) => { urlMode = v; drawOut(); }, "grow"))
+          ? h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Encode as"), segmented([["component", "Value", "Also encodes / ? & = :"], ["full", "Whole URL", "Keeps / ? & = : as they are"]], urlMode, (v) => { urlMode = v; drawOut(); }, "Encode as"))
           : checks(check("Treat + as a space", plusAsSpace, (v) => { plusAsSpace = v; drawOut(); }, "For form-style query strings")),
       ]));
   }
@@ -367,7 +366,7 @@ export function createJsonView() {
     h("div", { class: "label" }, "Input"), ta,
     h("div", { class: "line", style: "margin-top:8px" },
       segmented([["format", "Format"], ["minify", "Minify"]], mode, (id) => { mode = id; drawOut(); }, "Mode"),
-      h("span", { class: "spacer" }), h("span", { class: "hint" }, "Indent"), sel([["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]], indent, (v) => { indent = v; drawOut(); })),
+      h("span", { class: "spacer" }), h("span", { class: "hint" }, "Indent"), segmented([["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]], indent, (v) => { indent = v; drawOut(); }, "Indent")),
     checks(check("Sort keys A→Z", sortKeys, (v) => { sortKeys = v; drawOut(); })));
   root.append(inEl, outEl);
   drawOut();

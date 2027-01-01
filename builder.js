@@ -124,18 +124,17 @@ export function createBuilder(cfg) {
     snap(); rows = out; renderRows(); focusRow(rowsEl, rid, act);
   }
 
-  const groupBtn = h("button", { class: "btn", onclick: () => { snap(); rows = groupRows(rows, picked); picked.clear(); renderRows(); } }, "Group selected");
+  const groupBtn = h("button", { class: "btn sm", onclick: () => { snap(); rows = groupRows(rows, picked); picked.clear(); renderRows(); } }, "Group selected");
   const groupHint = h("span", { class: "hint grow" });
   const refreshTools = () => {
     const c = canGroup(rows, picked);
     groupBtn.disabled = !c.ok;
     groupHint.textContent = c.ok ? `${picked.size} rows ticked — they will be wrapped in ( )` : c.reason;
   };
-  const fineBox = h("label", { class: "opt", style: "margin:0", title: "Show the raw ( and ) counters on every row" },
-    h("input", { type: "checkbox", checked: fine, onchange: (e) => { fine = e.target.checked; try { localStorage.setItem("bracketSteppers", fine ? "1" : "0"); dispatchEvent(new Event("iam-settings-changed")); } catch {} renderRows(); } }),
-    h("span", {}, "Fine-tune brackets"));
+  const fineBox = h("button", { type: "button", class: "pill" + (fine ? " on" : ""), "aria-pressed": String(fine), title: "Show the raw ( and ) counters on every row",
+    onclick: (e) => { fine = !fine; e.currentTarget.classList.toggle("on", fine); e.currentTarget.setAttribute("aria-pressed", String(fine)); try { localStorage.setItem("bracketSteppers", fine ? "1" : "0"); dispatchEvent(new Event("iam-settings-changed")); } catch {} renderRows(); } }, "Fine-tune brackets");
   const toolsEl = h("div", { class: "line gtools" }, groupBtn,
-    h("button", { class: "btn", onclick: () => { picked.clear(); renderRows(); } }, "Clear ticks"), groupHint, fineBox);
+    h("button", { class: "btn sm", onclick: () => { picked.clear(); renderRows(); } }, "Clear ticks"), groupHint, fineBox);
 
   function renderRows() {
     for (const id of [...picked]) if (!rows.some((r) => r.id === id)) picked.delete(id);
