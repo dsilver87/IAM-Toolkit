@@ -796,11 +796,16 @@ async def main():
         check(await RP.locator("tbody tr").count() == n_all, "Matching rows: clearing the search restores the rows")
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(400)
         await pg.locator("main textarea").first.fill("Alicia Turner(S00452974)\nBob Lee(S1)"); await pg.wait_for_timeout(150)
-        FRP = pg.locator("main .panel").filter(has_text="Find and replace")
-        await FRP.locator("select").select_option("Text inside ( )"); await pg.wait_for_timeout(150)
+        FRP = pg.locator("main .panel").first
+        await FRP.locator("select[aria-label='Saved find and replace']").select_option("Text inside ( )"); await pg.wait_for_timeout(150)
         check("2 lines will change" in await FRP.inner_text(), "Lists: find and replace previews the starter preset")
         await FRP.get_by_role("button", name="Replace all in List A").click(); await pg.wait_for_timeout(150)
         check(await pg.locator("main textarea").first.input_value() == "S00452974\nS1", "Lists: Replace all extracts the text inside the brackets")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(400)
+        EP = pg.locator("main .panel").first
+        await pg.locator("main textarea").first.fill("ALICIA TURNER"); await pg.wait_for_timeout(100)
+        await EP.get_by_role("button", name="Case ▾").click(); await EP.get_by_role("menuitem", name="snake_case").click(); await pg.wait_for_timeout(120)
+        check(await pg.locator("main textarea").first.input_value() == "alicia_turner" and await EP.locator(".emenu:visible").count() == 0, "Lists: Edit bar Case menu applies snake_case and closes")
         await ctx.close()
     shutil.rmtree(prof, ignore_errors=True)
     sys.exit(1 if fails else 0)

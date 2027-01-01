@@ -22,7 +22,7 @@ export function createListsView() {
   let sq = { src: "A", quote: true, brackets: true, multiline: false, chunk: 0 };
   let curList = [];
   const status = createStatus();
-  const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), toolsEl = h("div", { class: "panel" }), frEl = h("div", { class: "panel" }), sqlEl = h("div", { class: "panel" });
+  const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), frEl = h("div", { class: "panel" }), sqlEl = h("div", { class: "panel" });
   const sqlOut = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The SQL list appears here" });
   const sqlNote = h("span", { class: "hint" });
   let sqlText = "", sqlHasR = false;
@@ -81,18 +81,42 @@ export function createListsView() {
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,
     h("button", { class: "btn", onclick: () => { undo = { a, b, ta: taA.value, tb: taB.value }; a = b = ""; taA.value = taB.value = ""; update(); drawTools(); } }, "Clear both"),
     status.el);
-  function drawTools() {
-    put(toolsEl, 
-      h("div", { class: "head" }, h("span", { class: "label" }, "Clean up"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Apply to"), sel([["A", "List A"], ["B", "List B"]], target, (v) => { target = v; drawFrInfo(); })),
-      h("div", { class: "tg" },
-        h("button", { onclick: apply(LINE_TOOLS.sortAsc) }, "Sort A→Z"), h("button", { onclick: apply(LINE_TOOLS.sortDesc) }, "Sort Z→A"),
-        h("button", { onclick: apply((t) => LINE_TOOLS.dedupe(t, { ignoreCase })) }, "Remove duplicates"), h("button", { onclick: apply(LINE_TOOLS.trim) }, "Trim spaces"),
-        h("button", { onclick: apply(LINE_TOOLS.removeBlank) }, "Remove blank lines"), h("button", { onclick: apply(LINE_TOOLS.lower) }, "lowercase"),
-        h("button", { onclick: apply(LINE_TOOLS.upper) }, "UPPERCASE"), h("button", { onclick: apply(LINE_TOOLS.reverse) }, "Reverse")),
-      null);
-    undoBtn.disabled = !undo;
-    drawFrInfo();
+  function drawTools() { undoBtn.disabled = !undo; drawFrInfo(); }
+
+  // ---- menu buttons (Sort, Case, Clean up) ----
+  const openMenus = new Set();
+  const closeMenus = () => { for (const c of [...openMenus]) c(); };
+  document.addEventListener("click", (e) => { for (const c of [...openMenus]) if (!c.wrap.contains(e.target)) c(); });
+  // groups: [{ head?, items: [[label, example, fn]] }]
+  function menuBtn(label, groups, title) {
+    const menu = h("div", { class: "menu emenu", role: "menu", hidden: true });
+    const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", title: title || "" }, label + " ▾");
+    const wrap = h("span", { class: "mwrap" }, btn, menu);
+    const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); openMenus.delete(close); };
+    close.wrap = wrap;
+    const open = () => { closeMenus(); menu.hidden = false; btn.setAttribute("aria-expanded", "true"); openMenus.add(close); menu.querySelector("button")?.focus(); };
+    btn.onclick = () => (menu.hidden ? open() : close());
+    wrap.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !menu.hidden) { e.stopPropagation(); close(); btn.focus(); }
+      else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !menu.hidden) { const bs = [...menu.querySelectorAll("button")], i = bs.indexOf(document.activeElement); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus(); e.preventDefault(); }
+    });
+    groups.forEach((g, gi) => {
+      if (gi && !g.head) menu.append(h("div", { class: "sep" }));
+      if (g.head) menu.append(h("div", { class: "mhd" }, g.head));
+      for (const [l, ex, fn] of g.items) menu.append(h("button", { type: "button", role: "menuitem", onclick: () => { close(); btn.focus(); apply(fn)(); } }, h("span", {}, l), ex ? h("span", { class: "ex" }, ex) : null));
+    });
+    return wrap;
   }
+  const T_ = LINE_TOOLS;
+  const editRow = h("div", { class: "line" },
+    h("span", { class: "hint ctll" }, "Apply to"), sel([["A", "List A"], ["B", "List B"]], target, (v) => { target = v; drawFrInfo(); }),
+    h("span", { style: "width:6px" }),
+    menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { head: "Other", items: [["Numeric", "2 10 100", T_.sortNum], ["By length", "a bb ccc", T_.sortLen]] }]),
+    menuBtn("Case", [
+      { head: "Text", items: [["lowercase", "alicia turner", T_.lower], ["UPPERCASE", "ALICIA TURNER", T_.upper], ["Title Case", "Alicia Turner", T_.title], ["Sentence case", "Alicia turner", T_.sentence]] },
+      { head: "Identifiers", items: [["snake_case", "alicia_turner", T_.snake], ["kebab-case", "alicia-turner", T_.kebab], ["camelCase", "aliciaTurner", T_.camel], ["PascalCase", "AliciaTurner", T_.pascal], ["UPPER_SNAKE", "ALICIA_TURNER", T_.upperSnake]] }]),
+    menuBtn("Clean up", [{ items: [["Trim spaces", "", T_.trim], ["Remove blank lines", "", T_.removeBlank]] }]),
+    h("button", { class: "btn", onclick: apply((t) => LINE_TOOLS.dedupe(t, { ignoreCase })) }, "Remove duplicates"));
 
   // ---- find and replace, with saved presets ----
   let fr = { find: "", repl: "", regex: false, ic: false }, presets = cleanFindPresets(STARTER_PRESETS), presetPick = "", frForm = null;
@@ -143,13 +167,13 @@ export function createListsView() {
     return h("div", { class: "line" }, name, go, h("button", { class: "btn", onclick: () => { frForm = null; drawPresets(); } }, "Cancel"), note);
   }
   put(frEl,
-    h("div", { class: "head" }, h("span", { class: "label" }, "Find and replace"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Works on every line")),
-    frPresetEl,
+    h("div", { class: "head" }, h("span", { class: "label" }, "Edit"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Works on every line")),
+    editRow,
     h("div", { class: "line" }, frFind, h("span", { class: "hint" }, "→"), frRepl),
-    h("div", { class: "line" }, h("label", { class: "hint", title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }, frRe, " Regex"), h("label", { class: "hint" }, frIc, " Ignore case"), frGo, frInfo),
-    frErr);
+    h("div", { class: "line" }, h("label", { class: "hint", title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }, frRe, " Regex"), h("label", { class: "hint" }, frIc, " Ignore case"), frGo),
+    frPresetEl, frInfo, frErr);
   drawPresets(); loadPresets();
-  root.append(inputsEl, sqlEl, resultEl, toolsEl, frEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));
+  root.append(frEl, inputsEl, sqlEl, resultEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));
   drawSqlCtl(); update(); drawTools();
   // Values sent from another tool (Merge CSV) go into List A; Undo last puts the old lists back.
   receive("lists-a", (text) => { undo = { a, b, ta: taA.value, tb: taB.value }; a = text; taA.value = text; sq.src = "A"; drawSqlCtl(); update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });

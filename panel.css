@@ -687,3 +687,9 @@ button[hidden],.btn[hidden]{display:none!important}
 .ctlbox>.line{margin-top:8px}
 .ctlbox>.line:first-child{margin-top:0}
 .btn.pri:disabled{opacity:.45}
+.mwrap{position:relative;display:inline-block}
+.menu.emenu{top:calc(100% + 4px);left:0;min-width:250px;padding:6px}
+.menu.emenu button{display:flex;justify-content:space-between;align-items:center;gap:18px;white-space:nowrap}
+.emenu .ex{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
+.emenu .mhd{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent2-text);padding:8px 10px 3px}
+.emenu .mhd:first-child{padding-top:4px}
