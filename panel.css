@@ -718,3 +718,6 @@ button[hidden],.btn[hidden]{display:none!important}
 .wfdesc{resize:vertical;min-height:38px;font:inherit}
 .wfdl{align-items:flex-start}
 .wfstep.wfwait{opacity:.55}
+
+/* Step titles and option titles use the secondary (section) colour */
+.wfstep>.line>b,.optrows .ost b{color:var(--accent2-text)}
