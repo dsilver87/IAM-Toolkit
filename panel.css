@@ -756,3 +756,4 @@ button[hidden],.btn[hidden]{display:none!important}
 .sform .seg button:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent-line)}
 .sform .seg{overflow:hidden}
 .sform .srow2 .st{padding:0}   /* .st is also the status-pill class; its side padding pushed these labels in */
+.sform .seg{gap:0}   /* the general .seg has a 6px gap, which split the On and Off halves */
