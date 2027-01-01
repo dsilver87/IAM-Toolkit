@@ -11,7 +11,7 @@ import { createStatus, copyButton } from "./status.js";
 import { createSavedList } from "./saved.js";
 import { sortable } from "./reorder.js";
 import { moveIndex } from "./lib/reorder.js";
-import { SCHEMA, rootOf, fixedCols, hasAccounts, treeOf, FROMS, setFrom, setTable, setActionable, TABLE_LABELS, ACTIONS, OPS, DATE_MODES, newState, newCond, tablesOn, colInfo, allColumns, buildSql, parseSql, defaultOp, EXAMPLES } from "./lib/analytics.js";
+import { SCHEMA, rootOf, joinsOf, orderOf, fixedCols, hasAccounts, treeOf, FROMS, setFrom, setTable, setActionable, TABLE_LABELS, ACTIONS, OPS, DATE_MODES, newState, newCond, tablesOn, colInfo, allColumns, buildSql, parseSql, defaultOp, EXAMPLES } from "./lib/analytics.js";
 
 const TYPE_WORD = { t: "text", n: "number", d: "date", b: "true / false" };
 const sel = (opts, value, onchange, label, cls = "") => h("select", { class: cls, "aria-label": label, onchange: (e) => onchange(e.target.value) },
@@ -71,21 +71,39 @@ export function createAnalyticsView() {
     draw();
   }
   const dot = (a) => h("span", { class: "tdot tc-" + a, "aria-hidden": "true" });
+  // Join rows: each joined table is one row, "INNER JOIN [table]". Rows follow the order the SQL is written in.
   function drawTables() {
-    const root = rootOf(s), rows = [];
-    const add = (...cells) => rows.push(h("div", { class: "trow" }, ...cells));
-    add(h("span", { class: "hint tname" }, "Start from"), seg(FROMS, s.from, changeFrom, "Start from"), h("span", { class: "hint tnote" }, FROM_NOTE[s.from]));
-    add(h("span", { class: "tname" }, h("span", { class: "pill on lock mono tc-" + root, "aria-disabled": "true" }, dot(root), SCHEMA[root].table + " " + root)), h("span", { class: "hint tnote" }, "always included"));
-    for (const t of treeOf(s)) {
-      const a = t.alias, on = !!s.tables[a], dep = t.parent, need = dep === root ? "" : "needs " + SCHEMA[dep].table;
-      const pill = toggleChip("", on, (v) => toggleTable(a, v), { "aria-label": `Join ${SCHEMA[a].table}` });
-      pill.append(dot(a), h("span", { class: "mono" }, TABLE_LABELS[a])); pill.classList.add("tpill");
-      add(h("span", { class: "tname", style: `padding-left:${t.depth * 18}px` }, pill),
-        on ? (t.always ? h("span", { class: "hint" }, "LEFT (always)") : seg([["INNER", "INNER"], ["LEFT", "LEFT"]], s.tables[a], (j) => { snap(); s.tables[a] = j; draw(); }, `Join type for ${SCHEMA[a].table}`)) : null,
-        h("span", { class: "hint tnote" }, [GROUP_NOTE[a], need].filter(Boolean).join(" · ")));
-    }
-    tablesEl.replaceChildren(h("div", { class: "tlist" }, ...rows),
-      h("div", { class: "hint", style: "margin-top:6px" }, "Joins are written for you (for example ua.userkey = u.userkey and e.endpointkey = a.endpointkey). Each table can join on its own: INNER keeps only matches, LEFT keeps every row from the table before it."));
+    const root = rootOf(s), J = joinsOf(s), order = orderOf(s), on = order.filter((a) => s.tables[a]);
+    const needs = (a) => J[a].needs[0], deps = (a) => on.filter((x) => needs(x) === a);
+    const change = (fn, okMsg, skip) => {
+      snap(); const before = structuredClone(s), was = new Set(tablesOn(s)), r = fn(); s = r.state;
+      const added = tablesOn(s).filter((a) => !was.has(a)), msgs = [];
+      if (okMsg && added.length > 1) msgs.push(okMsg(added));
+      const now = new Set(tablesOn(s)), lost = [...was].filter((a) => !now.has(a) && a !== skip);
+      if (lost.length) msgs.push(`Also removed ${lost.map((a) => SCHEMA[a].table).join(", ")}, which needed it`);
+      if (r.removed) msgs.push(`Removed ${r.removed} column${r.removed === 1 ? "" : "s"} and condition${r.removed === 1 ? "" : "s"} that used tables you took out`);
+      if (msgs.length) status.show(msgs.join(". "), { undo: () => { s = before; draw(); }, ttl: 8000 }); draw();
+    };
+    const swap = (from, to) => change(() => { const keep = s.tables[from]; const off = setTable(s, from, false), on2 = setTable(off.state, to, true, keep); return { state: on2.state, removed: off.removed + on2.removed }; },
+      (added) => `Also joined ${added.filter((a) => a !== to).map((a) => SCHEMA[a].table).join(", ")}, because ${SCHEMA[to].table} needs ${added.length > 2 ? "them" : "it"}`, from);
+    const dependents = (a) => on.filter((x) => needs(x) === a);
+    const rows = on.map((a, i) => {
+      const locked = !!J[a].always, used = new Set(on.filter((x) => x !== a)), need = deps(a).map((x) => SCHEMA[x].table);
+      const opts = order.filter((x) => x === a || !used.has(x)).map((x) => [x, TABLE_LABELS[x]]);
+      const joinSel = locked ? h("select", { "aria-label": `Join type, row ${i + 1}`, disabled: true, title: "This join is always LEFT" }, h("option", {}, "LEFT JOIN"))
+        : sel([["INNER", "INNER JOIN"], ["LEFT", "LEFT JOIN"]], s.tables[a], (j) => { snap(); s.tables[a] = j; draw(); }, `Join type, row ${i + 1}`);
+      const tblSel = locked ? h("select", { class: "tsel", "aria-label": `Table, row ${i + 1}`, disabled: true }, h("option", {}, TABLE_LABELS[a])) : sel(opts, a, (to) => { if (to !== a) swap(a, to); }, `Table, row ${i + 1}`, "tsel");
+      const rm = h("button", { type: "button", class: "btn ic", "aria-label": need.length ? `Remove ${SCHEMA[a].table} (needed by ${need.join(", ")})` : `Remove ${SCHEMA[a].table}`, disabled: !!need.length || locked,
+        title: need.length ? `Needed by ${need.join(", ")}` : locked ? "Always joined" : "Remove this join", onclick: () => change(() => setTable(s, a, false), null, a) }, "✕");
+      return h("div", { class: "jrow" }, joinSel, tblSel, h("span", { class: "jon", title: J[a].on }, "ON " + J[a].on, need.length ? h("span", { class: "jneed" }, ` · needed by ${need.join(", ")}`) : null), rm);
+    });
+    const free = order.filter((a) => !s.tables[a]), ready = free.filter((a) => J[a].needs.every((n) => n === root || s.tables[n]));
+    const addTo = ready[0] || free[0];
+    const addBtn = h("button", { type: "button", class: "btn", disabled: !addTo, onclick: () => change(() => setTable(s, addTo, true, s.from === "users" ? "INNER" : "LEFT"), (added) => `Also joined ${added.filter((a) => a !== addTo).map((a) => SCHEMA[a].table).join(", ")}, because ${SCHEMA[addTo].table} needs ${added.length > 2 ? "them" : "it"}`) }, "+ Add join");
+    tablesEl.replaceChildren(
+      h("div", { class: "jfrom" }, h("span", { class: "hint" }, "Start from"), sel(FROMS, s.from, changeFrom, "Start from", "fromsel"), h("span", { class: "hint" }, `${TABLE_LABELS[root]}: ${FROM_NOTE[s.from]}`)),
+      h("div", { class: "jrows" }, ...rows), h("div", { class: "line", style: "margin-top:8px" }, addBtn, h("span", { class: "hint" }, free.length ? "" : "Every table is joined")),
+      h("div", { class: "hint", style: "margin-top:6px" }, "Joins are written for you. INNER keeps only matches, LEFT keeps every row from the table before it. Adding a table also joins the tables it needs."));
   }
 
   // ---- columns ----

@@ -26,3 +26,8 @@ Platform: the PWA and a Mac app are optional and are not part of the bar for 2.0
 3. Alpha 3 (done): command palette, CI. Alpha 4 (done): Merge CSV worker. Alpha 5 (done): layout pass on Lists, Merge CSV and Workflows. Next: the rest of the tools, then density, tour, accessibility.
 4. Alpha 4: density, tour, shortcuts, accessibility. Feature freeze.
 5. Full regression, real Edge and Firefox pass, store screenshots, 2.0.0.
+
+## To do before 2.0.0
+
+- SQL query builder: add the `arstasks` table as two join entries ("created the account" via `accounts.arsTask`, "granted the entitlement" via `account_entitlements1.arsTask`, key `taskkey`), with pick-lists for `status` and `tasktype`. Needs the real column list from `DESCRIBE arstasks` (Daniel to run it on his tenant).
+- Real Edge and Firefox testing (export a backup first), store screenshots.

@@ -821,3 +821,14 @@ kbd.lbl{color:var(--muted)}
 .pill.lock{cursor:default;opacity:.85}
 .tpill.on .tdot{outline:1.5px solid var(--on-accent);outline-offset:1px}
 @media (max-width:640px){.tlist .trow>.tname{padding-left:0!important}}
+
+/* beta 3: SQL query builder join rows */
+.jfrom{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.jfrom .fromsel{width:140px}
+.jrows{border-top:1px solid var(--bd)}
+.jrow{display:grid;grid-template-columns:128px minmax(0,250px) minmax(0,1fr) auto;align-items:center;gap:10px;min-height:42px;border-bottom:1px solid var(--bd)}
+.jrow select{width:100%}
+.jrow .tsel{font-family:ui-monospace,Menlo,Consolas,monospace}
+.jon{font:var(--fs-sm) ui-monospace,Menlo,Consolas,monospace;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jneed{font-family:system-ui,sans-serif;color:var(--muted2)}
+@media (max-width:640px){.jrow{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"j x" "t t" "o o";row-gap:4px;padding:6px 0}.jrow>select:first-child{grid-area:j}.jrow>.tsel{grid-area:t}.jrow>.jon{grid-area:o;white-space:normal}.jrow>button{grid-area:x}}
