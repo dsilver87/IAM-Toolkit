@@ -12,7 +12,7 @@ nav button{flex:1;padding:8px;background:none;border:0;border-bottom:2px solid t
 nav button.on{color:var(--acc-t);border-bottom-color:var(--acc)}
 main{padding:10px 12px}
 .panel{background:var(--panel);border:1px solid var(--bd);border-radius:6px;padding:10px;margin-bottom:10px}
-.label{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.label{font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--acc-t);font-weight:600}
 .row{background:var(--inset);border:1px solid var(--bd);border-radius:5px;padding:6px;margin-top:6px}
 .line{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:5px}
 .line:first-child{margin-top:0}
