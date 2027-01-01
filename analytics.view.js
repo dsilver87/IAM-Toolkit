@@ -75,14 +75,16 @@ export function createAnalyticsView() {
     const root = rootOf(s), rows = [];
     const add = (...cells) => rows.push(h("div", { class: "trow" }, ...cells));
     add(h("span", { class: "hint tname" }, "Start from"), seg(FROMS, s.from, changeFrom, "Start from"), h("span", { class: "hint tnote" }, FROM_NOTE[s.from]));
-    add(h("span", { class: "tname" }, dot(root), h("span", { class: "tchip lock mono tc-" + root }, SCHEMA[root].table + " " + root)), h("span", { class: "hint tnote" }, "always included"), h("span", {}));
+    add(h("span", { class: "tname" }, h("span", { class: "pill on lock mono tc-" + root, "aria-disabled": "true" }, dot(root), SCHEMA[root].table + " " + root)), h("span", { class: "hint tnote" }, "always included"));
     for (const t of treeOf(s)) {
       const a = t.alias, on = !!s.tables[a], dep = t.parent, need = dep === root ? "" : "needs " + SCHEMA[dep].table;
-      add(h("label", { class: "chk-lbl tname", style: `padding-left:${t.depth * 18}px` }, h("input", { type: "checkbox", checked: on || false, "aria-label": `Join ${SCHEMA[a].table}`, onchange: (e) => toggleTable(a, e.target.checked) }), dot(a), h("span", { class: "mono" }, TABLE_LABELS[a])),
-        h("span", { class: "hint tnote" }, [GROUP_NOTE[a], need].filter(Boolean).join(" · ")),
-        on ? (t.always ? h("span", { class: "hint" }, "LEFT (always)") : seg([["INNER", "INNER"], ["LEFT", "LEFT"]], s.tables[a], (j) => { snap(); s.tables[a] = j; draw(); }, `Join type for ${SCHEMA[a].table}`)) : h("span", {}));
+      const pill = toggleChip("", on, (v) => toggleTable(a, v), { "aria-label": `Join ${SCHEMA[a].table}` });
+      pill.append(dot(a), h("span", { class: "mono" }, TABLE_LABELS[a])); pill.classList.add("tpill");
+      add(h("span", { class: "tname", style: `padding-left:${t.depth * 18}px` }, pill),
+        on ? (t.always ? h("span", { class: "hint" }, "LEFT (always)") : seg([["INNER", "INNER"], ["LEFT", "LEFT"]], s.tables[a], (j) => { snap(); s.tables[a] = j; draw(); }, `Join type for ${SCHEMA[a].table}`)) : null,
+        h("span", { class: "hint tnote" }, [GROUP_NOTE[a], need].filter(Boolean).join(" · ")));
     }
-    tablesEl.replaceChildren(h("div", { class: "tgrid" }, ...rows),
+    tablesEl.replaceChildren(h("div", { class: "tlist" }, ...rows),
       h("div", { class: "hint", style: "margin-top:6px" }, "Joins are written for you (for example ua.userkey = u.userkey and e.endpointkey = a.endpointkey). Each table can join on its own: INNER keeps only matches, LEFT keeps every row from the table before it."));
   }
 
@@ -166,7 +168,7 @@ export function createAnalyticsView() {
     h("div", { class: "panel" }, h("span", { class: "label" }, "Tables"), tablesEl),
     h("div", { class: "panel" }, h("span", { class: "label" }, "Select columns"), colsEl),
     h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Where conditions"), h("span", { class: "spacer" }), h("button", { class: "btn", onclick: () => { snap(); s.conds = [...s.conds, newCond()]; draw(); } }, "+ Add condition")), condsEl),
-    h("div", { class: "panel" }, outputBar({ label: "Generated SQL", get: () => sql(), filename: "query.sql", self: "saviynt-analytics-builder", status, what: "SQL", copyTitle: "Copy the SQL" }), outEl, problemsEl, notesEl),
+    h("div", { class: "panel" }, outputBar({ label: "Generated SQL", get: () => sql(), filename: "query.sql", self: "saviynt-sql-query-builder", status, what: "SQL", copyTitle: "Copy the SQL" }), outEl, problemsEl, notesEl),
     h("div", { class: "muted" }, "Paste the SQL into Saviynt's Analytics Data Analyzer. Tables and columns follow Saviynt's schema guide; an AND or OR in a condition starts or continues a group, so OR splits the conditions into bracketed groups."));
   root.rail = { label: "Saved items", saved: [savedList.el], saveCopy: (t, n) => savedList.save(t, n),
     snippets: EXAMPLES.map((e) => ({ name: e.name, text: buildSql(e.state).sql, load: () => { snap(); s = structuredClone(e.state); draw(); } })) };

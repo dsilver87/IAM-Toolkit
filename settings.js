@@ -35,7 +35,7 @@ const TEMPLATE = `
           <label class="accfield"><span class="lab">Section colour</span><span class="row"><button type="button" class="accsw" id="accSecC" aria-label="Section colour, open the colour picker" title="Open the colour picker"></button><input type="text" id="accSecT" maxlength="7" spellcheck="false" aria-label="Section colour hex"></span></label>
         </div>
         <div class="accprev" aria-hidden="true">
-          <div class="mini"><div class="h1">Saviynt</div><div class="t on">Analytics builder</div><div class="t">Rule builder</div><div class="h1">Microsoft</div><div class="t">Graph query builder</div></div>
+          <div class="mini"><div class="h1">Saviynt</div><div class="t on">SQL query builder</div><div class="t">Rule builder</div><div class="h1">Microsoft</div><div class="t">Graph query builder</div></div>
           <div class="side"><span class="pbtn">Save</span></div>
         </div>
         <div class="accname">

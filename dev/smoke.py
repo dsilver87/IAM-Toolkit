@@ -697,17 +697,17 @@ async def main():
         n_before = await pg.locator("main .panel input[placeholder]").count()
         await pg.locator("#acts button", has_text="Clear all").click(); await pg.wait_for_timeout(200)
         check(await pg.locator("#acts button", has_text="Clear all").count() == 1, "Graph batch: Clear all is on the toolbar like the rule builders")
-        # Analytics builder: per-table joins, Start from, drag reorder, unlocked select, Actionable lock, Copy by the output
-        await tool(pg, "Analytics builder", "Saviynt"); await pg.wait_for_timeout(250)
+        # SQL query builder: per-table joins, Start from, drag reorder, unlocked select, Actionable lock, Copy by the output
+        await tool(pg, "SQL query builder", "Saviynt"); await pg.wait_for_timeout(250)
         sqlo = lambda: pg.locator("main pre.sqlout").inner_text()
         check((await sqlo()).startswith("SELECT u.username\nFROM users u\nINNER JOIN user_accounts ua"), "Analytics: opens on the base query")
-        await pg.locator("main .tgrid .segmented", has_text="INNER").nth(1).get_by_role("button", name="LEFT").click(); await pg.wait_for_timeout(120)
+        await pg.locator("main .tlist .segmented", has_text="INNER").nth(1).get_by_role("button", name="LEFT").click(); await pg.wait_for_timeout(120)
         check("LEFT JOIN accounts a" in await sqlo() and "INNER JOIN user_accounts ua" in await sqlo(), "Analytics: each table has its own INNER / LEFT toggle")
-        await pg.get_by_role("checkbox", name="Join endpoints").uncheck(); await pg.wait_for_timeout(120)
+        await pg.get_by_role("button", name="Join endpoints").click(); await pg.wait_for_timeout(120)
         check("endpoints" not in await sqlo(), "Analytics: a table can be left out")
-        await pg.locator("main .tgrid .segmented", has_text="Accounts").get_by_role("button", name="Endpoints").click(); await pg.wait_for_timeout(150)
+        await pg.locator("main .tlist .segmented", has_text="Accounts").get_by_role("button", name="Endpoints").click(); await pg.wait_for_timeout(150)
         check((await sqlo()).startswith("SELECT e.endpointname\nFROM endpoints e"), "Analytics: Start from Endpoints")
-        await pg.locator("main .tgrid .segmented", has_text="Endpoints").get_by_role("button", name="Users").click(); await pg.wait_for_timeout(150)
+        await pg.locator("main .tlist .segmented", has_text="Endpoints").get_by_role("button", name="Users").click(); await pg.wait_for_timeout(150)
         await pg.locator("#acts button", has_text="Clear all").click(); await pg.wait_for_timeout(150)
         ab = pg.get_by_placeholder("+ Add a column (type to search)")
         for c in ("e.endpointname", "a.status"):
@@ -981,7 +981,7 @@ async def main():
         await pg.goto(f"chrome-extension://{eid}/panel.html#decoders-jwt"); await pg.wait_for_timeout(400)
         await pg.locator("main").get_by_role("button", name="Valid token").click(); await pg.wait_for_timeout(300)
         check(await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Payload$"))).get_by_role("button", name="Send to ▾").count() == 1, "Layout: the JWT payload has Send to, Download and Copy")
-        await pg.goto(f"chrome-extension://{eid}/panel.html#saviynt-analytics-builder"); await pg.wait_for_timeout(500)
+        await pg.goto(f"chrome-extension://{eid}/panel.html#saviynt-sql-query-builder"); await pg.wait_for_timeout(500)
         _nm = await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Generated SQL$"))).first.locator(".head > button, .head > .mwrap > button").all_inner_texts()
         check([n.strip() for n in _nm][-3:] == ["Send to ▾", "Download", "Copy"], f"Layout: Analytics SQL output bar ends Send to, Download, Copy ({_nm})")
         # 2.0 alpha 12: fixes from the UX review
@@ -1001,7 +1001,7 @@ async def main():
         _vp = pg.viewport_size
         await pg.set_viewport_size({"width": 420, "height": 900})
         await pg.evaluate("chrome.storage.local.remove('sidebarCollapsed')")  # earlier steps may have pinned the sidebar open
-        for _t in ["saviynt-analytics-builder", "saviynt-user-import-csv", "saviynt-account-import-csv", "microsoft-graph-query-builder", "time-cron"]:
+        for _t in ["saviynt-sql-query-builder", "saviynt-user-import-csv", "saviynt-account-import-csv", "microsoft-graph-query-builder", "time-cron"]:
             await pg.goto(f"chrome-extension://{eid}/panel.html#{_t}"); await pg.reload(); await pg.wait_for_timeout(500)  # reload: the sidebar folds up when the page opens narrow
             _sw = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
             _who = await pg.evaluate("()=>{const W=document.documentElement.clientWidth;return [W,document.documentElement.scrollWidth,[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>W+1&&!e.closest('[hidden]')}).slice(0,4).map(e=>e.tagName+'.'+String(e.className).slice(0,30)+' r='+Math.round(e.getBoundingClientRect().right))]}") if _sw > 1 else ""

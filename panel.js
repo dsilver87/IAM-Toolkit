@@ -2,6 +2,7 @@ import { SAVIYNT_SNIPPETS, ENTRA_USER_SNIPPETS, ENTRA_DEVICE_SNIPPETS } from "./
 import { h, createBuilder } from "./builder.js";
 import { migrateStorage } from "./lib/schema.js";
 import { initWorkspaces } from "./workspaces.js";
+import { ID_ALIASES } from "./lib/workspaces.js";
 import { cleanWorkflows, STARTER_WORKFLOWS } from "./lib/workflows.js";
 import { setSendHook } from "./sendto.js";
 import { BUILD_DATE } from "./buildinfo.js";
@@ -179,7 +180,7 @@ const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000
 const SECTIONS = [
   ["Saviynt", [
     ["Saviynt rule builder", "filter", "Build Advance Config conditions with AND / OR and groups", saviynt],
-    ["Analytics builder", "db", "Build the SQL for Saviynt's Analytics Data Analyzer from users, accounts and endpoints", createAnalyticsView],
+    ["SQL query builder", "db", "Build the SQL for Saviynt's Analytics Data Analyzer from users, accounts and endpoints", createAnalyticsView],
     ["User import CSV", "table", "Edit and generate Saviynt user import files, with dates sorted out", createSaviyntCsvView, true],
     ["Account import CSV", "list", "Build the file for Saviynt's Upload Account, with endpoint, status and owners checked", createAccountCsvView]]],
   ["Microsoft", [
@@ -252,8 +253,8 @@ window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 // First load: a link wins, then the last tool used (older versions stored a tab name plus a sub-tab).
 migrateStorage(chrome.storage.local, TOOLS).catch(() => null).then(() => chrome.storage.local.get(["lastTool", "tourDone"])).then((r) => {
   if (r.tourDone === undefined) { try { chrome.storage.local.set({ tourDone: true }); } catch {} if (r.lastTool === undefined) setTimeout(() => tour.open(), 300); }
-  let id = location.hash.slice(1);
-  if (!TOOLS.some((t) => t.id === id)) id = TOOLS.some((t) => t.id === r.lastTool) ? r.lastTool : TOOLS[0].id;
+  let id = location.hash.slice(1); id = ID_ALIASES[id] || id;
+  if (!TOOLS.some((t) => t.id === id)) id = TOOLS.some((t) => t.id === (ID_ALIASES[r.lastTool] || r.lastTool)) ? (ID_ALIASES[r.lastTool] || r.lastTool) : TOOLS[0].id;
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
   show(id);
 }).catch(() => show(TOOLS[0].id));

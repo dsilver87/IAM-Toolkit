@@ -809,3 +809,15 @@ kbd.lbl{color:var(--muted)}
 }
 /* a disabled primary button must look disabled */
 .btn.primary:disabled,.btn.pri:disabled{opacity:.45;cursor:default}
+
+/* beta 1: SQL query builder table picker — toggle chips instead of tick boxes, one flowing row per table */
+.tlist .trow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;min-height:32px}
+.tlist .trow>.tname{flex:none;display:inline-flex;align-items:center;gap:6px}
+.tlist .trow>.tnote{flex:1 1 200px;min-width:0}
+.tlist .trow>.segmented{flex:none}
+.tpill{display:inline-flex;align-items:center;gap:6px}
+.tpill .tdot,.pill.lock .tdot{flex:none}
+.tpill:not(.on) .tdot{opacity:.9}
+.pill.lock{cursor:default;opacity:.85}
+.tpill.on .tdot{outline:1.5px solid var(--on-accent);outline-offset:1px}
+@media (max-width:640px){.tlist .trow>.tname{padding-left:0!important}}
