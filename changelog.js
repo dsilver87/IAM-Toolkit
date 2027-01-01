@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.4.0", date: "2026-12-31", items: [
+    "Toggles (Grouped/Flat, Cron, Graph, Analytics): the buttons in a toggle are now equal width.",
     "Merge CSV: removed the Include total checkbox (the grouped view already shows each heading's total, and it only changed the copied file); the Count by controls line up.",
     "Merge CSV: the Matching rows table has a search box and a Columns menu to hide columns. Copy and Download use the rows and columns shown.",
     "Sync folder (Chrome and Edge): Settings → Sync folder keeps your saved items, Merge CSV setups, colour pairs, theme, accent colours and Reference tables orders in one file in a folder you choose, so a reinstall or another computer picks them up. It syncs when the toolkit opens and after changes, passes on deletes, keeps the previous file as a safety copy, and never overwrites a file it can't read.",

@@ -110,8 +110,8 @@ dialog::backdrop { background: #000a; }
 /* ---- segmented toggle: a small either/or switch of 2-4 short options ----
    <div class="segmented" role="group" aria-label="View"><button class="on" aria-pressed="true">A</button><button aria-pressed="false">B</button></div>
    Toggle the on class and aria-pressed on click. Add class compact to a parent for the dense size. */
-.segmented { display: inline-flex; flex: none; overflow: hidden; border: 1px solid var(--border2); border-radius: var(--btn-radius); }
-.segmented button { height: calc(var(--btn-h) - 2px); padding: 0 12px; border: 0; background: none; color: var(--text2); font: var(--fs-ui) system-ui, sans-serif; cursor: pointer; }
+.segmented { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; overflow: hidden; border: 1px solid var(--border2); border-radius: var(--btn-radius); }
+.segmented button { text-align: center; height: calc(var(--btn-h) - 2px); padding: 0 12px; border: 0; background: none; color: var(--text2); font: var(--fs-ui) system-ui, sans-serif; cursor: pointer; }
 .segmented button + button { border-left: 1px solid var(--border2); }
 .segmented button:hover:not(.on) { background: var(--hover); }
 .segmented button.on { background: var(--accent); color: var(--on-accent); }

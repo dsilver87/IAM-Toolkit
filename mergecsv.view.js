@@ -171,7 +171,7 @@ export function createMergeCsvView() {
     ctlEl.replaceChildren(
       h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Count rows by"), sels[0], h("span", { class: "hint" }, "and"), sels[1], h("span", { class: "hint" }, "and"), sels[2]),
       h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Sort"), sortSel,
-        several ? h("div", { class: "segmented eqseg", role: "group", "aria-label": "View", style: "margin-left:8px" }, [["grouped", "Grouped"], ["flat", "Flat"]].map(([v, l]) => h("button", { class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { view = v; drawCtl(); drawCount(); } }, l))) : null,
+        several ? h("div", { class: "segmented", role: "group", "aria-label": "View", style: "margin-left:8px" }, [["grouped", "Grouped"], ["flat", "Flat"]].map(([v, l]) => h("button", { class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { view = v; drawCtl(); drawCount(); } }, l))) : null,
         isGrouped() ? h("button", { class: "btn", onclick: () => { collapsed = new Set(); drawCount(); } }, "Expand all") : null,
         isGrouped() ? h("button", { class: "btn", onclick: () => { collapsed = new Set(parentKeys(tree)); drawCount(); } }, "Collapse all") : null,
         null));
