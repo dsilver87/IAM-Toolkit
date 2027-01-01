@@ -2,7 +2,7 @@ import { createStatus, copyButton } from "./status.js";
 import { receive } from "./handoff.js";
 import { h, exampleChips } from "./builder.js";
 import { highlightJson } from "./highlight.js";
-import { compareLists, LINE_TOOLS, listStats, sqlList } from "./lib/lists.js";
+import { splitItems, compareLists, LINE_TOOLS, listStats, sqlList } from "./lib/lists.js";
 import { replaceLines, cleanFindPresets, cleanPresetName, STARTER_PRESETS, MAX_FIND_PRESETS } from "./lib/findreplace.js";
 import { b64Encode, b64Decode, urlEncode, urlDecode } from "./lib/encode.js";
 import { diffLines, collapseContext } from "./lib/diff.js";
@@ -18,7 +18,7 @@ const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 
 
 // ---------------- Lists ----------------
 export function createListsView() {
-  let a = "", b = "", ignoreCase = true, splitCommas = false, show = "both", target = "A", undo = null;
+  let a = "", b = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", show = "both", target = "A", undo = null;
   let sq = { src: "A", quote: true, brackets: true, multiline: false, chunk: 0 };
   let curList = [];
   const status = createStatus();
@@ -29,11 +29,11 @@ export function createListsView() {
   const statsA = h("div", { class: "hint" }), statsB = h("div", { class: "hint" });
   const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; update(); });
   const taB = area("One item per line. Add a second list here to compare it with List A", 6, (v) => { b = v; update(); });
-  const stat = (t) => { const s = listStats(t, { ignoreCase }); return s.total ? `${s.total} item${s.total === 1 ? "" : "s"}, ${s.unique} unique${s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
+  const stat = (t) => { const s = listStats(t, { ignoreCase, splitOn: splitList() }); return s.total ? `${s.total} item${s.total === 1 ? "" : "s"}, ${s.unique} unique${s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
   const KINDS = [["onlyA", "A only", "In A but not in B"], ["onlyB", "B only", "In B but not in A"], ["both", "Both", "In both A and B"], ["union", "All", "Everything in A or B, without duplicates"], ["either", "Not in both", "In A or B but not in both"]];
 
   function drawResult() {
-    const r = compareLists(a, b, { ignoreCase, splitCommas });
+    const r = compareLists(a, b, { ignoreCase, splitOn: splitList() });
     const [, , desc] = KINDS.find((k) => k[0] === show);
     const list = r[show]; curList = list;
     resultEl.hidden = !b.trim();
@@ -46,7 +46,7 @@ export function createListsView() {
         h("span", { class: "hint" }, r.dupesA.length || r.dupesB.length ? `Duplicates ignored: ${r.dupesA.length} in A, ${r.dupesB.length} in B` : "")));
   }
   // SQL list: the values of A, B or the result shown above, formatted for an IN (...) clause.
-  const sqlSource = () => (sq.src === "A" ? a : sq.src === "B" ? b : curList.join("\n"));
+  const sqlSource = () => (sq.src === "R" ? curList.join("\n") : splitItems(sq.src === "A" ? a : b, { splitOn: splitList() }).join("\n"));
   function drawSql() {
     const r = sqlList(sqlSource(), { quote: sq.quote, brackets: sq.brackets, multiline: sq.multiline, chunk: sq.chunk, ignoreCase });
     sqlText = r.text; sqlOut.value = r.text; sqlOut.rows = Math.min(10, Math.max(3, r.text.split("\n").length));
@@ -65,11 +65,28 @@ export function createListsView() {
   }
   function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); if (typeof drawFrInfo === "function" && frGo) drawFrInfo(); if (!sqlEl.firstChild) return; const wantR = !!b.trim(); if (!wantR && sq.src === "R") sq.src = "A"; if (wantR !== sqlHasR) drawSqlCtl(); else drawSql(); }
 
+  const SEPS = [["comma", "Comma", ","], ["semi", "Semicolon", ";"], ["tab", "Tab", "\t"], ["space", "Space", " "]];
+  const splitList = () => [...SEPS.filter(([k]) => splitOn[k]).map(([, , c]) => c), ...(splitOn.other && splitOther ? [splitOther] : [])];
+  const optsEl = h("div", { class: "optrows" });
+  function drawOpts() {
+    const onoff = (on, cb) => h("div", { class: "segmented", role: "group", "aria-label": "Ignore case" }, [["1", "On", on], ["0", "Off", !on]].map(([v, l, is]) => h("button", { type: "button", "aria-pressed": String(is), class: is ? "on" : "", onclick: () => cb(v === "1") }, l)));
+    const chip = (label, on, cb, extra = {}) => h("button", { type: "button", class: "pill" + (on ? " on" : ""), "aria-pressed": String(on), onclick: cb, ...extra }, label);
+    const other = h("input", { type: "text", class: "othersep", value: splitOther, placeholder: "e.g. |", maxlength: 5, spellcheck: "false", "aria-label": "Other separator", oninput: (e) => { splitOther = e.target.value; update(); } });
+    put(optsEl,
+      h("div", { class: "srow2" }, h("div", { class: "ost" }, h("b", {}, "Ignore case"), h("span", { class: "sub" }, "UPNs and emails aren't case-sensitive")), onoff(ignoreCase, (v) => { ignoreCase = v; update(); drawOpts(); })),
+      h("div", { class: "srow2 wrap" }, h("div", { class: "ost" }, h("b", {}, "Split on"), h("span", { class: "sub" }, "Besides new lines, for pasted text. Leave all off to split on new lines only.")),
+        h("div", { class: "chips" },
+          chip("New line", true, null, { disabled: true, title: "Always on" }),
+          SEPS.map(([k, l]) => chip(l, splitOn[k], () => { splitOn[k] = !splitOn[k]; update(); drawOpts(); })),
+          chip("Other…", splitOn.other, () => { splitOn.other = !splitOn.other; update(); drawOpts(); if (splitOn.other) optsEl.querySelector(".othersep")?.focus(); }),
+          splitOn.other ? other : null)));
+  }
+  drawOpts();
+
   inputsEl.append(
     h("div", { class: "label" }, "List A"), taA, statsA,
     h("div", { class: "label", style: "margin-top:8px" }, "List B"), taB, statsB,
-    check("Ignore case (UPNs and emails aren't case-sensitive)", ignoreCase, (v) => { ignoreCase = v; update(); }),
-    check("Also split on commas, semicolons and tabs", splitCommas, (v) => { splitCommas = v; update(); }));
+    optsEl);
 
   const apply = (fn) => () => {
     undo = { a, b, ta: taA.value, tb: taB.value };

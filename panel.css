@@ -698,3 +698,9 @@ button[hidden],.btn[hidden]{display:none!important}
 .panenote{margin:0 0 10px}
 [data-pane][hidden]{display:none}
 .srow2[hidden]{display:none}
+
+.optrows{margin-top:8px}.optrows .srow2:first-child{border-top:0}
+.srow2.wrap{flex-wrap:wrap}.srow2.wrap .chips{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chips .pill[disabled]{opacity:.6;cursor:default}
+.chips .othersep{width:64px;height:var(--btn-h-sm);padding:0 8px;font:var(--fs-sm) ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box}
+.optrows .ost{display:flex;flex-direction:column;gap:1px;flex:1 1 200px;min-width:0}.optrows .ost .sub{color:var(--muted);font-size:var(--fs-sm)}.srow2.wrap{row-gap:8px}
