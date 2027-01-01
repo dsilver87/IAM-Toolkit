@@ -1,4 +1,5 @@
 import { createStatus, copyButton } from "./status.js";
+import { chip } from "./chips.js";
 import { receive } from "./handoff.js";
 import { h, exampleChips } from "./builder.js";
 import { highlightJson } from "./highlight.js";
@@ -58,7 +59,7 @@ export function createListsView() {
       h("div", { class: "head" }, h("span", { class: "label" }, "SQL list"), sqlNote, h("span", { class: "spacer" }), h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ...(b.trim() ? [["R", "Result below"]] : [])], sq.src, (v) => { sq.src = v; drawSql(); }),
         copyBtn(status, () => sqlText, "Copy the SQL list", "the SQL list")),
       h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
-        check("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), check("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), check("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); }),
+        chip("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); }),
         h("span", { class: "hint", style: "margin-left:8px" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawSql(); }), h("span", { class: "hint" }, "values")),
       sqlOut);
     drawSql();
@@ -140,7 +141,7 @@ export function createListsView() {
   const frInfo = h("span", { class: "hint" }), frErr = h("div", { class: "err", hidden: true });
   const frFind = h("input", { type: "text", class: "grow mono", placeholder: "Find", "aria-label": "Find", spellcheck: "false", oninput: (e) => { fr.find = e.target.value; drawFrInfo(); } });
   const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with (empty removes the match)", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
-  const frRe = h("input", { type: "checkbox", onchange: (e) => { fr.regex = e.target.checked; drawFrInfo(); } }), frIc = h("input", { type: "checkbox", onchange: (e) => { fr.ic = e.target.checked; drawFrInfo(); } });
+  const frRe = chip("Regex", false, (v) => { fr.regex = v; drawFrInfo(); }, { title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }), frIc = chip("Ignore case", false, (v) => { fr.ic = v; drawFrInfo(); });
   const frOpts = () => ({ find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic });
   const frRuns = (src) => (target === "A" ? [src.a] : target === "B" ? [src.b] : [src.a, src.b]).map((t) => replaceLines(t, frOpts()));
   const tgtName = () => (target === "AB" ? "both lists" : `List ${target}`);
@@ -156,7 +157,7 @@ export function createListsView() {
   const loadPresets = () => { try { chrome.storage.local.get("findPresets").then((r) => { if (r.findPresets !== undefined) { presets = cleanFindPresets(r.findPresets); drawPresets(); } }).catch(() => {}); } catch {} };
   const storePresets = async () => { try { await chrome.storage.local.set({ findPresets: presets }); } catch {} };
   try { chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.findPresets) { presets = cleanFindPresets(ch.findPresets.newValue); if (!presets.some((p) => p.name === presetPick)) presetPick = ""; drawPresets(); } }); } catch {}
-  const setFr = (p) => { fr = { find: p.find, repl: p.repl, regex: p.regex, ic: p.ic }; frFind.value = p.find; frRepl.value = p.repl; frRe.checked = p.regex; frIc.checked = p.ic; drawFrInfo(); };
+  const setFr = (p) => { fr = { find: p.find, repl: p.repl, regex: p.regex, ic: p.ic }; frFind.value = p.find; frRepl.value = p.repl; frRe.setOn(p.regex); frIc.setOn(p.ic); drawFrInfo(); };
   function drawPresets() {
     const cur = presets.find((p) => p.name === presetPick);
     const pickSel = h("select", { "aria-label": "Saved find and replace", onchange: (e) => { presetPick = e.target.value; frForm = null; const p = presets.find((x) => x.name === presetPick); if (p) setFr(p); drawPresets(); } },
@@ -190,7 +191,7 @@ export function createListsView() {
     h("div", { class: "head" }, h("span", { class: "label" }, "Edit"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Works on every line")),
     editRow,
     h("div", { class: "line" }, frFind, h("span", { class: "hint" }, "→"), frRepl),
-    h("div", { class: "line" }, h("label", { class: "hint", title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }, frRe, " Regex"), h("label", { class: "hint" }, frIc, " Ignore case"), frGo),
+    h("div", { class: "line" }, frRe, frIc, h("span", { class: "spacer" }), frGo),
     frPresetEl, frInfo, frErr);
   drawPresets(); loadPresets();
   root.append(frEl, inputsEl, sqlEl, resultEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));

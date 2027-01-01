@@ -743,7 +743,7 @@ async def main():
         await pg.locator("main label", has_text="Remove duplicates").locator("input").check(); await pg.locator("main select[aria-label='Remove duplicates by']").select_option(label="Endpoint Name"); await pg.wait_for_timeout(450)
         check("Removed" in await pg.locator("main .panel", has_text="Files").inner_text() and int(await pg.locator("main tfoot td").nth(1).inner_text()) <= 4, "Merge CSV: remove duplicates by a column drops the repeats and the counts follow")
         await pg.locator("main label", has_text="Remove duplicates").locator("input").uncheck(); await pg.wait_for_timeout(300)
-        await pg.locator("main select[aria-label='Column to copy']").select_option(label="Task Type"); await pg.locator("main label", has_text="Unique only").locator("input").check()
+        await pg.locator("main select[aria-label='Column to copy']").select_option(label="Task Type"); await pg.locator("main button.pill", has_text="Unique only").click()
         async with pg.expect_download() as dl: await pg.get_by_role("button", name="Download list").click()
         d = await dl.value; await d.save_as("/tmp/col-smoke.txt"); check(sorted(open("/tmp/col-smoke.txt").read().split("\n")[:-1]) == ["Create Account", "Delete Account", "Disable Account", "Update Account"], "Merge CSV: a column's unique values can be downloaded as a list")
         async with pg.expect_download() as dl: await pg.get_by_role("button", name="Download merged").click()

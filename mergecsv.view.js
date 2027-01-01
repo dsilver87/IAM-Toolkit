@@ -2,6 +2,7 @@ import { h } from "./builder.js";
 import { createStatus } from "./status.js";
 import { sqlList } from "./lib/lists.js";
 import { send } from "./handoff.js";
+import { chip } from "./chips.js";
 import { OPS, EXCEL_ROWS, naturalCompare, decodeBytes, mergeParts, baseName, safeName, countBy, sortGroups, showValue, applyFilters, rowsFor, buildCsv, countsTable, guessColumns, MAX_COMBOS, cleanCombos, cleanComboName, makeCombo, resolveCombo, dedupeRows, columnValues, groupTree, sortTree, flattenTree, nodeKey, parentKeys } from "./lib/csvmerge.js";
 
 const fmt = (n) => n.toLocaleString("en-AU");
@@ -254,9 +255,8 @@ export function createMergeCsvView() {
   function drawColBar() {
     if (!shown.length) { colBar.replaceChildren(); colBar.hidden = true; return; } colBar.hidden = false;
     const colSel = h("select", { "aria-label": "Column to copy", onchange: (e) => { copyCol = +e.target.value; } }, merged.columns.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === copyCol) o.selected = true; return o; }));
-    const uq = h("input", { type: "checkbox", checked: copyUnique, onchange: (e) => { copyUnique = e.target.checked; } });
-    colBar.replaceChildren(h("span", { class: "hint" }, "Values of"), colSel, h("label", { class: "hint" }, uq, " Unique only"),
-      h("label", { class: "hint", title: "Quoted, comma-separated and in brackets, for an IN (...) clause. Duplicates are removed." }, h("input", { type: "checkbox", checked: copySql, onchange: (e) => { copySql = e.target.checked; } }), " As SQL list"),
+    colBar.replaceChildren(h("span", { class: "hint" }, "Values of"), colSel, chip("Unique only", copyUnique, (v) => { copyUnique = v; }),
+      chip("As SQL list", copySql, (v) => { copySql = v; }, { title: "Quoted, comma-separated and in brackets, for an IN (...) clause. Duplicates are removed." }),
       h("button", { class: "btn", onclick: async () => { const v = valuesOf(); await navigator.clipboard.writeText(valuesText()); rowsStatus.show(`✓ Copied ${plural(v.length, "value")}${copySql ? " as a SQL list" : ""}${copyUnique || copySql ? "" : ` (${plural(new Set(v.map((x) => x.toLowerCase())).size, "unique value")})`}`, { ttl: 3500 }); } }, "Copy values"),
       h("button", { class: "btn", title: "Put these values into List A in the Lists tool", onclick: () => { const v = valuesOf(); if (!v.length) return; send("lists-a", v.join("\n")); location.hash = "tools-lists"; } }, "Send to Lists"),
       h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}${copySql ? "-sql" : ""}.txt`, valuesText() + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"));
