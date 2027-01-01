@@ -582,7 +582,7 @@ button[hidden],.btn[hidden]{display:none!important}
 :root{--accent2:#6d4fd6;--accent2-text:#6d4fd6}
 :root[data-theme="dark"]{--accent2:#b9a8ff;--accent2-text:#b9a8ff}
 @media (prefers-color-scheme:dark){:root:not([data-theme]){--accent2:#b9a8ff;--accent2-text:#b9a8ff}}
-.sec,#jumpList .jsec,.sform .grp h4,#settingsDlg .grp h4,#appDlg .grp h4{color:var(--accent2-text)}
+.sec,#jumpList .jsec{color:var(--accent2-text)}
 
 /* Settings: two-tone swatches and the primary / section colour panel */
 .accrow{flex-wrap:wrap}.accrow .st{flex:1 1 220px}.accrow .swatches{flex:0 1 auto;max-width:100%}
@@ -691,5 +691,10 @@ button[hidden],.btn[hidden]{display:none!important}
 .menu.emenu{top:calc(100% + 4px);left:0;min-width:250px;padding:6px}
 .menu.emenu button{display:flex;justify-content:space-between;align-items:center;gap:18px;white-space:nowrap}
 .emenu .ex{font:12px ui-monospace,Menlo,Consolas,monospace;color:var(--muted)}
-.emenu .mhd{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent2-text);padding:8px 10px 3px}
+.emenu .mhd{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--accent-text);padding:8px 10px 3px}
 .emenu .mhd:first-child{padding-top:4px}
+.tabsw{display:grid;width:100%;margin-bottom:12px}
+.tabsw button{width:100%}
+.panenote{margin:0 0 10px}
+[data-pane][hidden]{display:none}
+.srow2[hidden]{display:none}

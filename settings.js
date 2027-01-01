@@ -13,6 +13,8 @@ import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
 const TEMPLATE = `
+  <div class="segmented tabsw" role="tablist" aria-label="Settings sections"><button type="button" role="tab" class="on" aria-selected="true" data-tab="general">General</button><button type="button" role="tab" aria-selected="false" data-tab="save">Save &amp; backup</button></div>
+  <div data-pane="general" role="tabpanel">
   <section class="grp">
     <h4>Appearance</h4>
     <div class="srow2"><div class="st"><b>Theme</b><span class="sub">Follow the system, or pick light or dark.</span></div>
@@ -22,7 +24,7 @@ const TEMPLATE = `
     <details id="accPanel" class="accpanel">
       <summary><span class="pairchip" id="accChip" aria-hidden="true"></span><span id="accSum">Section colour</span></summary>
       <div class="accbody">
-        <p class="hint">The primary colour is for buttons, selection, the logo and the toolbar icon. The section colour is for the section headings in the sidebar and in Settings.</p>
+        <p class="hint">The primary colour is for buttons, selection, the logo and the toolbar icon. The section colour is for the section headings in the sidebar.</p>
         <div class="accfields">
           <label class="accfield"><span class="lab">Primary</span><span class="row"><button type="button" class="accsw" id="accPriC" aria-label="Primary colour, open the colour picker" title="Open the colour picker"></button><input type="text" id="accPriT" maxlength="7" spellcheck="false" aria-label="Primary colour hex"></span></label>
           <label class="accfield"><span class="lab">Section colour</span><span class="row"><button type="button" class="accsw" id="accSecC" aria-label="Section colour, open the colour picker" title="Open the colour picker"></button><input type="text" id="accSecT" maxlength="7" spellcheck="false" aria-label="Section colour hex"></span></label>
@@ -46,23 +48,29 @@ const TEMPLATE = `
       <input type="checkbox" id="setExamples" checked hidden>
       <div class="seg" role="radiogroup" aria-label="Show examples in the side panel" data-seg="setExamples"><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
   </section>
+  </div>
+  <div data-pane="save" role="tabpanel" hidden>
+    <p class="sub panenote">Changes on this tab apply straight away. Save and Cancel are for the General tab.</p>
+  <section class="grp" id="syncGrp" hidden>
+    <h4>Sync folder</h4>
+    <p class="sub">Keep your saved items and settings in a folder you choose, such as OneDrive or a network drive. A reinstall or another computer picks them up from there. The folder holds one file, <code>iam-toolkit-sync.json</code>, which is also a normal backup.</p>
+    <div class="line"><button type="button" class="btn" id="syncConnect">Choose folder…</button><button type="button" class="btn" id="syncNow" hidden>Sync now</button><button type="button" class="btn danger" id="syncOff" hidden>Disconnect</button>
+      </div>
+    <div class="srow2" id="syncAutoL" hidden><div class="st"><b>Sync automatically</b><span class="sub">When the toolkit opens, and a few seconds after something changes.</span></div>
+      <div class="seg" role="radiogroup" aria-label="Sync automatically" data-syncauto><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
+    <p class="sub" id="syncMsg" aria-live="polite"></p>
+  </section>
+  <section class="grp">
+    <h4>Backup</h4>
+    <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
+    <p class="sub" data-bkmsg>Backup covers saved items, Merge CSV setups, find and replace presets, Reference tables dropdown orders, the theme, the accent and section colours and your saved colour pairs. Saved items live only in this browser profile unless you use the sync folder.</p>
+  </section>
   <section class="grp">
     <h4>Saved items <span class="n" data-saved-total>0</span></h4>
     <div data-saved-list></div>
     <div class="clearall"><span class="sub">Clear all removes every saved item.</span><button type="button" class="btn danger" data-clear>Clear all</button></div>
   </section>
-  <section class="grp">
-    <h4>Backup</h4>
-    <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
-    <p class="sub" data-bkmsg>Backup covers saved items, Reference tables dropdown orders, the theme, the accent and section colours and your saved colour pairs. Saved items live only in this browser profile.</p>
-  </section>
-  <section class="grp" id="syncGrp" hidden>
-    <h4>Sync folder</h4>
-    <p class="sub">Keep your saved items and settings in a folder you choose, such as OneDrive or a network drive. A reinstall or another computer picks them up from there. The folder holds one file, <code>iam-toolkit-sync.json</code>, which is also a normal backup.</p>
-    <div class="line"><button type="button" class="btn" id="syncConnect">Choose folder…</button><button type="button" class="btn" id="syncNow" hidden>Sync now</button><button type="button" class="btn danger" id="syncOff" hidden>Disconnect</button>
-      <label class="syncauto" id="syncAutoL" hidden><input type="checkbox" id="syncAuto"> Sync automatically</label></div>
-    <p class="sub" id="syncMsg" aria-live="polite"></p>
-  </section>
+  </div>
   <div class="actions"><button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn pri" data-save>Save</button></div>`;
 
 export async function renderSettings(root, { onDone } = {}) {
@@ -71,6 +79,10 @@ export async function renderSettings(root, { onDone } = {}) {
   const $ = (s) => root.querySelector(s);
   // On/Off segmented switches drive a hidden checkbox, so the rest of the form reads one value as before.
   const paintSegs = () => root.querySelectorAll("[data-seg]").forEach((g) => { const on = $("#" + g.dataset.seg).checked; g.querySelectorAll("button").forEach((b) => { const sel = (b.dataset.v === "1") === on; b.classList.toggle("on", sel); b.setAttribute("aria-checked", String(sel)); }); });
+  const tabs = root.querySelectorAll("[data-tab]");
+  const showTab = (name) => { tabs.forEach((b) => { const on = b.dataset.tab === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; }); root.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== name; }); };
+  tabs.forEach((b, i) => { b.addEventListener("click", () => showTab(b.dataset.tab)); b.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; showTab(n.dataset.tab); n.focus(); e.preventDefault(); } }); });
+  showTab("general");
   root.querySelectorAll("[data-seg] button").forEach((b) => b.addEventListener("click", () => { $("#" + b.closest("[data-seg]").dataset.seg).checked = b.dataset.v === "1"; paintSegs(); }));
   paintSegs();
 
@@ -255,7 +267,7 @@ export async function renderSettings(root, { onDone } = {}) {
       const i = await sync.info();
       $("#syncConnect").textContent = i.connected ? "Change folder…" : "Choose folder…";
       for (const id of ["#syncNow", "#syncOff", "#syncAutoL"]) $(id).hidden = !i.connected;
-      $("#syncAuto").checked = i.auto;
+      $("[data-syncauto]").querySelectorAll("button").forEach((b) => { const on = (b.dataset.v === "1") === i.auto; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
       say(i.connected ? `Folder: ${i.name}. ${i.last || "Not synced yet."}` : "Not connected. Nothing leaves this browser unless you choose a folder.");
     };
     await draw();
@@ -264,7 +276,7 @@ export async function renderSettings(root, { onDone } = {}) {
     $("#syncConnect").addEventListener("click", async () => { try { await sync.connect(); } catch (e) { if (e && e.name !== "AbortError") say(`Couldn't use that folder: ${e.message}`); } draw(); });
     $("#syncNow").addEventListener("click", async () => { say("Syncing…"); await sync.syncNow(true); draw(); });
     $("#syncOff").addEventListener("click", async () => { await sync.disconnect(); draw(); });
-    $("#syncAuto").addEventListener("change", async (e) => { await sync.setAuto(e.target.checked); });
+    $("[data-syncauto]").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b) return; await sync.setAuto(b.dataset.v === "1"); draw(); });
   })();
   refreshSaved();
 }

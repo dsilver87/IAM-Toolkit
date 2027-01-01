@@ -782,6 +782,8 @@ async def main():
         check(await pg.locator("#settings").evaluate("d=>d.open") and not await pg.locator(".pk").is_visible(), "Colour picker: Esc closes the picker but not Settings")
         await pg.locator("[data-cancel]").click(); await pg.wait_for_timeout(200)
         await pg.locator("#cog").click(); await pg.locator("#mSettings").click(); await pg.wait_for_timeout(400)
+        check(await pg.locator("#syncGrp").is_hidden(), "Settings: the sync folder is on the Save & backup tab, not General")
+        await pg.locator("[data-tab=save]").click(); await pg.wait_for_timeout(150)
         check(await pg.locator("#syncGrp").is_visible() and await pg.locator("#syncConnect").is_visible() and await pg.locator("#syncNow").is_hidden(), "Sync folder: section shows Choose folder only until connected")
         await pg.locator("[data-cancel]").click(); await pg.wait_for_timeout(200)
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-merge-csv"); await pg.wait_for_timeout(400)
