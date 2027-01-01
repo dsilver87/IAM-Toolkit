@@ -734,3 +734,25 @@ button[hidden],.btn[hidden]{display:none!important}
 .tabsw button{font-weight:500}
 .tabsw button.on{background:var(--bg);color:var(--text);box-shadow:inset 0 0 0 1px var(--border2)}
 .destwrap select{max-width:170px}
+
+/* Lists options: a settings block under the lists, one row each */
+.optrows{margin-top:12px;padding-top:4px;border-top:1px solid var(--border)}
+.optrows .ost.inl{flex-direction:row;align-items:baseline;gap:10px;flex:0 1 auto}
+.optrows .ost.inl b{min-width:96px}
+.optrows .splitrow{flex-wrap:wrap}.optrows .splitrow .chiprow{flex:1 1 auto;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+/* Lists Edit panel: route, quick edits, find and replace */
+.eblk{border-top:1px solid var(--border);margin-top:10px;padding-top:10px}
+.esub{color:var(--accent2-text);font-weight:600;margin:0 0 6px}
+.eblk .line:last-child{margin-bottom:0}
+.optrows .srow2>.segmented{margin-left:auto}
+
+/* Settings: sync section spacing, a keyboard focus ring that stays inside the On/Off toggle */
+#syncGrp .line{margin-bottom:12px}
+#syncGrp .srow2{margin-top:4px;padding:12px 0 0;align-items:center}
+#syncGrp .seg{margin-bottom:0}
+.syncmsg{white-space:pre-line;margin-top:12px}
+#syncNote{margin-top:2px}
+.sform .seg button:focus-visible{outline:none;box-shadow:inset 0 0 0 2px var(--accent-line)}
+.sform .seg{overflow:hidden}
+.sform .srow2 .st{padding:0}   /* .st is also the status-pill class; its side padding pushed these labels in */

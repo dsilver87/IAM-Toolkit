@@ -60,7 +60,8 @@ const TEMPLATE = `
       </div>
     <div class="srow2" id="syncAutoL" hidden><div class="st"><b>Sync automatically</b><span class="sub">When the toolkit opens, and a few seconds after something changes. Takes effect straight away, no need to press Save.</span></div>
       <div class="seg" role="radiogroup" aria-label="Sync automatically" data-syncauto><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
-    <p class="sub" id="syncMsg" aria-live="polite"></p>
+    <p class="sub syncmsg" id="syncMsg" aria-live="polite"></p>
+    <p class="sub" id="syncNote" hidden>The browser only tells the toolkit the folder's name, never its full path. To find it, look for <code>iam-toolkit-sync.json</code> in OneDrive or the network drive you chose.</p>
   </section>
   <section class="grp">
     <h4>Backup</h4>
@@ -283,7 +284,8 @@ export async function renderSettings(root, { onDone } = {}) {
       $("#syncConnect").textContent = i.connected ? "Change folder…" : "Choose folder…";
       for (const id of ["#syncNow", "#syncOff", "#syncAutoL"]) $(id).hidden = !i.connected;
       $("[data-syncauto]").querySelectorAll("button").forEach((b) => { const on = (b.dataset.v === "1") === i.auto; b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); });
-      say(i.connected ? `Folder: ${i.name}. ${i.last || "Not synced yet."}` : "Not connected. Nothing leaves this browser unless you choose a folder.");
+      $("#syncNote").hidden = !i.connected;
+      say(i.connected ? `Folder: ${i.name}\nAccess: ${i.perm === "granted" ? "allowed" : "needs your permission (press Sync now)"}\nLast sync: ${i.last || "not synced yet"}` : "Not connected. Nothing leaves this browser unless you choose a folder.");
     };
     await draw();
     const onMsg = (e) => { if (!document.body.contains(g)) { removeEventListener("iamsync", onMsg); return; } if (e.detail === "changed") { refreshSaved(); } else draw(); };

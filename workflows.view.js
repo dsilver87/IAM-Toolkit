@@ -7,6 +7,7 @@ import { send, receive } from "./handoff.js";
 import { parseCsv } from "./lib/csv.js";
 import { decodeBytes } from "./lib/csvmerge.js";
 import { cleanFindPresets, STARTER_PRESETS } from "./lib/findreplace.js";
+import { moreMenu } from "./moremenu.js";
 import { csvTable, importWorkflows, MAX_DESCRIPTION, STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, EXTRACTS, FORMATS, FINAL_TYPES, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, buildWorkflowsFile, parseWorkflowsFile, cleanWorkflowName, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
@@ -57,21 +58,6 @@ export function createWorkflowsView() {
   const dirty = () => { const cur = flows.find((w) => w.name === pick); if (!cur) return false; const now = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; const nocol = (l) => JSON.stringify((l || []).map((x) => (x.type === "column" ? { ...x, col: "" } : x)));   // choosing a column for your data is not an edit
     return nocol(now?.steps) !== nocol(cur.steps) || (now?.description || "") !== (cur.description || ""); };
   const descIn = h("textarea", { rows: 2, class: "grow wfdesc", maxlength: MAX_DESCRIPTION, placeholder: "What this workflow is for (optional)", "aria-label": "Description", oninput: (e) => { desc = e.target.value; edited = true; drawSavedSoft(); } });
-  // The less used actions (rename, delete, import, export) live in a "⋯" menu.
-  function moreMenu(items) {
-    const menu = h("div", { class: "menu emenu", role: "menu", hidden: true, style: "left:auto;right:0" });
-    const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "More actions", title: "Rename, delete, import and export" }, "⋯");
-    const wrap = h("span", { class: "mwrap" }, btn, menu);
-    const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", away, true); };
-    const away = (e) => { if (!wrap.contains(e.target)) close(); };
-    btn.onclick = () => { if (!menu.hidden) { close(); return; } menu.hidden = false; btn.setAttribute("aria-expanded", "true"); document.addEventListener("click", away, true); menu.querySelector("button:not([disabled])")?.focus(); };
-    wrap.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !menu.hidden) { e.stopPropagation(); close(); btn.focus(); }
-      else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !menu.hidden) { const bs = [...menu.querySelectorAll("button:not([disabled])")], i = bs.indexOf(document.activeElement); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus(); e.preventDefault(); }
-    });
-    for (const it of items) { if (!it) { menu.append(h("div", { class: "sep" })); continue; } const [l, off, fn] = it; menu.append(h("button", { type: "button", role: "menuitem", disabled: off, onclick: () => { close(); btn.focus(); fn(); } }, h("span", {}, l))); }
-    return wrap;
-  }
   function drawSaved() {
     if (document.activeElement !== descIn) descIn.value = desc;
     const cur = flows.find((w) => w.name === pick), can = !!cleanWorkflows([{ name: "x", steps }]).length;

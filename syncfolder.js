@@ -17,7 +17,8 @@ const emit = (text) => { try { dispatchEvent(new CustomEvent("iamsync", { detail
 export async function info() {
   if (!supported()) return { supported: false };
   const h = await get("handle");
-  return { supported: true, connected: !!h, name: h ? h.name : "", auto: (await get("auto")) !== false, last: (await get("last")) || "" };
+  let perm = ""; try { perm = h ? await h.queryPermission({ mode: "readwrite" }) : ""; } catch {}
+  return { supported: true, connected: !!h, name: h ? h.name : "", perm, auto: (await get("auto")) !== false, last: (await get("last")) || "" };
 }
 export async function setAuto(on) { await put("auto", !!on); if (on) schedule(500); }
 
