@@ -112,6 +112,8 @@ export function createListsView() {
     snapshot();
     const res = fn(srcText()); editText = res; editDesc = desc; view = "edit"; from = "O";
     update(); drawTools();
+    // The Output sits below the lists: bring it into view so the result is seen.
+    try { outEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch {}
   };
   const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b, editText, editDesc, view, from } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,

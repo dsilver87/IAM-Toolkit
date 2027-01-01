@@ -5,7 +5,7 @@ import { fmtInZone, zoneTag, parseInZone, systemZone } from "./lib/tz.js";
 import { fileTimeToDate, dateToFileTime } from "./lib/filetime.js";
 
 const kv = (a, b) => h("div", { class: "kv" }, h("span", { class: "a" }, a),
-  h("span", { class: "b", title: "Click to copy", onclick: () => navigator.clipboard.writeText(String(b)) }, String(b)));
+  h("span", { class: "b", role: "button", tabindex: "0", title: "Click to copy", onclick: (e) => { navigator.clipboard.writeText(String(b)); const el = e.currentTarget; el.classList.add("copied"); setTimeout(() => el.classList.remove("copied"), 900); }, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } } }, String(b)));
 const zline = (d, z) => kv(z === tzState.zone ? "Selected" : "Pinned", `${fmtInZone(d.getTime(), z)}  ${zoneTag(d.getTime(), z)}  ${z}`);
 const fmt = (d) => [zline(d, tzState.zone), ...tzState.pins.filter((z) => z !== tzState.zone).map((z) => zline(d, z)), kv("UTC", fmtUtc(d)), kv("ISO 8601", d.toISOString())];
 const input = (v, on, extra = {}) => h("input", { class: "mono val", style: "width:100%;margin-top:6px", value: v, spellcheck: "false", oninput: (e) => on(e.target.value), ...extra });
@@ -32,7 +32,7 @@ export function createTimeView() {
       kv("Seconds", Math.floor(d.getTime() / 1000)), kv("Milliseconds", d.getTime()), kv("Windows FileTime", dateToFileTime(d).toString()), kv("UTC", fmtUtc(d))); }
   const pinsEl = h("div", { class: "line", style: "flex-wrap:wrap;gap:6px" });
   const picker = zonePicker({ value: tzState.zone, onPick: (z) => { setZone(z); } });
-  const pinBtn = h("button", { class: "btn", onclick: () => togglePin(tzState.zone) });
+  const pinBtn = h("button", { class: "btn", title: "Keep this time zone in the list below so you can switch to it quickly", onclick: () => togglePin(tzState.zone) });
   const resetBtn = h("button", { class: "btn", title: "Use this computer's time zone", onclick: () => setZone(systemZone()) }, "This computer");
   const zoneHint = h("div", { class: "hint", style: "margin-top:4px" });
   function drawZone() {

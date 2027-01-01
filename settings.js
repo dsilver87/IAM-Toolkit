@@ -270,7 +270,10 @@ export async function renderSettings(root, { onDone } = {}) {
     msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (combosAdded ? `, ${combosAdded} Merge CSV setup${combosAdded === 1 ? "" : "s"}` : "") + (fpAdded ? `, ${fpAdded} find and replace preset${fpAdded === 1 ? "" : "s"}` : "") + (wfAdded ? `, ${wfAdded} workflow${wfAdded === 1 ? "" : "s"}` : "") + (wsAdded ? `, ${wsAdded} workspace${wsAdded === 1 ? "" : "s"}` : "") + (qaAdded ? `, ${qaAdded} quick add${qaAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();
   });
-  $("[data-cancel]").addEventListener("click", () => { revertDensity(); if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });
+  // Theme previews at once like density and accent; Cancel puts the saved one back.
+  const applyTheme = (t) => { if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t); else document.documentElement.removeAttribute("data-theme"); };
+  $("#setTheme").addEventListener("change", () => applyTheme($("#setTheme").value));
+  $("[data-cancel]").addEventListener("click", () => { applyTheme(localStorage.getItem("theme") || "system"); revertDensity(); if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });
   $("[data-save]").addEventListener("click", async () => {
     const theme = $("#setTheme").value;
     try { if ($("#setDensity").value === "compact") localStorage.setItem("density", "compact"); else localStorage.removeItem("density"); } catch {}

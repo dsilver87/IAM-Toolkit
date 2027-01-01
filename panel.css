@@ -257,7 +257,7 @@ body.sb-collapsed .menu.up{left:0}
 .jumpbtn svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .jumpbtn:hover{background:var(--hover)}
 body.sb-collapsed .jumpbtn{justify-content:center;padding:5px 0;margin:8px 6px 0}
-dialog.jump{width:460px;max-width:92vw;margin:12vh auto auto;padding:0;border:1px solid var(--bd2);border-radius:8px;background:var(--panel);color:var(--text)}
+dialog.jump{width:640px;max-width:92vw;margin:12vh auto auto;padding:0;border:1px solid var(--bd2);border-radius:8px;background:var(--panel);color:var(--text)}
 dialog.jump::backdrop{background:rgba(0,0,0,.35)}
 #jumpIn{width:100%;box-sizing:border-box;padding:10px 12px;font-size:14px;border:0;border-bottom:1px solid var(--bd);border-radius:8px 8px 0 0;background:var(--panel)}
 #jumpList{list-style:none;margin:0;padding:4px;max-height:50vh;overflow:auto}
@@ -788,3 +788,7 @@ kbd.lbl{color:var(--muted)}
 
 /* alpha 13: one size for every pill, wherever it sits */
 .pill{font-family:inherit;font-size:12px;line-height:1.4;min-height:24px;box-sizing:border-box}
+.kv .b:hover{text-decoration:underline dotted;text-underline-offset:3px}
+.kv .b.copied::after{content:" ✓ copied";color:var(--ok,var(--acc));font-size:11px}
+#jumpList li>span:nth-child(2){white-space:nowrap;flex:none}
+#jumpList .jdesc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}

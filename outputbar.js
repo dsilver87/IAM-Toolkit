@@ -16,6 +16,9 @@ export function outputBar({ label, note = null, lead = [], get, filename = null,
     const t = get(); if (!t) { status.show("Nothing to download yet", { kind: "neu", ttl: 2500 }); return; }
     download(typeof filename === "function" ? filename() : filename, t.endsWith("\n") ? t : t + "\n"); status.show("✓ Downloaded", { kind: "neu", ttl: 2500 });
   } }, "Download") : null;
-  return h("div", { class: "head" }, h("span", { class: "label" }, label), ...(note ? [note] : []), h("span", { class: "spacer" }), ...lead,
+  const bar = h("div", { class: "head" }, h("span", { class: "label" }, label), ...(note ? [note] : []), h("span", { class: "spacer" }), ...lead,
     ...(send ? [sendMenu(get, { self, status })] : []), ...(dl ? [dl] : []), copyButton(status, get, { title: copyTitle, what }));
+  // bar.refresh(): turn Send to, Download and Copy off while there is nothing to send. Call it after the text changes.
+  bar.refresh = () => { const none = !get(); bar.querySelectorAll("button").forEach((b) => { if (!lead.includes(b)) b.disabled = none; }); };
+  return bar;
 }

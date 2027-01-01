@@ -197,7 +197,8 @@ export function createWorkflowsView() {
   const out = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The result appears here" });
   const resNote = h("span", { class: "hint" });
   let current = { result: "", asSql: false };
-  put(resultEl, outputBar({ label: "Result", note: resNote, get: () => current.result, filename: "workflow-result.txt", self: "tools-workflows", status, what: "the result", copyTitle: "Copy the result" }), out);
+  const resBar = outputBar({ label: "Result", note: resNote, get: () => current.result, filename: "workflow-result.txt", self: "tools-workflows", status, what: "the result", copyTitle: "Copy the result" });
+  put(resultEl, resBar, out);
   function recompute() {
     const r = runWorkflow(steps, input); current = r;
     let wait = r.failedAt !== null ? r.failedAt : -1;
@@ -210,6 +211,7 @@ export function createWorkflowsView() {
       c.info.textContent = !st || st.error ? "" : st.note ? st.note : `${plural(st.count, "value")}${st.noHeader ? " (no header row)" : ""}${st.sample ? (st.sample[0] != null ? `. Example: ${clip(st.sample[0])}  →  ${clip(st.sample[1]) || "(empty)"}` : `. First: ${clip(st.sample[1])}`) : ""}`;
     });
     out.value = r.result; out.rows = Math.min(12, Math.max(4, r.result.split("\n").length));
+    resBar.refresh();
     resNote.textContent = steps.length ? (r.asSql ? `${plural(r.count, "value")} formatted` : plural(r.count, "item")) : "";
   }
 

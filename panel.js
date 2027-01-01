@@ -355,15 +355,18 @@ async function loadExtra() {
   } catch {}
   paletteExtra = out;
 }
-const paletteItems = () => [...TOOLS.map((t) => ({ kind: t.sec, label: t.name, sub: t.desc, run: () => go(t.id) })), ...ACTIONS.map(([label, sub, run]) => ({ kind: "Action", label, sub, run })), ...paletteExtra];
+const paletteItems = () => [...TOOLS.map((t) => ({ kind: t.sec, label: t.name, sub: t.desc, id: t.id, run: () => go(t.id) })), ...ACTIONS.map(([label, sub, run]) => ({ kind: "Action", label, sub, run })), ...paletteExtra];
 function drawJump() {
   const words = jumpIn.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   jumpItems = paletteItems().filter((it) => { const hay = (it.label + " " + it.kind + " " + it.sub).toLowerCase(); return words.every((w) => hay.includes(w)); });
+  // With nothing typed, the tools you used last come first.
+  if (!words.length) { const rec = recentTools(); const rank = (it) => { const k = it.id ? rec.indexOf(it.id) : -1; return k < 0 ? 99 : k; }; jumpItems = jumpItems.map((it, i) => [it, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]).map((it) => (rank(it) < 99 ? { ...it, kind: "Recent" } : it)); }
   jumpSel = Math.min(jumpSel, Math.max(0, jumpItems.length - 1));
   jumpList.replaceChildren(...(jumpItems.length ? jumpItems.map((t, i) => h("li", { role: "option", class: i === jumpSel ? "on" : "", onclick: () => pick(t), onmousemove: () => { jumpSel = i; [...jumpList.children].forEach((x, k) => x.classList.toggle("on", k === i)); } },
     h("span", { class: "jsec" }, t.kind), h("span", {}, t.label), h("span", { class: "jdesc" }, t.sub))) : [h("li", { class: "jdesc" }, "Nothing matches")]));
 }
-function pick(t) { jump.close(); t.run(); }
+const recentTools = () => { try { return JSON.parse(localStorage.getItem("recentTools") || "[]").slice(0, 5); } catch { return []; } };
+function pick(t) { jump.close(); if (t.id) { try { localStorage.setItem("recentTools", JSON.stringify([t.id, ...recentTools().filter((x) => x !== t.id)].slice(0, 5))); } catch {} } t.run(); }
 function openJump() { jumpIn.value = ""; jumpSel = 0; drawJump(); if (!jump.open) jump.showModal(); jumpIn.focus(); loadExtra().then(() => { if (jump.open) drawJump(); }); }
 jumpIn.addEventListener("input", () => { jumpSel = 0; drawJump(); });
 jumpIn.addEventListener("keydown", (e) => {

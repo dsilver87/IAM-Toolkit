@@ -257,6 +257,7 @@ export function createBuilder(cfg) {
     }
     warnEl.replaceChildren(...w);
     countEl.textContent = cfg.limit ? `${g.length} / ${cfg.limit} chars` : "";
+    try { const none = !generated(); copyBtn.disabled = none; saveBtn.disabled = none; } catch {}
     if (cfg.onChange) cfg.onChange(rows);
   }
 

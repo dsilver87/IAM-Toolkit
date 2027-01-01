@@ -64,7 +64,7 @@ export function createPasswordView() {
     outEl.replaceChildren(...(error ? [h("div", { class: "err" }, error)] : [
       h("div", { class: "panel" },
         outputBar({ label: `${list.length} generated`, get: () => list.join("\n"), send: false, status, what: `${list.length} password${list.length === 1 ? "" : "s"}`, copyTitle: "Copy all passwords, one per line" }),
-        ...list.map((pw) => h("div", { class: "line" }, h("input", { class: "mono val grow", value: pw, readonly: true, spellcheck: "false", onfocus: (e) => e.target.select() }), copyBtn(pw))))]));
+        ...list.map((pw) => h("div", { class: "line" }, h("input", { class: "mono val grow", value: pw, readonly: true, spellcheck: "false", onfocus: (e) => e.target.select() }), ...(list.length > 1 ? [copyBtn(pw)] : []))))]));
   }
 
   const status = createStatus();
