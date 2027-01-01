@@ -1,4 +1,5 @@
 import { h, showAllOptions, clearable } from "./builder.js";
+import { chip as toggleChip } from "./chips.js";
 import { outputBar } from "./outputbar.js";
 import { attachSuggest } from "./suggest.js";
 import { suggestRef } from "./refsuggest.js";
@@ -101,10 +102,10 @@ export function createAnalyticsView() {
           h("button", { class: "btn ic mini", "aria-label": `Remove ${k}`, onclick: () => { snap(); s.cols = s.cols.filter((x) => x !== k); draw(); } }, "✕"));
           chip.prepend(sortable(chip, { scope: "acols", axis: "x", getIndex: () => i, onMove: (from, to) => moveColTo(from, to), handleClass: "tgrip", title: "Drag to reorder (or Alt+← / Alt+→)" })); return chip; }), addInp),
       h("div", { class: "line", style: "margin-top:10px" },
-        h("label", { class: "chk-lbl", title: acc ? "" : "Needs the accounts table" }, h("input", { type: "checkbox", disabled: !acc, checked: act || false, onchange: (e) => { snap(); s = setActionable(s, e.target.checked); draw(); } }), " Actionable analytics"),
+        toggleChip("Actionable analytics", act || false, (v) => { snap(); s = setActionable(s, v); draw(); }, { title: acc ? "" : "Needs the accounts table", disabled: !acc }),
         act ? [h("span", { class: "hint" }, "adds a.accountkey AS acctKey and the action; the username and name stay first"), sel(ACTIONS, s.action, (v) => { snap(); s.action = v; draw(); }, "Default action")] : h("span", { class: "hint" }, acc ? "off: pick any columns, in any order" : "needs the accounts table"),
         h("span", { class: "spacer" }),
-        h("label", { class: "chk-lbl" }, h("input", { type: "checkbox", checked: s.distinct || false, onchange: (e) => { snap(); s.distinct = e.target.checked; draw(); } }), " Distinct")));
+        toggleChip("Distinct", s.distinct || false, (v) => { snap(); s.distinct = v; draw(); })));
   }
 
   // ---- conditions ----

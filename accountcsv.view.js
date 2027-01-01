@@ -1,4 +1,5 @@
 import { h } from "./builder.js";
+import { chip as toggleChip } from "./chips.js";
 import { sendMenu } from "./sendto.js";
 import { highlightCsv } from "./highlight.js";
 import { createStatus } from "./status.js";
@@ -177,13 +178,13 @@ export function createAccountCsvView() {
       h("div", { class: "fgrid" },
         h("span", { class: "fl", title: "username" }, "username"),
         h("div", {}, unTa, h("div", { class: "line", style: "margin:4px 0 0" }, h("button", { class: "btn", onclick: doUsernames }, "Add as rows"),
-          h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: sameName, onchange: (e) => { sameName = e.target.checked; } }), h("span", {}, "Account name the same as the user name")),
+          toggleChip("Account name = user name", sameName, (v) => { sameName = v; }, { title: "Use the user name as the account name" }),
           h("span", { class: "hint" }, "Duplicates are skipped"))),
         ...shown.flatMap((k) => [h("span", { class: "fl", title: headerFor(k, style) }, headerFor(k, style)),
           h("div", { class: "fin" }, input(k), h("button", { type: "button", class: "btn ic", title: "Remove the fill for " + headerFor(k, style), "aria-label": `Remove fill for ${headerFor(k, style)}`, onclick: () => { fillShown.delete(k); delete fills[k]; drawFill(); } }, "✕"))]),
         fillRest.length ? h("span", {}, "") : null, fillRest.length ? fillAddWrap : null),
       h("div", { class: "ffoot" }, h("span", { class: "hint" }, "Give a column a value and new rows start with it."), h("span", { class: "acts" },
-        h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: fillEmpty, onchange: (e) => { fillEmpty = e.target.checked; } }), h("span", {}, "only empty cells")),
+        toggleChip("Only empty cells", fillEmpty, (v) => { fillEmpty = v; }),
         h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyFills }, "Apply to rows"))));
   }
 
@@ -207,7 +208,7 @@ export function createAccountCsvView() {
       h("details", { class: "fopts" }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),
           h("select", { onchange: (e) => { eol = e.target.value; drawOut(); } }, [["\r\n", "Windows (CRLF)"], ["\n", "Unix (LF)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === eol) o.selected = true; return o; })),
-          h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: bom, onchange: (e) => { bom = e.target.checked; drawOut(); } }), h("span", {}, "UTF-8 BOM (for Excel)")))),
+          toggleChip("UTF-8 BOM", bom, (v) => { bom = v; drawOut(); }, { title: "Add a byte order mark so Excel reads the file as UTF-8" }))),
       h("div", { class: "hint", style: "margin-top:4px" }, "Copy uses LF line endings. Nothing leaves this window."));
   }
   function drawCheckAndOut() { drawCheck(checkAccounts(columns, rows)); drawOut(); }

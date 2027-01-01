@@ -1,4 +1,5 @@
 import { createStatus } from "./status.js";
+import { chip as toggleChip } from "./chips.js";
 import { sendMenu } from "./sendto.js";
 import { h } from "./builder.js";
 import { highlightCsv } from "./highlight.js";
@@ -195,7 +196,7 @@ export function createSaviyntCsvView() {
       saveOpen ? h("div", { class: "line", style: "margin:6px 0" },
         h("input", { class: "grow", id: "csv-setname", value: saveName, placeholder: "Name it, e.g. New Starter", maxlength: "60", spellcheck: "false", oninput: (e) => { saveName = e.target.value; },
           onkeydown: (e) => { if (e.key === "Enter") doSaveSet(); else if (e.key === "Escape") { saveOpen = false; keepNote = true; drawAll(); } } }),
-        hasDefaults() ? h("label", { class: "opt", style: "margin:0", title: "Save the fill values with the columns as a template" }, h("input", { type: "checkbox", checked: saveFill, onchange: (e) => { saveFill = e.target.checked; } }), h("span", {}, "Include fill values (template)")) : null,
+        hasDefaults() ? toggleChip("Include fill values", saveFill, (v) => { saveFill = v; }, { title: "Save the fill values with the columns as a template" }) : null,
         h("button", { class: "btn primary", onclick: doSaveSet }, "Save"),
         h("button", { class: "btn", onclick: () => { saveOpen = false; keepNote = true; drawAll(); } }, "Cancel")) : null,
       h("div", { class: "tg" }, columns.map((c, k) => { const chip = h("span", { class: "chip", "data-rid": String(k) },
@@ -237,7 +238,7 @@ export function createSaviyntCsvView() {
       else put(leftEl, n ? h("button", { type: "button", class: "linkbtn", "aria-expanded": String(previewOpen), onclick: () => { previewOpen = !previewOpen; drawFoot(); } }, (previewOpen ? "▾ " : "▸ ") + "Preview") : h("span", { class: "hint" }, "Give a column a value and new rows start with it."));
       prevBox.hidden = !(previewOpen && n && !r.emptyRefs.length);
       put(prevBox, ...columns.flatMap((c, k) => (r.values[k] !== "" && r.values[k] != null ? [h("span", { class: "k" }, c), h("span", {}, r.values[k])] : [])));
-      put(actsEl, n ? h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: applyEmpty, onchange: (e) => { applyEmpty = e.target.checked; } }), h("span", {}, "only empty cells")) : null,
+      put(actsEl, n ? toggleChip("Only empty cells", applyEmpty, (v) => { applyEmpty = v; }) : null,
         n ? h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyDefaults }, "Apply to rows") : null);
     }
     drawHead(); drawOnce(); drawFoot();
@@ -383,7 +384,7 @@ export function createSaviyntCsvView() {
       h("details", { class: "fopts", open: optsOpen ? "" : null, ontoggle: (e) => { optsOpen = e.target.open; } }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),
           h("select", { onchange: (e) => { eol = e.target.value; drawOut(); } }, [["\r\n", "Windows (CRLF)"], ["\n", "Unix (LF)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === eol) o.selected = true; return o; })),
-          h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: bom, onchange: (e) => { bom = e.target.checked; drawOut(); } }), h("span", {}, "UTF-8 BOM (for Excel)")))),
+          toggleChip("UTF-8 BOM", bom, (v) => { bom = v; drawOut(); }, { title: "Add a byte order mark so Excel reads the file as UTF-8" }))),
       h("div", { class: "hint", style: "margin-top:4px" }, "Copy uses LF line endings. Nothing leaves this window."));
   }
   // Rows holding nothing but the column fill values are still waiting for usernames, so the "no row has a username" warning stays quiet for them.

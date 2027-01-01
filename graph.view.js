@@ -1,4 +1,5 @@
 import { createDraft } from "./lib/drafts.js";
+import { chip as toggleChip } from "./chips.js";
 import { outputBar } from "./outputbar.js";
 import { reorderBy, remapDepends } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
@@ -119,7 +120,7 @@ export function createGraphQueryView() {
     h("div", { class: "line" }, txt(orderBy, "property", (v) => { orderBy = v; drawOut(); }), sel(["asc", "desc"], orderDir, (v) => { orderDir = v; drawOut(); })),
     h("div", { class: "label", style: "margin-top:8px" }, "$top"),
     h("div", { class: "line" }, txt(top, "e.g. 50", (v) => { top = v; drawOut(); }, "mono val grow", { type: "number", min: "1" })),
-    h("label", { class: "opt" }, h("input", { type: "checkbox", checked: count, onchange: (e) => { count = e.target.checked; drawOut(); } }), h("span", {}, "Include $count=true")));
+    h("div", { class: "line", style: "margin-top:8px" }, toggleChip("Include $count=true", count, (v) => { count = v; drawOut(); })));
   drawOpts();
   const encSw = h("div", { class: "segmented", role: "group", "aria-label": "Show URL as" },
     ...[["Readable", false], ["Encoded", true]].map(([l, v]) => h("button", { class: encoded === v ? "on" : "", "aria-pressed": String(encoded === v),

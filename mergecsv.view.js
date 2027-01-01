@@ -1,4 +1,5 @@
 import { h } from "./builder.js";
+import { chip as toggleChip } from "./chips.js";
 import { createStatus } from "./status.js";
 import { sqlList } from "./lib/lists.js";
 import { send } from "./handoff.js";
@@ -103,9 +104,9 @@ export function createMergeCsvView() {
       [h("option", { value: -1 }, "whole row"), ...merged.columns.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === dedupe.col) o.selected = true; return o; })]);
     const keepSel = h("select", { "aria-label": "Keep which duplicate", disabled: !dedupe.on, onchange: (e) => { dedupe.keep = e.target.value; sel = null; page = 0; changed(); drawFiles(); } },
       [["first", "keeping the first"], ["last", "keeping the last"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === dedupe.keep) o.selected = true; return o; }));
-    const box = h("input", { type: "checkbox", checked: dedupe.on, onchange: (e) => { dedupe.on = e.target.checked; sel = null; page = 0; changed(); drawFiles(); } });
+    const box = toggleChip("Remove duplicates", dedupe.on, (v) => { dedupe.on = v; sel = null; page = 0; changed(); drawFiles(); });
     const what = dedupe.col >= 0 ? `duplicate ${colName(dedupe.col)} values` : "identical rows";
-    return h("div", {}, h("div", { class: "line", style: "margin-top:8px" }, h("label", { class: "hint" }, box, dedupe.on ? " Remove duplicates by " : " Remove duplicates"), ...(dedupe.on ? [colSel, keepSel] : [])),
+    return h("div", {}, h("div", { class: "line", style: "margin-top:8px" }, box, ...(dedupe.on ? [h("span", { class: "hint" }, "by"), colSel, keepSel] : [])),
       dedupe.on ? h("div", { class: deduped.removed ? "chk warn" : "chk ok" }, deduped.removed ? `Removed ${plural(deduped.removed, "row")} (${what}), keeping the ${dedupe.keep} of each. ${fmt(deduped.rows.length)} remain.` : `No ${what} found.`) : null);
   }
   function drawFiles() {

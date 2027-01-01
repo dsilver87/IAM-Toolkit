@@ -1,4 +1,5 @@
 import { createStatus, copyButton } from "./status.js";
+import { chip as toggleChip } from "./chips.js";
 import { chip } from "./chips.js";
 import { moreMenu } from "./moremenu.js";
 import { receive } from "./handoff.js";
@@ -15,7 +16,9 @@ const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null
 const sel = (opts, v, cb, cls = "") => h("select", { class: cls, onchange: (e) => cb(e.target.value) },
   opts.map((o) => { const [val, l] = Array.isArray(o) ? o : [o, o]; const el = h("option", { value: val }, l); if (String(val) === String(v)) el.selected = true; return el; }));
 const area = (ph, rows, cb, extra = {}) => h("textarea", { rows, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: ph, oninput: (e) => cb(e.target.value), ...extra });
-const check = (text, on, cb) => h("label", { class: "opt", style: "margin-top:6px" }, h("input", { type: "checkbox", checked: on, onchange: (e) => cb(e.target.checked) }), h("span", {}, text));
+// An on/off option for an output: a chip (lit when on). title explains it; checks() lays a few of them in a row.
+const check = (text, on, cb, title = "") => toggleChip(text, on, cb, title ? { title } : {});
+const checks = (...chips) => h("div", { class: "line", style: "margin-top:8px" }, ...chips);
 const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 0" }, items.map(([id, label]) => h("button", { class: "pill" + (cur === id ? " on" : ""), onclick: () => cb(id) }, label)));
 
 // ---------------- Lists ----------------
@@ -263,12 +266,11 @@ export function createEncodeView() {
         (v) => { input = v; drawOpts(); ta.value = v; drawOut(); }),
       ...(kind === "base64" ? [
         h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Text encoding"), sel([["utf8", "UTF-8 (default)"], ["utf16le", "UTF-16LE (PowerShell -EncodedCommand)"]], encoding, (v) => { encoding = v; drawOut(); }, "grow")),
-        dir === "encode" ? check("URL-safe (use - and _ instead of + and /)", urlSafe, (v) => { urlSafe = v; drawOut(); }) : null,
-        dir === "encode" ? check("Include = padding", pad, (v) => { pad = v; drawOut(); }) : h("div", { class: "hint", style: "margin-top:6px" }, "Standard and URL-safe Base64 are both accepted, with or without padding."),
+        dir === "encode" ? checks(check("URL-safe", urlSafe, (v) => { urlSafe = v; drawOut(); }, "Use - and _ instead of + and /"), check("Include = padding", pad, (v) => { pad = v; drawOut(); })) : h("div", { class: "hint", style: "margin-top:6px" }, "Standard and URL-safe Base64 are both accepted, with or without padding."),
       ] : [
         dir === "encode"
           ? h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Encode as"), sel([["component", "Value (encodes / ? & = : too)"], ["full", "Whole URL (keeps / ? & = :)"]], urlMode, (v) => { urlMode = v; drawOut(); }, "grow"))
-          : check("Treat + as a space (form-style query strings)", plusAsSpace, (v) => { plusAsSpace = v; drawOut(); }),
+          : checks(check("Treat + as a space", plusAsSpace, (v) => { plusAsSpace = v; drawOut(); }, "For form-style query strings")),
       ]));
   }
   root.append(optsEl, outEl);
@@ -322,10 +324,11 @@ export function createDiffView() {
   inEl.append(
     h("div", { class: "label" }, "Original"), taA,
     h("div", { class: "label", style: "margin-top:8px" }, "Changed"), taB,
-    check("Compare as JSON (format and sort keys first, so layout and key order don't matter)", asJson, (v) => { asJson = v; drawOut(); }),
-    check("Ignore whitespace differences", ignoreWs, (v) => { ignoreWs = v; drawOut(); }),
-    check("Ignore case", ignoreCase, (v) => { ignoreCase = v; drawOut(); }),
-    check("Show all lines (don't hide unchanged ones)", all, (v) => { all = v; drawOut(); }));
+    checks(
+      check("Compare as JSON", asJson, (v) => { asJson = v; drawOut(); }, "Format and sort keys first, so layout and key order don't matter"),
+      check("Ignore whitespace", ignoreWs, (v) => { ignoreWs = v; drawOut(); }, "Ignore differences in spaces and tabs"),
+      check("Ignore case", ignoreCase, (v) => { ignoreCase = v; drawOut(); }),
+      check("Show all lines", all, (v) => { all = v; drawOut(); }, "Don't hide unchanged lines")));
   root.append(inEl, outEl);
   drawOut();
   return root;
@@ -364,7 +367,7 @@ export function createJsonView() {
     h("div", { class: "line", style: "margin-top:8px" },
       ...[["format", "Format"], ["minify", "Minify"]].map(([id, l]) => h("button", { class: "pill mode" + (mode === id ? " on" : ""), onclick: (e) => { mode = id; inEl.querySelectorAll(".mode").forEach((x) => x.classList.toggle("on", x === e.target)); drawOut(); } }, l)),
       h("span", { class: "spacer" }), h("span", { class: "hint" }, "Indent"), sel([["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]], indent, (v) => { indent = v; drawOut(); })),
-    check("Sort keys A→Z", sortKeys, (v) => { sortKeys = v; drawOut(); }));
+    checks(check("Sort keys A→Z", sortKeys, (v) => { sortKeys = v; drawOut(); })));
   root.append(inEl, outEl);
   drawOut();
   return root;

@@ -1,4 +1,5 @@
 import { createStatus } from "./status.js";
+import { chip as toggleChip } from "./chips.js";
 import { h } from "./builder.js";
 import { outputBar } from "./outputbar.js";
 import { generatePassword, estimateEntropyBits, entropyLabel, buildCharset } from "./lib/password.js";
@@ -32,8 +33,7 @@ export function createPasswordView() {
   const small = (value, on, ph = "") => h("input", { type: "number", min: 0, max: 128, value, placeholder: ph, style: "width:52px",
     oninput: (e) => { on(e.target.value); save(); generate(); } });
   const check = (key, text, extra) => h("div", { class: "line" },
-    h("label", { class: "opt grow", style: "margin-top:0" },
-      h("input", { type: "checkbox", checked: o[key], onchange: (e) => { o[key] = e.target.checked; save(); drawOpts(); generate(); } }), h("span", {}, text)),
+    h("span", { class: "grow" }, toggleChip(text, o[key], (v) => { o[key] = v; save(); drawOpts(); generate(); })),
     o[key] ? h("span", { class: "hint" }, "min") : null,
     o[key] ? small(o.min[key], (v) => (o.min[key] = v === "" ? 0 : Number(v))) : null,
     o[key] ? extra : null);
