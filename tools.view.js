@@ -59,8 +59,9 @@ export function createListsView() {
       h("div", { class: "head" }, h("span", { class: "label" }, "SQL list"), sqlNote, h("span", { class: "spacer" }), h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ...(b.trim() ? [["R", "Result below"]] : [])], sq.src, (v) => { sq.src = v; drawSql(); }),
         copyBtn(status, () => sqlText, "Copy the SQL list", "the SQL list")),
       h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
-        chip("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); }),
-        h("span", { class: "hint", style: "margin-left:8px" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawSql(); }), h("span", { class: "hint" }, "values")),
+        chip("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); })),
+      h("div", { class: "line", style: "margin-top:6px" },
+        h("span", { class: "hint" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawSql(); }), h("span", { class: "hint" }, "values")),
       sqlOut);
     drawSql();
   }
@@ -74,9 +75,9 @@ export function createListsView() {
     const chip = (label, on, cb, extra = {}) => h("button", { type: "button", class: "pill" + (on ? " on" : ""), "aria-pressed": String(on), onclick: cb, ...extra }, label);
     const other = h("input", { type: "text", class: "othersep", value: splitOther, placeholder: "e.g. |", maxlength: 5, spellcheck: "false", "aria-label": "Other separator", oninput: (e) => { splitOther = e.target.value; update(); } });
     put(optsEl,
-      h("div", { class: "srow2" }, h("div", { class: "ost" }, h("b", {}, "Ignore case"), h("span", { class: "sub" }, "UPNs and emails aren't case-sensitive")), onoff(ignoreCase, (v) => { ignoreCase = v; update(); drawOpts(); })),
+      h("div", { class: "srow2" }, h("div", { class: "ost" }, h("b", {}, "Ignore case when comparing"), h("span", { class: "sub" }, "UPNs and emails aren't case-sensitive. Find and replace has its own switch.")), onoff(ignoreCase, (v) => { ignoreCase = v; update(); drawOpts(); })),
       h("div", { class: "srow2 wrap" }, h("div", { class: "ost" }, h("b", {}, "Split on"), h("span", { class: "sub" }, "Besides new lines, for pasted text. Leave all off to split on new lines only.")),
-        h("div", { class: "chips" },
+        h("div", { class: "chiprow" },
           chip("New line", true, null, { disabled: true, title: "Always on" }),
           SEPS.map(([k, l]) => chip(l, splitOn[k], () => { splitOn[k] = !splitOn[k]; update(); drawOpts(); })),
           chip("Other…", splitOn.other, () => { splitOn.other = !splitOn.other; update(); drawOpts(); if (splitOn.other) optsEl.querySelector(".othersep")?.focus(); }),
@@ -140,8 +141,8 @@ export function createListsView() {
   let fr = { find: "", repl: "", regex: false, ic: false }, presets = cleanFindPresets(STARTER_PRESETS), presetPick = "", frForm = null;
   const frInfo = h("span", { class: "hint" }), frErr = h("div", { class: "err", hidden: true });
   const frFind = h("input", { type: "text", class: "grow mono", placeholder: "Find", "aria-label": "Find", spellcheck: "false", oninput: (e) => { fr.find = e.target.value; drawFrInfo(); } });
-  const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with (empty removes the match)", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
-  const frRe = chip("Regex", false, (v) => { fr.regex = v; drawFrInfo(); }, { title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }), frIc = chip("Ignore case", false, (v) => { fr.ic = v; drawFrInfo(); });
+  const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
+  const frRe = chip("Regex", false, (v) => { fr.regex = v; drawFrInfo(); }, { title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }), frIc = chip("Ignore case", false, (v) => { fr.ic = v; drawFrInfo(); }, { title: "Applies to Find only. Comparing lists has its own Ignore case switch." });
   const frOpts = () => ({ find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic });
   const frRuns = (src) => (target === "A" ? [src.a] : target === "B" ? [src.b] : [src.a, src.b]).map((t) => replaceLines(t, frOpts()));
   const tgtName = () => (target === "AB" ? "both lists" : `List ${target}`);
@@ -188,8 +189,9 @@ export function createListsView() {
     return h("div", { class: "line" }, name, go, h("button", { class: "btn", onclick: () => { frForm = null; drawPresets(); } }, "Cancel"), note);
   }
   put(frEl,
-    h("div", { class: "head" }, h("span", { class: "label" }, "Edit"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Works on every line")),
+    h("div", { class: "head" }, h("span", { class: "label" }, "Edit"), h("span", { class: "spacer" })),
     editRow,
+    h("div", { class: "hint", style: "margin:2px 0 6px" }, "Works on every line of the list you choose. Leave Replace with empty to delete the match."),
     h("div", { class: "line" }, frFind, h("span", { class: "hint" }, "→"), frRepl),
     h("div", { class: "line" }, frRe, frIc, h("span", { class: "spacer" }), frGo),
     frPresetEl, frInfo, frErr);

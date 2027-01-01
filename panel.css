@@ -700,9 +700,9 @@ button[hidden],.btn[hidden]{display:none!important}
 .srow2[hidden]{display:none}
 
 .optrows{margin-top:8px}.optrows .srow2:first-child{border-top:0}
-.srow2.wrap{flex-wrap:wrap}.srow2.wrap .chips{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.chips .pill[disabled]{opacity:.6;cursor:default}
-.chips .othersep{width:64px;height:var(--btn-h-sm);padding:0 8px;font:var(--fs-sm) ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box}
+.srow2.wrap{flex-wrap:wrap}.srow2.wrap .chiprow{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chiprow .pill[disabled]{opacity:.6;cursor:default}
+.chiprow .othersep{width:64px;height:var(--btn-h-sm);padding:0 8px;font:var(--fs-sm) ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box}
 .optrows .ost{display:flex;flex-direction:column;gap:1px;flex:1 1 200px;min-width:0}.optrows .ost .sub{color:var(--muted);font-size:var(--fs-sm)}.srow2.wrap{row-gap:8px}
 
 .wfstep{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:8px}
@@ -713,3 +713,8 @@ button[hidden],.btn[hidden]{display:none!important}
 .wfstep .chk{margin-top:6px}
 .wfstep textarea{margin-top:6px}
 .othersep{width:64px;height:var(--btn-h-sm);padding:0 8px;font:var(--fs-sm) ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box}
+
+/* Workflows: the description grows, later steps dim while an earlier one is not ready */
+.wfdesc{resize:vertical;min-height:38px;font:inherit}
+.wfdl{align-items:flex-start}
+.wfstep.wfwait{opacity:.55}

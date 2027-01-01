@@ -39,9 +39,13 @@ export function createWorkflowsView() {
   put(inputEl, h("div", { class: "head" }, h("span", { class: "label" }, "Input"), h("span", { class: "spacer" }), h("button", { class: "btn", onclick: () => fileInput.click() }, "Open CSV file…"), fileInput), ta, inInfo);
   function inputChanged() {
     const key = csvHeaders(input).join("\u0000");
-    if (key !== headKey) { headKey = key; drawSteps(); } else recompute();
+    if (key !== headKey) {
+      headKey = key; const hd = csvHeaders(input).filter(Boolean), col = steps.find((s) => s.type === "column");
+      if (col && !col.col && hd.length === 1) { col.col = hd[0]; edited = true; }   // only one column to choose from
+      drawSteps(); drawSavedSoft();
+    } else recompute();
     const rows = input.trim() ? parseCsv(input) : [], hd = rows[0] || [];
-    inInfo.textContent = !input.trim() ? "" : hd.length > 1 ? `${plural(rows.length - 1, "data row")}, ${plural(hd.length, "column")}` : plural(rows.length, "line");
+    inInfo.textContent = !input.trim() ? "Paste a CSV or list above, or open a file, to see the result." : hd.length > 1 ? `${plural(rows.length - 1, "data row")}, ${plural(hd.length, "column")}` : plural(rows.length, "line");
   }
 
   // ---- saved workflows ----
@@ -51,7 +55,22 @@ export function createWorkflowsView() {
     drawSaved(); drawSteps();
   }
   const dirty = () => { const cur = flows.find((w) => w.name === pick); if (!cur) return false; const now = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; return JSON.stringify(now?.steps) !== JSON.stringify(cur.steps) || (now?.description || "") !== (cur.description || ""); };
-  const descIn = h("input", { type: "text", class: "grow", maxlength: MAX_DESCRIPTION, placeholder: "What this workflow is for (optional)", "aria-label": "Description", oninput: (e) => { desc = e.target.value; edited = true; drawSavedSoft(); } });
+  const descIn = h("textarea", { rows: 2, class: "grow wfdesc", maxlength: MAX_DESCRIPTION, placeholder: "What this workflow is for (optional)", "aria-label": "Description", oninput: (e) => { desc = e.target.value; edited = true; drawSavedSoft(); } });
+  // The less used actions (rename, delete, import, export) live in a "⋯" menu.
+  function moreMenu(items) {
+    const menu = h("div", { class: "menu emenu", role: "menu", hidden: true, style: "left:auto;right:0" });
+    const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "More actions", title: "Rename, delete, import and export" }, "⋯");
+    const wrap = h("span", { class: "mwrap" }, btn, menu);
+    const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", away, true); };
+    const away = (e) => { if (!wrap.contains(e.target)) close(); };
+    btn.onclick = () => { if (!menu.hidden) { close(); return; } menu.hidden = false; btn.setAttribute("aria-expanded", "true"); document.addEventListener("click", away, true); menu.querySelector("button:not([disabled])")?.focus(); };
+    wrap.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !menu.hidden) { e.stopPropagation(); close(); btn.focus(); }
+      else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !menu.hidden) { const bs = [...menu.querySelectorAll("button:not([disabled])")], i = bs.indexOf(document.activeElement); bs[(i + (e.key === "ArrowDown" ? 1 : -1) + bs.length) % bs.length].focus(); e.preventDefault(); }
+    });
+    for (const it of items) { if (!it) { menu.append(h("div", { class: "sep" })); continue; } const [l, off, fn] = it; menu.append(h("button", { type: "button", role: "menuitem", disabled: off, onclick: () => { close(); btn.focus(); fn(); } }, h("span", {}, l))); }
+    return wrap;
+  }
   function drawSaved() {
     if (document.activeElement !== descIn) descIn.value = desc;
     const cur = flows.find((w) => w.name === pick), can = !!cleanWorkflows([{ name: "x", steps }]).length;
@@ -61,14 +80,15 @@ export function createWorkflowsView() {
     put(savedEl, h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Workflow"), pickSel,
       h("button", { class: "btn", disabled: !can, onclick: () => { form = { mode: "save", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); } }, "Save as…"),
       cur ? h("button", { class: "btn" + (changed ? " pri" : ""), disabled: !can || !changed, title: "Overwrite this saved workflow with the steps below", onclick: async () => { const i = flows.indexOf(cur); flows[i] = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; await store(); drawSaved(); status.show(`✓ Updated "${cur.name}"`, { ttl: 3000 }); } }, "Update") : null,
-      cur ? h("button", { class: "btn", onclick: () => { form = { mode: "rename", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); } }, "Rename") : null,
-      cur ? h("button", { class: "btn", onclick: async () => { flows = flows.filter((w) => w !== cur); pick = ""; form = null; await store(); drawSaved(); status.show(`Deleted "${cur.name}"`, { ttl: 3000 }); } }, "Delete") : null,
+      moreMenu([
+        ["Rename…", !cur, () => { form = { mode: "rename", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); }],
+        ["Delete", !cur, async () => { flows = flows.filter((w) => w !== cur); pick = ""; form = null; await store(); drawSaved(); status.show(`Deleted "${cur.name}"`, { ttl: 3000 }); }],
+        null,
+        ["Import from file…", false, () => importInput.click()],
+        ["Export this workflow", !cur, () => exportFile([cur], cur && cur.name)],
+        ["Export all workflows", !flows.length, () => exportFile(flows, "all")]]),
       changed ? h("span", { class: "hint" }, "Changed since saved") : null),
-      h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Description"), descIn),
-      h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Files"),
-        h("button", { class: "btn", onclick: () => importInput.click(), title: "Add workflows from a file. Ones with a name you already have are skipped." }, "Import…"),
-        h("button", { class: "btn", disabled: !cur, onclick: () => exportFile([cur], cur && cur.name), title: "Save the chosen workflow as a file to share" }, "Export this"),
-        h("button", { class: "btn", disabled: !flows.length, onclick: () => exportFile(flows, "all"), title: "Save every saved workflow as one file" }, "Export all"), importInput));
+      h("div", { class: "line wfdl" }, h("span", { class: "hint ctll" }, "Description"), descIn), importInput);
     drawForm();
   }
   const importInput = h("input", { type: "file", accept: ".json,application/json", style: "display:none", onchange: async (e) => {
@@ -187,8 +207,12 @@ export function createWorkflowsView() {
   put(resultEl, h("div", { class: "head" }, h("span", { class: "label" }, "Result"), resNote, h("span", { class: "spacer" }), sendBtn, copyButton(status, () => current.result, { title: "Copy the result", what: "the result" })), out);
   function recompute() {
     const r = runWorkflow(steps, input); current = r;
+    let wait = r.failedAt !== null ? r.failedAt : -1;
     cards.forEach((c, i) => {
       const st = r.stages[i];
+      if (st && !st.error && steps[i].type === "column" && st.note && wait < 0) wait = i;
+      else if (wait >= 0 && i > wait) { c.err.hidden = true; c.info.textContent = `Waiting for step ${wait + 1}`; c.el.classList.add("wfwait"); return; }
+      c.el.classList.remove("wfwait");
       c.err.hidden = !(st && st.error); c.err.textContent = st && st.error ? st.error : "";
       c.info.textContent = !st || st.error ? "" : st.note ? st.note : `${plural(st.count, "value")}${st.sample ? (st.sample[0] != null ? `. Example: ${clip(st.sample[0])}  →  ${clip(st.sample[1]) || "(empty)"}` : `. First: ${clip(st.sample[1])}`) : ""}`;
     });
@@ -199,7 +223,7 @@ export function createWorkflowsView() {
 
   put(flowEl, h("div", { class: "head" }, h("span", { class: "label" }, "Workflow"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Steps run top to bottom")), savedEl, formEl, stepsEl, addEl);
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: () => { input = ""; ta.value = ""; inputChanged(); } }, "Clear input"), status.el);
-  root.append(inputEl, flowEl, resultEl, h("div", { class: "hint", style: "margin:4px 2px" }, "What you paste stays in this window and is never stored or sent anywhere. Only saved workflows (their steps and settings) are kept in this browser."));
+  root.append(inputEl, resultEl, flowEl, h("div", { class: "hint", style: "margin:4px 2px" }, "What you paste stays in this window and is never stored or sent anywhere. Only saved workflows (their steps and settings) are kept in this browser."));
   drawSaved(); drawSteps(); choose(flows[0] ? flows[0].name : ""); load();
   receive("workflows-input", (t) => { input = t; ta.value = t; inputChanged(); });
   return root;

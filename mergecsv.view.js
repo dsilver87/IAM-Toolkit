@@ -312,7 +312,8 @@ export function createMergeCsvView() {
       h("div", { class: "mscroll", style: "max-height:420px" }, h("table", { class: "csvt mtbl" }, h("thead", {}, h("tr", {}, vis.map((k) => h("th", { tabindex: "0", title: "Right-click for column options", oncontextmenu: (e) => colCtx(e, k) }, merged.columns[k] || `(column ${k + 1})`)))), h("tbody", {}, slice.map((r) => h("tr", {}, vis.map((k) => cell(r[k] ?? ""))))))),
       h("div", { class: "line", style: "margin:6px 0 0" },
         h("button", { class: "btn", disabled: page === 0, onclick: () => { page--; drawRows(); } }, "Previous"), h("span", { class: "hint" }, `Rows ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(n)}`),
-        h("button", { class: "btn", disabled: page >= pages - 1, onclick: () => { page++; drawRows(); } }, "Next")));
+        h("button", { class: "btn", disabled: page >= pages - 1, onclick: () => { page++; drawRows(); } }, "Next")),
+      h("div", { class: "hint", style: "margin:4px 0 0" }, "Tip: right-click a column heading to copy its values, send them to Lists or Workflows, or hide the column."));
   }
 
   // ---- layout ----
