@@ -130,7 +130,7 @@ export function createListsView() {
   const editRow = h("div", { class: "line" },
     h("span", { class: "hint ctll" }, "Apply to"), sel([["A", "List A"], ["B", "List B"], ["AB", "Both lists"]], target, (v) => { target = v; drawFrInfo(); }),
     h("span", { style: "width:6px" }),
-    menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { head: "Other", items: [["Numeric", "2 10 100", T_.sortNum], ["By length", "a bb ccc", T_.sortLen]] }]),
+    menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { items: [["Low → High", "2 10 100", T_.sortNum], ["High → Low", "100 10 2", T_.sortNumDesc]] }, { items: [["By length", "a bb ccc", T_.sortLen]] }]),
     menuBtn("Case", [
       { head: "Text", items: [["lowercase", "alicia turner", T_.lower], ["UPPERCASE", "ALICIA TURNER", T_.upper], ["Title Case", "Alicia Turner", T_.title], ["Sentence case", "Alicia turner", T_.sentence]] },
       { head: "Identifiers", items: [["snake_case", "alicia_turner", T_.snake], ["kebab-case", "alicia-turner", T_.kebab], ["camelCase", "aliciaTurner", T_.camel], ["PascalCase", "AliciaTurner", T_.pascal], ["UPPER_SNAKE", "ALICIA_TURNER", T_.upperSnake]] }]),

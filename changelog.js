@@ -7,6 +7,7 @@ export const CHANGELOG = [
     "Lists: the Edit bar's Apply to has a Both lists option, for the menus and for find and replace.",
     "Lists: Ignore case is now an On/Off toggle, and \"also split\" is replaced by Split on chips (Comma, Semicolon, Tab, Space, or your own separator). Item counts and the SQL list follow the split.",
     "Workflows: the result now sits under the input, later steps show Waiting for step N, a single-column CSV picks its column automatically, rename/delete/import/export moved into a menu, and the description is a 2-line box. Lists: clearer Ignore case wording, Split on uses the same chips as the rest, and the SQL Split every option has its own line. Merge CSV shows a right-click tip.",
+    "Lists: Sort now has Low to High and High to Low for numbers (and a matching Workflows sort mode). Settings keeps the same height on every tab.",
     "Backups and the sync folder now also keep the User import CSV quick adds, pinned time zones, and the Show examples and Fine-tune brackets switches. The chosen time zone stays on each computer.",
     "Settings: two tabs, General and Save & backup (sync folder, backup, saved items). Headings use the primary accent colour; the section colour is for the sidebar. Sync automatically is an On/Off toggle.",
     "Lists: the Edit bar now sits above the lists, with Sort, Case and Clean up menus. New: Title Case, Sentence case, snake_case, kebab-case, camelCase, PascalCase, UPPER_SNAKE, numeric sort and sort by length.",

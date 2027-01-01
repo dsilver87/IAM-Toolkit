@@ -722,3 +722,9 @@ button[hidden],.btn[hidden]{display:none!important}
 /* Step titles and option titles use the secondary (section) colour */
 .wfstep>.line>b,.optrows .ost b{color:var(--accent2-text)}
 .wfwarn{flex-wrap:wrap;border:1px solid var(--bd2);border-radius:8px;padding:6px 8px;background:var(--chip)}
+
+/* Settings keeps one height on every tab: the title, tabs and buttons stay put and the middle scrolls */
+#settings.wide[open]{display:flex;flex-direction:column;height:min(680px,92vh);overflow:hidden}
+#settings #settingsBody{flex:1;min-height:0;display:flex;flex-direction:column}
+#settings #settingsBody>[data-pane]:not([hidden]){flex:1;min-height:0;overflow-y:auto;padding-right:6px;margin-right:-6px}
+#settings .tabsw,#settings .actions{flex:none}
