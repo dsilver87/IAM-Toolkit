@@ -333,7 +333,7 @@ document.getElementById("sver").textContent = chrome.runtime.getManifest().versi
   if (kbd) kbd.textContent = mac ? "⌘ K" : "Ctrl K"; if (btn) btn.title = "Find a tool (" + (mac ? "⌘K" : "Ctrl+K") + ")"; }
 const jump = document.getElementById("jump"), jumpIn = document.getElementById("jumpIn"), jumpList = document.getElementById("jumpList");
 let jumpSel = 0, jumpItems = [];
-// Command palette (Ctrl K): tools, actions, and your saved workspaces and workflows.
+// Command palette (Ctrl K): tools, actions, and your saved workspaces, workflows and SQL queries.
 let paletteExtra = [];
 const theme = () => { const r = document.documentElement, cur = r.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"), n = cur === "dark" ? "light" : "dark"; localStorage.setItem("theme", n); r.setAttribute("data-theme", n); };
 const ACTIONS = [
@@ -352,6 +352,11 @@ async function loadExtra() {
   try {
     const cur = (await chrome.storage.local.get("workflows")).workflows;
     for (const w of cleanWorkflows(cur === undefined ? STARTER_WORKFLOWS : cur)) out.push({ kind: "Workflow", label: w.name, sub: w.description || "Open in Workflows", run: () => { const v = made["tools-workflows"] ||= TOOLS.find((t) => t.id === "tools-workflows").make(); go("tools-workflows"); const sel = v.querySelector("select[aria-label='Saved workflow']"); if (sel) { sel.value = w.name; sel.dispatchEvent(new Event("change", { bubbles: true })); } } });
+  } catch {}
+  try {
+    const sid = "saviynt-sql-query-builder";
+    for (const q of ((await chrome.storage.local.get("savedRules")).savedRules || []).filter((x) => x.kind === "analytics" && x.text))
+      out.push({ kind: "SQL query", label: q.name || "Unnamed query", sub: q.text.replace(/\s+/g, " ").slice(0, 90), run: () => { const v = made[sid] ||= TOOLS.find((t) => t.id === sid).make(); go(sid); v.loadText && v.loadText(q.text); } });
   } catch {}
   paletteExtra = out;
 }

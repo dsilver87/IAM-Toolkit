@@ -11,13 +11,13 @@ import { createStatus, copyButton } from "./status.js";
 import { createSavedList } from "./saved.js";
 import { sortable } from "./reorder.js";
 import { moveIndex } from "./lib/reorder.js";
-import { SCHEMA, rootOf, joinsOf, orderOf, fixedCols, hasAccounts, treeOf, FROMS, setFrom, setTable, setActionable, TABLE_LABELS, ACTIONS, OPS, DATE_MODES, newState, newCond, tablesOn, colInfo, allColumns, buildSql, parseSql, defaultOp, EXAMPLES } from "./lib/analytics.js";
+import { SCHEMA, rootOf, joinsOf, orderOf, fixedCols, hasAccounts, treeOf, FROMS, setFrom, setTable, setActionable, setCount, TABLE_LABELS, ACTIONS, OPS, DATE_MODES, newState, newCond, tablesOn, colInfo, allColumns, buildSql, parseSql, defaultOp, EXAMPLES } from "./lib/analytics.js";
 
 const TYPE_WORD = { t: "text", n: "number", d: "date", b: "true / false" };
 const sel = (opts, value, onchange, label, cls = "") => h("select", { class: cls, "aria-label": label, onchange: (e) => onchange(e.target.value) },
   opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; const el = h("option", { value: v }, l); if (v === value) el.selected = true; return el; }));
 // SQL colours as in a code editor: keywords, strings, numbers and functions; the table aliases keep their table's colour.
-const KW = /^(SELECT|DISTINCT|FROM|INNER|LEFT|JOIN|ON|WHERE|AND|OR|AS|IS|NOT|NULL|IN|LIKE)$/i;
+const KW = /^(SELECT|DISTINCT|FROM|INNER|LEFT|JOIN|ON|WHERE|AND|OR|AS|IS|NOT|NULL|IN|LIKE|GROUP|BY|ORDER|ASC|DESC|LIMIT|BETWEEN)$/i;
 export function highlight(sql) {
   const out = []; let last = 0;
   const span = (cls, text, extra) => { const el = h("span", { class: cls }, text); if (extra) el.classList.add(extra); return el; };
@@ -122,10 +122,11 @@ export function createAnalyticsView() {
           h("button", { class: "btn ic mini", "aria-label": `Remove ${k}`, onclick: () => { snap(); s.cols = s.cols.filter((x) => x !== k); draw(); } }, "✕"));
           chip.prepend(sortable(chip, { scope: "acols", axis: "x", getIndex: () => i, onMove: (from, to) => moveColTo(from, to), handleClass: "tgrip", title: "Drag to reorder (or Alt+← / Alt+→)" })); return chip; }), addInp),
       h("div", { class: "line", style: "margin-top:10px" },
-        toggleChip("Actionable analytics", act || false, (v) => { snap(); s = setActionable(s, v); draw(); }, { title: acc ? "" : "Needs the accounts table", disabled: !acc }),
+        toggleChip("Actionable analytics", act || false, (v) => { snap(); s = setActionable(s, v); draw(); }, { title: s.count ? "Not with Count rows" : acc ? "" : "Needs the accounts table", disabled: !acc || s.count }),
         act ? [h("span", { class: "hint" }, "adds a.accountkey AS acctKey and the action; the username and name stay first"), sel(ACTIONS, s.action, (v) => { snap(); s.action = v; draw(); }, "Default action")] : h("span", { class: "hint" }, acc ? "off: pick any columns, in any order" : "needs the accounts table"),
         h("span", { class: "spacer" }),
-        toggleChip("Distinct", s.distinct || false, (v) => { snap(); s.distinct = v; draw(); })));
+        toggleChip("Count rows", s.count || false, (v) => { snap(); s = setCount(s, v); draw(); }, { title: act ? "Not with Actionable analytics" : "Group by the selected columns and count the rows in each group", disabled: act }),
+        toggleChip("Distinct", s.distinct && !s.count || false, (v) => { snap(); s.distinct = v; draw(); }, { title: s.count ? "Not with Count rows" : "", disabled: s.count })));
   }
 
   // ---- conditions ----
@@ -136,7 +137,8 @@ export function createAnalyticsView() {
     patch(i, { col: info.alias + "." + info.n, op: ops.includes(c.op) && was && was.t === info.t ? c.op : defaultOp(info.t), ...(was && was.t === info.t ? {} : { val: "", mode: "today" }) }, true);
   }
   function valueBox(c, i) {
-    const info = colInfo(c.col); if (!info || c.op === "isnull" || c.op === "notnull" || info.t === "b") return null;
+    const info = colInfo(c.col); if (!info || ["isnull", "notnull", "isblank", "notblank"].includes(c.op) || info.t === "b") return null;
+    if (info.t === "d" && (c.op === "nextdays" || c.op === "lastdays")) return [h("input", { class: "mono", style: "width:64px", value: c.days, inputmode: "numeric", "aria-label": "Number of days", spellcheck: "false", oninput: (e) => patch(i, { days: e.target.value }, false) }), h("span", { class: "hint" }, "days")];
     if (info.t === "d") {
       const date = c.mode === "date", days = c.mode === "daysFrom" || c.mode === "daysAgo";
       return [sel(DATE_MODES, c.mode, (v) => patch(i, { mode: v }, true), "Date"),
@@ -166,6 +168,23 @@ export function createAnalyticsView() {
     }), ...(s.conds.length ? [] : [h("div", { class: "hint" }, "No conditions yet, so every row is returned.")])]);
   }
 
+  // ---- sort and limit ----
+  const sortEl = h("div"), addSortBtn = h("button", { class: "btn sm", onclick: () => { snap(); s.order = [...s.order, { col: "", dir: "ASC" }]; drawSort(); drawOut(); } }, "+ Add sort");
+  const limitInp = h("input", { id: "sqlLimit", class: "mono", style: "width:90px", inputmode: "numeric", placeholder: "no limit", "aria-label": "Limit", spellcheck: "false", oninput: (e) => { snap("limit"); s.limit = e.target.value; drawOut(); } });
+  const sortCols = () => (s.count ? [...s.cols, "total"] : allColumns(s));
+  function setSort(i, p) { snap("o:" + i); s.order = s.order.map((o, k) => (k === i ? { ...o, ...p } : o)); drawOut(); }
+  function drawSort() {
+    addSortBtn.disabled = s.order.length >= 3; limitInp.value = s.limit || "";
+    sortEl.replaceChildren(...(s.order.length ? s.order.map((o, i) => {
+      const inp = h("input", { class: "grow mono", value: o.col, placeholder: s.count ? "a selected column, or total" : "column, such as u.enddate", spellcheck: "false", "aria-label": `Sort ${i + 1} column` });
+      attachSuggest(showAllOptions(inp), sortCols, { hint: (k) => (k === "total" ? "the number of rows in each group" : colHint(k)), max: 80, onPick: (v) => { inp.value = v; setSort(i, { col: v }); } });
+      inp.addEventListener("change", () => { const v = inp.value.trim(), c = colInfo(v); setSort(i, { col: c ? c.alias + "." + c.n : v }); });
+      return h("div", { class: "arow" }, h("div", { class: "line" }, h("span", { class: "where" }, i === 0 ? "SORT BY" : "THEN BY"), clearable(inp),
+        segmented([["ASC", "Ascending"], ["DESC", "Descending"]], o.dir === "DESC" ? "DESC" : "ASC", (v) => setSort(i, { dir: v }), `Sort ${i + 1} direction`),
+        h("button", { class: "btn ic", "aria-label": `Remove sort ${i + 1}`, onclick: () => { snap(); s.order = s.order.filter((_, k) => k !== i); draw(); } }, "✕")));
+    }) : [h("div", { class: "hint" }, "No sort, so Saviynt returns the rows in its own order.")]));
+  }
+
   // ---- output ----
   function drawOut() {
     const r = buildSql(s); outEl.replaceChildren(...highlight(r.sql));
@@ -173,7 +192,7 @@ export function createAnalyticsView() {
     notesEl.replaceChildren(...r.notes.map((n) => h("div", { class: "chk info" }, n)));
     draft.save(JSON.stringify(s) !== JSON.stringify(newState()) ? r.sql : "");
   }
-  function draw() { drawTables(); drawCols(); drawConds(); drawOut(); }
+  function draw() { drawTables(); drawCols(); drawConds(); drawSort(); drawOut(); }
 
   const savedList = createSavedList("analytics", "Saved queries", (t) => doImport(t, false));
   const saveBtn = h("button", { class: "btn", onclick: () => { savedList.save(sql()); status.show("Saved", { kind: "neu", ttl: 2000 }); } }, "Save");
@@ -186,10 +205,13 @@ export function createAnalyticsView() {
     h("div", { class: "panel" }, h("span", { class: "label" }, "Tables"), tablesEl),
     h("div", { class: "panel" }, h("span", { class: "label" }, "Select columns"), colsEl),
     h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Where conditions"), h("span", { class: "spacer" }), h("button", { class: "btn", onclick: () => { snap(); s.conds = [...s.conds, newCond()]; draw(); } }, "+ Add condition")), condsEl),
+    h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Sort and limit"), h("span", { class: "spacer" }), addSortBtn), sortEl,
+      h("div", { class: "line", style: "margin-top:8px" }, h("label", { class: "hint", for: "sqlLimit" }, "Limit"), limitInp, h("span", { class: "hint" }, "rows (blank for all)"))),
     h("div", { class: "panel" }, outputBar({ label: "Generated SQL", get: () => sql(), filename: "query.sql", self: "saviynt-sql-query-builder", status, what: "SQL", copyTitle: "Copy the SQL" }), outEl, problemsEl, notesEl),
     h("div", { class: "muted" }, "Paste the SQL into Saviynt's Analytics Data Analyzer. Tables and columns follow Saviynt's schema guide; an AND or OR in a condition starts or continues a group, so OR splits the conditions into bracketed groups."));
   root.rail = { label: "Saved items", saved: [savedList.el], saveCopy: (t, n) => savedList.save(t, n),
     snippets: EXAMPLES.map((e) => ({ name: e.name, text: buildSql(e.state).sql, load: () => { snap(); s = structuredClone(e.state); draw(); } })) };
+  root.loadText = (t) => doImport(t, false);
   undoer.keys(root);
   draw();
   return root;

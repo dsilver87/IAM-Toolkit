@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "2.0.0", date: "2027-01-02", items: [
+    "2.0.0 beta 7. SQL query builder: Sort and limit (up to three ORDER BY columns, ascending or descending, and a row limit), Count rows (groups by the selected columns and adds COUNT(*) AS total, which you can sort by), new conditions (text is empty or blank, date is in the next N days and was in the last N days), two new examples, and your saved queries now show in the Ctrl K palette. Import reads all of these back.",
     "2.0.0 beta 6. Consistency pass: JSON Indent, URL Encode as, Base64 Text encoding and the SQL query builder join type are toggles; Fine-tune brackets and NOT are pills instead of checkboxes; Group selected, Clear ticks and Add join use the same compact button size as the buttons beside them; toggles and selects in an output bar or beside pills match the size of their neighbours.",
     "2.0.0 beta 5. Pick-one choices are now toggles and on/off options stay as pills: Base64 or URL, Encode or Decode, JSON Format or Minify, Graph v1.0 or beta, the Graph order direction, and the Lists compare results.",
     "2.0.0 beta 4. Lists: the Output buttons (Use as List A and B, Send to, Download, Copy) are one row and one size, and Format is a two-way toggle instead of two pills.",
