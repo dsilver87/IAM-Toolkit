@@ -19,7 +19,7 @@ const TEMPLATE = `
   <div class="segmented tabsw" role="tablist" aria-label="Settings sections"><button type="button" role="tab" class="on" aria-selected="true" data-tab="general">General</button><button type="button" role="tab" aria-selected="false" data-tab="save">Save &amp; backup</button></div>
   <div data-pane="general" role="tabpanel">
   <section class="grp">
-    <h4>Appearance</h4>
+    <h3>Appearance</h3>
     <div class="srow2"><div class="st"><b>Theme</b><span class="sub">Follow the system, or pick light or dark.</span></div>
       <select id="setTheme" aria-label="Theme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
     <div class="srow2"><div class="st"><b>Density</b><span class="sub">Compact fits more on screen: smaller buttons, fields and text.</span></div>
@@ -48,7 +48,7 @@ const TEMPLATE = `
     </details>
   </section>
   <section class="grp">
-    <h4>Saved items panel</h4>
+    <h3>Saved items panel</h3>
     <div class="srow2"><div class="st"><b>Show examples in the Saved items panel</b><span class="sub">Example rules and snippets beside each builder.</span></div>
       <input type="checkbox" id="setExamples" checked hidden>
       <div class="seg" role="radiogroup" aria-label="Show examples in the Saved items panel" data-seg="setExamples"><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
@@ -57,7 +57,7 @@ const TEMPLATE = `
   <div data-pane="save" role="tabpanel" hidden>
     <p class="sub panenote">Changes on this tab apply straight away.</p>
   <section class="grp" id="syncGrp" hidden>
-    <h4>Sync folder</h4>
+    <h3>Sync folder</h3>
     <p class="sub">Keep your saved items and settings in a folder you choose, such as OneDrive or a network drive. A reinstall or another computer picks them up from there. The folder holds one file, <code>iam-toolkit-sync.json</code>, which is also a normal backup.</p>
     <div class="line"><button type="button" class="btn" id="syncConnect">Choose folder…</button><button type="button" class="btn" id="syncNow" hidden>Sync now</button><button type="button" class="btn danger" id="syncOff" hidden>Disconnect</button>
       </div>
@@ -67,12 +67,12 @@ const TEMPLATE = `
     <p class="sub" id="syncNote" hidden>The browser only tells the toolkit the folder's name, never its full path. To find it, look for <code>iam-toolkit-sync.json</code> in OneDrive or the network drive you chose.</p>
   </section>
   <section class="grp">
-    <h4>Backup</h4>
+    <h3>Backup</h3>
     <div class="line"><button type="button" class="btn" data-export>Export backup…</button><button type="button" class="btn" data-import>Import backup…</button><input type="file" accept="application/json,.json" data-file hidden></div>
     <p class="sub" data-bkmsg>Backup covers saved items, workspaces, Merge CSV setups, find and replace presets, workflows, User import CSV quick adds, pinned time zones, the Show examples and Fine-tune brackets settings, Reference tables dropdown orders, the theme, the accent and section colours and your saved colour pairs. Density is not included. Saved items live only in this browser profile unless you use the sync folder.</p>
   </section>
   <section class="grp">
-    <h4>Saved items <span class="n" data-saved-total>0</span></h4>
+    <h3>Saved items <span class="n" data-saved-total>0</span></h3>
     <div data-saved-list></div>
     <div class="clearall"><span class="sub">Clear all removes every saved item.</span><button type="button" class="btn danger" data-clear>Clear all</button></div>
   </section>

@@ -299,7 +299,8 @@ async def main():
         await box2.fill("")
         # Column set with default values
         import datetime as _dt
-        end_iso = (_dt.date.today() + _dt.timedelta(days=60)).isoformat(); end_us = (_dt.date.today() + _dt.timedelta(days=60)).strftime("%m/%d/%Y")
+        _today = _dt.datetime.now(__import__("zoneinfo").ZoneInfo("Australia/Brisbane")).date()  # the browser is pinned to Brisbane, so "today" must be too
+        end_iso = (_today + _dt.timedelta(days=60)).isoformat(); end_us = (_today + _dt.timedelta(days=60)).strftime("%m/%d/%Y")
         await pg.locator("button", has_text="Clear columns").click(); await pg.wait_for_timeout(100)
         addbox = pg.locator("main input[placeholder^='Add a column']")
         for c in ["username", "statuskey", "enddate", "comments", "customproperty60", "customproperty65"]:
@@ -996,6 +997,21 @@ async def main():
         _saved = await pg.evaluate("chrome.storage.local.get('workspaces').then(r=>JSON.stringify((r.workspaces||[]).filter(w=>w.name==='pwtest').map(w=>Object.keys(w.views))))")
         check(_saved == "[[]]" or _saved == "[]" or "tools-password-generator" not in _saved, f"Workspaces: the Password generator's output is never saved ({_saved})")
         await pg.keyboard.press("Escape"); await pg.wait_for_timeout(150)
+        # 2.0 beta 1: narrow panel, disabled primary buttons, UAC copy
+        _vp = pg.viewport_size
+        await pg.set_viewport_size({"width": 420, "height": 900})
+        await pg.evaluate("chrome.storage.local.remove('sidebarCollapsed')")  # earlier steps may have pinned the sidebar open
+        for _t in ["saviynt-analytics-builder", "saviynt-user-import-csv", "saviynt-account-import-csv", "microsoft-graph-query-builder", "time-cron"]:
+            await pg.goto(f"chrome-extension://{eid}/panel.html#{_t}"); await pg.reload(); await pg.wait_for_timeout(500)  # reload: the sidebar folds up when the page opens narrow
+            _sw = await pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            _who = await pg.evaluate("()=>{const W=document.documentElement.clientWidth;return [W,document.documentElement.scrollWidth,[...document.querySelectorAll('body *')].filter(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.right>W+1&&!e.closest('[hidden]')}).slice(0,4).map(e=>e.tagName+'.'+String(e.className).slice(0,30)+' r='+Math.round(e.getBoundingClientRect().right))]}") if _sw > 1 else ""
+            check(_sw <= 1, f"Narrow (420px): {_t} does not scroll sideways ({_sw}px) {_who}")
+        await pg.set_viewport_size(_vp)
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-workflows"); await pg.wait_for_timeout(400)
+        check(await pg.locator("main .head button.primary").first.is_disabled(), "Workflows: Copy is off while there is no result")
+        check(float(await pg.locator("main .head button.primary").first.evaluate("e=>getComputedStyle(e).opacity")) < 0.9, "A disabled primary button looks disabled")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#decoders-useraccountcontrol"); await pg.wait_for_timeout(400)
+        check(await pg.locator("main .head button.primary", has_text="Copy").count() == 1, "userAccountControl: Copy sits in the value header")
         # 2.0 alpha 7: density
         _bh = "()=>parseFloat(getComputedStyle(document.querySelector('main button.btn')).height)"
         _h0 = await pg.evaluate(_bh)

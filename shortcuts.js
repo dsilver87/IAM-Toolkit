@@ -24,7 +24,7 @@ const GROUPS = [
 export function installShortcuts({ tools, current, go, openJump }) {
   const dlg = h("dialog", { id: "keysDlg", class: "about", "aria-label": "Keyboard shortcuts" },
     h("h2", {}, "Keyboard shortcuts"),
-    ...GROUPS.flatMap(([title, rows]) => [h("h4", { class: "khead" }, title), ...rows.map(([label, keys]) => h("div", { class: "krow" }, h("span", {}, label), h("span", { class: "kkeys" }, keys.map(keycap))))]),
+    ...GROUPS.flatMap(([title, rows]) => [h("h3", { class: "khead" }, title), ...rows.map(([label, keys]) => h("div", { class: "krow" }, h("span", {}, label), h("span", { class: "kkeys" }, keys.map(keycap))))]),
     h("p", { class: "hint", style: "margin-top:10px" }, "Single keys such as ? / [ ] only work when you aren't typing in a box."),
     h("div", { class: "line" }, h("span", { class: "spacer" }), h("button", { class: "btn pri", autofocus: true, onclick: () => dlg.close() }, "Close")));
   dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
