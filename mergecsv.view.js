@@ -239,7 +239,7 @@ export function createMergeCsvView() {
   }
   // Copy and Download follow the order on screen and stay flat, so they sort and filter properly in a sheet.
   const countsOf = (tab) => countsTable(merged.columns, cols, isGrouped() ? flattenTree(tree).filter((x) => !x.children.length).map((x) => ({ values: x.values, n: x.n })) : groups, { tab });
-  const copyCounts = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(countsOf(true)); countStatus.show(`✓ Copied ${plural(groups.length, "row")}`, { ttl: 2500 }); } }, "Copy counts");
+  const copyCounts = h("button", { class: "btn pri", onclick: async () => { await navigator.clipboard.writeText(countsOf(true)); countStatus.show(`✓ Copied ${plural(groups.length, "row")}`, { ttl: 2500 }); } }, "Copy counts");
   const dlCounts = h("button", { class: "btn", onclick: () => { const t = countsOf(false); download(`${base()}-counts.csv`, buildCsv(t.head, t.body, { eol: merged.eol, bom: merged.bom })); countStatus.show("✓ Downloaded", { ttl: 2500 }); } }, "Download counts");
 
   // ---- filter ----
@@ -266,8 +266,8 @@ export function createMergeCsvView() {
   const csvOf = (rows) => { const v = visCols(); return v.length === merged.columns.length ? buildCsv(merged.columns, rows, { eol: merged.eol, bom: merged.bom }) : buildCsv(v.map((k) => merged.columns[k]), rows.map((r) => v.map((k) => r[k] ?? "")), { eol: merged.eol, bom: merged.bom }); };
   const rowsName = () => (sel != null ? `${base()}-${safeName(sel.values.map(showValue).join(" "))}.csv` : filters.length ? `${base()}-filtered.csv` : `${base()}-merged.csv`);
   const clearSel = h("button", { class: "btn", onclick: () => { sel = null; page = 0; compute(); markSel(); drawRows(); } }, "Clear selection");
-  const copyRows = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(csvOf(shown)); rowsStatus.show(`✓ Copied ${plural(shown.length, "row")}`, { ttl: 2500 }); } }, "Copy");
-  const dlRows = h("button", { class: "btn pri", onclick: () => { download(rowsName(), csvOf(shown)); rowsStatus.show(`✓ Downloaded ${plural(shown.length, "row")}`, { ttl: 2500 }); } }, "Download");
+  const copyRows = h("button", { class: "btn pri", onclick: async () => { await navigator.clipboard.writeText(csvOf(shown)); rowsStatus.show(`✓ Copied ${plural(shown.length, "row")}`, { ttl: 2500 }); } }, "Copy");
+  const dlRows = h("button", { class: "btn", onclick: () => { download(rowsName(), csvOf(shown)); rowsStatus.show(`✓ Downloaded ${plural(shown.length, "row")}`, { ttl: 2500 }); } }, "Download");
   // Copy or download the values of one column from the lines shown, one per line (blank values skipped).
   const colBar = h("div", { class: "line", style: "margin:8px 0 0" });
   const valuesOf = () => columnValues(shown, copyCol, { unique: copyUnique || copySql });
@@ -277,9 +277,9 @@ export function createMergeCsvView() {
     const colSel = h("select", { "aria-label": "Column to copy", onchange: (e) => { copyCol = +e.target.value; } }, merged.columns.map((n, k) => { const o = h("option", { value: k }, n || `(column ${k + 1})`); if (k === copyCol) o.selected = true; return o; }));
     colBar.replaceChildren(h("span", { class: "hint" }, "Values of"), colSel, chip("Unique only", copyUnique, (v) => { copyUnique = v; }),
       chip("As SQL list", copySql, (v) => { copySql = v; }, { title: "Quoted, comma-separated and in brackets, for an IN (...) clause. Duplicates are removed." }),
-      h("button", { class: "btn", onclick: async () => { const v = valuesOf(); await navigator.clipboard.writeText(valuesText()); rowsStatus.show(`✓ Copied ${plural(v.length, "value")}${copySql ? " as a SQL list" : ""}${copyUnique || copySql ? "" : ` (${plural(new Set(v.map((x) => x.toLowerCase())).size, "unique value")})`}`, { ttl: 3500 }); } }, "Copy values"),
       sendMenu(() => valuesOf().join("\n"), { self: "tools-merge-csv", status: rowsStatus, left: true }),
-      h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}${copySql ? "-sql" : ""}.txt`, valuesText() + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"));
+      h("button", { class: "btn", onclick: () => { const v = valuesOf(); download(`${base()}-${safeName(colName(copyCol))}${copySql ? "-sql" : ""}.txt`, valuesText() + "\n", "text/plain"); rowsStatus.show(`✓ Downloaded ${plural(v.length, "value")}`, { ttl: 3000 }); } }, "Download list"),
+      h("button", { class: "btn pri", onclick: async () => { const v = valuesOf(); await navigator.clipboard.writeText(valuesText()); rowsStatus.show(`✓ Copied ${plural(v.length, "value")}${copySql ? " as a SQL list" : ""}${copyUnique || copySql ? "" : ` (${plural(new Set(v.map((x) => x.toLowerCase())).size, "unique value")})`}`, { ttl: 3500 }); } }, "Copy values"));
   }
   const searchIn = h("input", { type: "search", class: "grow", placeholder: "Search the columns shown", "aria-label": "Search the matching rows", spellcheck: "false", oninput: (e) => { search = e.target.value; page = 0; drawRows(); } });
   // Right-click (or the menu key) on a column heading: copy or send that column's values.
@@ -339,10 +339,10 @@ export function createMergeCsvView() {
   const fileInput = h("input", { type: "file", multiple: true, accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { await addFiles([...e.target.files]); e.target.value = ""; } });
   const dropZone = h("div", { class: "dropzone" }, h("div", { class: "big" }, "Drop the files here"), h("div", { class: "hint" }, "They are added to the list and stacked"));
   const filesPanel = h("div", { class: "panel dropwrap" }, h("div", { class: "head" }, h("span", { class: "label" }, "Files")), filesEl, dropZone);
-  const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, copyCounts, dlCounts), comboEl, ctlEl, h("div", { style: "margin-top:8px" }, countEl), selBar);
+  const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, dlCounts, copyCounts), comboEl, ctlEl, h("div", { style: "margin-top:8px" }, countEl), selBar);
   const filterPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Filter"), filterNote, h("span", { class: "spacer" }),
     h("button", { class: "btn", onclick: () => { filters.push({ col: cols[0] ?? 0, op: "is", value: "" }); drawFilters(); filterEl.querySelector("input")?.focus(); } }, "+ Add filter")), filterEl);
-  const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching rows"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), viewBar, colBar, rowsEl);
+  const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching rows"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, dlRows, copyRows), viewBar, colBar, rowsEl);
   const addBtn = h("button", { class: "btn", onclick: () => fileInput.click() }, "Add files…");
   const clearBtn = h("button", { class: "btn", onclick: clearAll }, "Clear all");
   const dlMerged = h("button", { class: "btn pri", title: "All rows from every file in one CSV (without duplicates when that is on)", onclick: () => { const r = srcRows(); download(`${base()}-merged.csv`, csvOf(r)); status.show(`✓ Downloaded ${plural(r.length, "row")}`, { ttl: 3000 }); } }, "Download merged");

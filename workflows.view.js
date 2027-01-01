@@ -8,7 +8,7 @@ import { parseCsv } from "./lib/csv.js";
 import { decodeBytes } from "./lib/csvmerge.js";
 import { cleanFindPresets, STARTER_PRESETS } from "./lib/findreplace.js";
 import { moreMenu } from "./moremenu.js";
-import { sendMenu } from "./sendto.js";
+import { outputBar } from "./outputbar.js";
 import { csvTable, importWorkflows, MAX_DESCRIPTION, STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, EXTRACTS, FORMATS, FINAL_TYPES, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, buildWorkflowsFile, parseWorkflowsFile, cleanWorkflowName, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
@@ -197,8 +197,7 @@ export function createWorkflowsView() {
   const out = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The result appears here" });
   const resNote = h("span", { class: "hint" });
   let current = { result: "", asSql: false };
-  const sendBtn = sendMenu(() => current.result, { self: "tools-workflows", status });
-  put(resultEl, h("div", { class: "head" }, h("span", { class: "label" }, "Result"), resNote, h("span", { class: "spacer" }), sendBtn, copyButton(status, () => current.result, { title: "Copy the result", what: "the result" })), out);
+  put(resultEl, outputBar({ label: "Result", note: resNote, get: () => current.result, filename: "workflow-result.txt", self: "tools-workflows", status, what: "the result", copyTitle: "Copy the result" }), out);
   function recompute() {
     const r = runWorkflow(steps, input); current = r;
     let wait = r.failedAt !== null ? r.failedAt : -1;
@@ -212,7 +211,6 @@ export function createWorkflowsView() {
     });
     out.value = r.result; out.rows = Math.min(12, Math.max(4, r.result.split("\n").length));
     resNote.textContent = steps.length ? (r.asSql ? `${plural(r.count, "value")} formatted` : plural(r.count, "item")) : "";
-    sendBtn.disabled = !r.result || r.asSql;
   }
 
   put(flowEl, h("div", { class: "head" }, h("span", { class: "label" }, "Workflow"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Steps run top to bottom")), savedEl, formEl, stepsEl, addEl);

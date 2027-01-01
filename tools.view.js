@@ -2,7 +2,7 @@ import { createStatus, copyButton } from "./status.js";
 import { chip } from "./chips.js";
 import { moreMenu } from "./moremenu.js";
 import { receive } from "./handoff.js";
-import { sendMenu } from "./sendto.js";
+import { outputBar } from "./outputbar.js";
 import { h, exampleChips } from "./builder.js";
 import { highlightJson } from "./highlight.js";
 import { splitItems, compareLists, LINE_TOOLS, listStats, sqlList } from "./lib/lists.js";
@@ -41,7 +41,7 @@ export function createListsView() {
     const list = r[show]; curList = list;
     resultEl.hidden = !b.trim();
     put(resultEl, 
-      h("div", { class: "head" }, h("span", { class: "label" }, "Result"), h("span", { class: "spacer" }), copyButton(status, () => curList.join("\n"), { cls: "", title: "Copy the result list", what: "the result list" })),
+      outputBar({ label: "Result", get: () => curList.join("\n"), filename: "list-result.txt", self: "tools-lists", status, what: "the result list", copyTitle: "Copy the result list" }),
       h("div", { class: "seg", style: "margin:6px 0 0;flex-wrap:wrap" }, KINDS.map(([id, label]) => h("button", { class: "pill" + (show === id ? " on" : ""), onclick: () => { show = id; drawResult(); } }, `${label} (${r[id].length})`))),
       h("div", { class: "hint", style: "margin-top:6px" }, `${desc} — ${list.length} item${list.length === 1 ? "" : "s"}`),
       h("textarea", { rows: Math.min(10, Math.max(3, list.length)), readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false" }, list.join("\n")),
@@ -58,8 +58,7 @@ export function createListsView() {
   function drawSqlCtl() {
     sqlHasR = !!b.trim();
     put(sqlEl,
-      h("div", { class: "head" }, h("span", { class: "label" }, "SQL list"), sqlNote, h("span", { class: "spacer" }), h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ...(b.trim() ? [["R", "Result below"]] : [])], sq.src, (v) => { sq.src = v; drawSql(); }),
-        sendMenu(() => sqlText, { self: "tools-lists", status }), copyBtn(status, () => sqlText, "Copy the SQL list", "the SQL list")),
+      outputBar({ label: "SQL list", note: sqlNote, lead: [h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ...(b.trim() ? [["R", "Result below"]] : [])], sq.src, (v) => { sq.src = v; drawSql(); })], get: () => sqlText, filename: "sql-list.txt", self: "tools-lists", status, what: "the SQL list", copyTitle: "Copy the SQL list" }),
       h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
         chip("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); })),
       h("div", { class: "line", style: "margin-top:6px" },
@@ -158,6 +157,7 @@ export function createListsView() {
   // ---- find and replace, with saved presets ----
   let fr = { find: "", repl: "", regex: false, ic: false }, presets = cleanFindPresets(STARTER_PRESETS), presetPick = "", frForm = null;
   const frInfo = h("div", { class: "hint", style: "min-height:0;margin:2px 0" }), frErr = h("div", { class: "err", hidden: true });
+  let frDet = null;
   const frFind = h("input", { type: "text", class: "grow mono", placeholder: "Find", "aria-label": "Find", spellcheck: "false", oninput: (e) => { fr.find = e.target.value; drawFrInfo(); } });
   const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
   const frRe = chip("Regex", false, (v) => { fr.regex = v; drawFrInfo(); }, { title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }), frIc = chip("Ignore case", false, (v) => { fr.ic = v; drawFrInfo(); }, { title: "Applies to Find only. Comparing lists has its own Ignore case switch." });
@@ -176,7 +176,7 @@ export function createListsView() {
   const loadPresets = () => { try { chrome.storage.local.get("findPresets").then((r) => { if (r.findPresets !== undefined) { presets = cleanFindPresets(r.findPresets); drawPresets(); } }).catch(() => {}); } catch {} };
   const storePresets = async () => { try { await chrome.storage.local.set({ findPresets: presets }); } catch {} };
   try { chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.findPresets) { presets = cleanFindPresets(ch.findPresets.newValue); if (!presets.some((p) => p.name === presetPick)) presetPick = ""; drawPresets(); } }); } catch {}
-  const setFr = (p) => { fr = { find: p.find, repl: p.repl, regex: p.regex, ic: p.ic }; frFind.value = p.find; frRepl.value = p.repl; frRe.setOn(p.regex); frIc.setOn(p.ic); drawFrInfo(); };
+  const setFr = (p) => { if (frDet) frDet.open = true; fr = { find: p.find, repl: p.repl, regex: p.regex, ic: p.ic }; frFind.value = p.find; frRepl.value = p.repl; frRe.setOn(p.regex); frIc.setOn(p.ic); drawFrInfo(); };
   function drawPresets() {
     const cur = presets.find((p) => p.name === presetPick);
     const pickSel = h("select", { "aria-label": "Saved find and replace", onchange: (e) => { presetPick = e.target.value; frForm = null; const p = presets.find((x) => x.name === presetPick); if (p) setFr(p); drawPresets(); } },
@@ -211,12 +211,12 @@ export function createListsView() {
     h("div", { class: "head" }, h("span", { class: "label" }, "Edit"), h("span", { class: "spacer" })),
     routeRow,
     h("div", { class: "eblk" }, h("div", { class: "esub" }, "Quick edits"), editRow),
-    h("div", { class: "eblk" }, h("div", { class: "esub" }, "Find and replace"),
+    frDet = h("details", { class: "eblk fdet" }, h("summary", { class: "esub" }, "Find and replace"),
       h("div", { class: "line" }, frFind, h("span", { class: "hint" }, "→"), frRepl),
       h("div", { class: "line" }, frRe, frIc, h("span", { class: "hint" }, "Leave Replace with empty to delete the match."), h("span", { class: "spacer" }), frGo),
       frInfo, frErr, frPresetEl));
   drawPresets(); loadPresets();
-  root.append(frEl, inputsEl, sqlEl, resultEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));
+  root.append(inputsEl, frEl, sqlEl, resultEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));
   drawSqlCtl(); update(); drawTools();
   // Values sent from another tool (Merge CSV) go into List A; Undo last puts the old lists back.
   receive("lists-a", (text) => { undo = { a, b, ta: taA.value, tb: taB.value }; a = text; taA.value = text; sq.src = "A"; drawSqlCtl(); update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });

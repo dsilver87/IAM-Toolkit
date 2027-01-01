@@ -764,3 +764,6 @@ dialog.wsdlg{width:min(560px,94vw);max-width:none;max-height:90vh;overflow:auto;
 .wsrow{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface2)}
 .wsrow .wst{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.wsrow .wst b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wsempty{padding:14px 4px}
+.fdet>summary{cursor:pointer;list-style:none;margin:0}.fdet>summary::-webkit-details-marker{display:none}
+.fdet>summary::before{content:"▸";display:inline-block;width:14px;color:var(--muted)}.fdet[open]>summary::before{content:"▾"}
+.fdet[open]>summary{margin-bottom:6px}

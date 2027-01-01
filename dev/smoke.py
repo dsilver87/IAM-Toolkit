@@ -1,6 +1,7 @@
 """UI smoke test: loads the unpacked extension in headless Chrome, visits every tab/sub-tab in dark and light,
 checks drafts, examples and the time zone picker, and fails on any console/page error.
 Usage: python3 dev/smoke.py [--shots DIR]   (needs: pip install playwright; a Chrome/Chromium binary)"""
+import re
 import asyncio, json, re, os, shutil, sys, tempfile
 from playwright.async_api import async_playwright
 EXT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -805,13 +806,14 @@ async def main():
         check(await RP.locator("tbody tr").count() == n_all, "Matching rows: clearing the search restores the rows")
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(400)
         await pg.locator("main textarea").first.fill("Alicia Turner(S00452974)\nBob Lee(S1)"); await pg.wait_for_timeout(150)
-        FRP = pg.locator("main .panel").first
+        FRP = pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Edit$"))).first
+        await pg.evaluate("()=>document.querySelectorAll('details.fdet').forEach((d)=>{d.open=true})")
         await FRP.locator("select[aria-label='Saved find and replace']").select_option("Text inside ( )"); await pg.wait_for_timeout(150)
         check("2 lines will change" in await FRP.inner_text(), "Lists: find and replace previews the starter preset")
         await FRP.get_by_role("button", name="Replace all in List A").click(); await pg.wait_for_timeout(150)
         check(await pg.locator("main textarea").first.input_value() == "S00452974\nS1", "Lists: Replace all extracts the text inside the brackets")
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(400)
-        EP = pg.locator("main .panel").first
+        EP = pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Edit$"))).first
         await pg.locator("main textarea").first.fill("ALICIA TURNER"); await pg.wait_for_timeout(100)
         await EP.get_by_role("button", name="Case ▾").click(); await EP.get_by_role("menuitem", name="snake_case").click(); await pg.wait_for_timeout(120)
         check(await pg.locator("main textarea").first.input_value() == "alicia_turner" and await EP.locator(".emenu:visible").count() == 0, "Lists: Edit bar Case menu applies snake_case and closes")
@@ -860,6 +862,7 @@ async def main():
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(500)
         _A = pg.locator("main textarea").nth(0); _B = pg.locator("main textarea").nth(1)
         await _A.fill("Alicia Walker(128719)\nSamantha Jeyakumar(131774)"); await pg.wait_for_timeout(150)
+        await pg.evaluate("()=>document.querySelectorAll('details.fdet').forEach((d)=>{d.open=true})"); 
         await pg.locator("input[aria-label=Find]").fill("^.*\\((.*)\\)\\s*$"); await pg.locator("input[aria-label='Replace with']").fill("$1"); _rx = pg.locator("main").get_by_role("button", name="Regex", exact=True)   # the view is kept between visits, so the chip may already be on
         if "on" not in (await _rx.get_attribute("class") or "").split(): await _rx.click()
         await pg.locator("select[aria-label='Put result in']").select_option("other"); await pg.wait_for_timeout(150)
@@ -900,6 +903,7 @@ async def main():
         await pg.locator("main").get_by_role("button", name="Send to ▾").click(); await pg.get_by_role("menuitem", name="Diff · Changed").click(); await pg.wait_for_timeout(500)
         check(pg.url.endswith("#tools-diff") and await pg.locator("main textarea").nth(1).input_value() == "('x','y')", "Send to: a Lists SQL list lands in the Diff Changed box")
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(400)
+        await pg.evaluate("()=>document.querySelectorAll('details.fdet').forEach((d)=>{d.open=true})"); 
         chipR = pg.locator("main").get_by_role("button", name="Regex", exact=True)
         if "on" not in (await chipR.get_attribute("class") or ""): await chipR.click()
         await pg.locator("#cog").click(); await pg.locator("#mWorkspaces").click(); await pg.wait_for_timeout(250)
@@ -924,6 +928,17 @@ async def main():
         await pg.locator("#acts button", has_text="Clear all").click(); await pg.wait_for_timeout(200)
         await pg.locator("#acts input[type=file]").first.set_input_files("/tmp/smoke_big.csv"); await pg.wait_for_timeout(2500)
         check("60,000 rows" in await pg.locator("main").inner_text() and "Added 1 file" in await pg.locator("#acts").inner_text(), "Merge CSV: a 60,000-row file (worker path) loads and counts")
+        # 2.0 alpha 5: layout pass
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(500)
+        await pg.locator("main textarea").nth(0).fill("p\nq"); await pg.wait_for_timeout(200)
+        ys = await pg.evaluate("()=>{const y=(t)=>{const e=[...document.querySelectorAll('main .panel .label')].find((x)=>x.textContent===t);return e?e.getBoundingClientRect().top:null};return {edit:y('Edit'),sql:y('SQL list')}}")
+        lists_y = await pg.locator("main textarea").nth(0).evaluate("e=>e.getBoundingClientRect().top")
+        check(ys["edit"] is not None and ys["edit"] > lists_y and ys["sql"] > ys["edit"], "Layout: Lists has the lists first, then Edit, then the SQL list")
+        await pg.locator("details.fdet > summary").click(); _o1 = await pg.locator("details.fdet").evaluate("d=>d.open"); await pg.locator("details.fdet > summary").click(); _o2 = await pg.locator("details.fdet").evaluate("d=>d.open")
+        check(_o1 != _o2, "Layout: Find and replace opens and closes from its heading")
+        bar = pg.locator("main .panel", has=pg.locator(".label", has_text="SQL list")).locator(".head > button, .head > .mwrap > button")
+        names = [t.strip() for t in await bar.all_inner_texts()]
+        check(names[-3:] == ["Send to ▾", "Download", "Copy"], f"Layout: the SQL list output bar ends Send to, Download, Copy ({names})")
         await ctx.close()
     shutil.rmtree(prof, ignore_errors=True)
     sys.exit(1 if fails else 0)
