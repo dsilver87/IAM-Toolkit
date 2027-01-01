@@ -90,8 +90,8 @@ export function createListsView() {
 
   const apply = (fn) => () => {
     undo = { a, b, ta: taA.value, tb: taB.value };
-    const v = fn(target === "A" ? taA.value : taB.value);
-    if (target === "A") { taA.value = v; a = v; } else { taB.value = v; b = v; }
+    if (target !== "B") { const v = fn(taA.value); taA.value = v; a = v; }
+    if (target !== "A") { const v = fn(taB.value); taB.value = v; b = v; }
     update(); drawTools();
   };
   const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
@@ -126,7 +126,7 @@ export function createListsView() {
   }
   const T_ = LINE_TOOLS;
   const editRow = h("div", { class: "line" },
-    h("span", { class: "hint ctll" }, "Apply to"), sel([["A", "List A"], ["B", "List B"]], target, (v) => { target = v; drawFrInfo(); }),
+    h("span", { class: "hint ctll" }, "Apply to"), sel([["A", "List A"], ["B", "List B"], ["AB", "Both lists"]], target, (v) => { target = v; drawFrInfo(); }),
     h("span", { style: "width:6px" }),
     menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { head: "Other", items: [["Numeric", "2 10 100", T_.sortNum], ["By length", "a bb ccc", T_.sortLen]] }]),
     menuBtn("Case", [
@@ -141,13 +141,16 @@ export function createListsView() {
   const frFind = h("input", { type: "text", class: "grow mono", placeholder: "Find", "aria-label": "Find", spellcheck: "false", oninput: (e) => { fr.find = e.target.value; drawFrInfo(); } });
   const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with (empty removes the match)", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
   const frRe = h("input", { type: "checkbox", onchange: (e) => { fr.regex = e.target.checked; drawFrInfo(); } }), frIc = h("input", { type: "checkbox", onchange: (e) => { fr.ic = e.target.checked; drawFrInfo(); } });
-  const frGo = h("button", { class: "btn pri", onclick: () => { const r = replaceLines(target === "A" ? taA.value : taB.value, { find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic }); if (r.error || !r.lines) return; apply(() => r.text)(); status.show(`✓ Changed ${r.lines.toLocaleString("en-AU")} line${r.lines === 1 ? "" : "s"} in List ${target}`, { ttl: 3500 }); } }, "Replace all");
+  const frOpts = () => ({ find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic });
+  const frRuns = (src) => (target === "A" ? [src.a] : target === "B" ? [src.b] : [src.a, src.b]).map((t) => replaceLines(t, frOpts()));
+  const tgtName = () => (target === "AB" ? "both lists" : `List ${target}`);
+  const frGo = h("button", { class: "btn pri", onclick: () => { const rs = frRuns({ a: taA.value, b: taB.value }); const n = rs.reduce((s, r) => s + (r.lines || 0), 0); if (rs.some((r) => r.error) || !n) return; apply((t) => replaceLines(t, frOpts()).text)(); status.show(`✓ Changed ${n.toLocaleString("en-AU")} line${n === 1 ? "" : "s"} in ${tgtName()}`, { ttl: 3500 }); } }, "Replace all");
   const frPresetEl = h("div");
   function drawFrInfo() {
-    const r = replaceLines(target === "A" ? a : b, { find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic });
-    frErr.hidden = !r.error; frErr.textContent = r.error || "";
-    frGo.disabled = !!r.error || !r.lines; frGo.textContent = `Replace all in List ${target}`;
-    frInfo.textContent = !fr.find ? "" : r.error ? "" : r.lines ? `${r.lines.toLocaleString("en-AU")} line${r.lines === 1 ? "" : "s"} will change. Example: ${clip(r.sample[0])}  →  ${clip(r.sample[1]) || "(empty)"}` : "No lines match.";
+    const rs = frRuns({ a, b }), err = rs.find((x) => x.error)?.error, n = rs.reduce((s, x) => s + (x.lines || 0), 0), first = rs.find((x) => x.lines);
+    frErr.hidden = !err; frErr.textContent = err || "";
+    frGo.disabled = !!err || !n; frGo.textContent = `Replace all in ${tgtName()}`;
+    frInfo.textContent = !fr.find ? "" : err ? "" : n ? `${n.toLocaleString("en-AU")} line${n === 1 ? "" : "s"} will change. Example: ${clip(first.sample[0])}  →  ${clip(first.sample[1]) || "(empty)"}` : "No lines match.";
   }
   const clip = (t) => (t.length > 40 ? t.slice(0, 40) + "…" : t);
   const loadPresets = () => { try { chrome.storage.local.get("findPresets").then((r) => { if (r.findPresets !== undefined) { presets = cleanFindPresets(r.findPresets); drawPresets(); } }).catch(() => {}); } catch {} };

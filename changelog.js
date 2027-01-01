@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "1.4.0", date: "2026-12-31", items: [
+    "Lists: the Edit bar's Apply to has a Both lists option, for the menus and for find and replace.",
     "Lists: Ignore case is now an On/Off toggle, and \"also split\" is replaced by Split on chips (Comma, Semicolon, Tab, Space, or your own separator). Item counts and the SQL list follow the split.",
     "Settings: two tabs, General and Save & backup (sync folder, backup, saved items). Headings use the primary accent colour; the section colour is for the sidebar. Sync automatically is an On/Off toggle.",
     "Lists: the Edit bar now sits above the lists, with Sort, Case and Clean up menus. New: Title Case, Sentence case, snake_case, kebab-case, camelCase, PascalCase, UPPER_SNAKE, numeric sort and sort by length.",
