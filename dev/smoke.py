@@ -48,7 +48,9 @@ async def main():
         url = f"chrome-extension://{eid}/panel.html"
         await pg.goto(url); await pg.wait_for_timeout(800)
         check(await pg.locator("#tour").evaluate("d=>d.open") and "Step 1 of 5" in await pg.locator("#tour").inner_text(), "Tour: a fresh install opens the first-run tour")
-        for _ in range(4): await pg.locator("#tour").get_by_role("button", name="Next").click()
+        await pg.locator("#tour").get_by_role("button", name="Next").click()
+        check("Press Ctrl K" in await pg.locator("#tour").inner_text(), "Tour: the palette key is written for this computer (Ctrl K here)")
+        for _ in range(3): await pg.locator("#tour").get_by_role("button", name="Next").click()
         check("Step 5 of 5" in await pg.locator("#tour").inner_text() and await pg.locator("#tour").get_by_role("button", name="Skip").count() == 0, "Tour: Next reaches the last step, which has no Skip")
         await pg.locator("#tour").get_by_role("button", name="Done").click(); await pg.wait_for_timeout(200)
         check(not await pg.locator("#tour").evaluate("d=>d.open"), "Tour: Done closes it")
