@@ -65,6 +65,8 @@ async def main():
             await pg.evaluate(f"document.documentElement.dataset.theme='{theme}'")
             for i in range(await pg.locator("#tools .tool").count()):
                 await pg.locator("#tools .tool").nth(i).click(); await pg.wait_for_timeout(120); views += 1
+                _un = await pg.evaluate("()=>[...document.querySelectorAll('main select, main input, main textarea')].filter((e)=>e.type!=='hidden'&&e.type!=='file'&&e.offsetParent&&!e.getAttribute('aria-label')&&!e.getAttribute('aria-labelledby')&&!e.closest('label')&&!(e.id&&document.querySelector('label[for=\"'+e.id+'\"]'))).map((e)=>e.outerHTML.slice(0,80))")
+                check(not _un, f"Accessibility: every field in view {views} has a name {_un[:1]}")
                 if SHOTS and theme == "dark":
                     os.makedirs(SHOTS, exist_ok=True); await pg.screenshot(path=f"{SHOTS}/{i}.png")
         check(views >= 14 and not errs, f"tour of {views} views without errors {errs[:2]}")

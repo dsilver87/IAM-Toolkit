@@ -111,7 +111,7 @@ export function createMergeCsvView() {
   function drawFiles() {
     if (!files.length) {
       filesEl.replaceChildren(
-        h("div", { class: "emptydrop", role: "button", tabindex: "0", "aria-label": "Add files", onclick: () => fileInput.click(), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } } },
+        h("div", { class: "emptydrop", role: "button", tabindex: "0", onclick: () => fileInput.click(), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } } },
           h("div", { class: "big" }, "Drop CSV files here"), h("div", { class: "hint" }, "or click to choose them. Add every part of the export.")),
         h("ul", { class: "emptyhelp" },
           h("li", {}, "Saviynt splits exports at 50,000 lines. The parts are stacked into one table in file name order, with a single header."),

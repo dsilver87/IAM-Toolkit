@@ -16,8 +16,8 @@ export function createTimeView() {
   let human = fmtInZone(Date.now(), tzState.zone);
   const root = h("div");
   const o1 = h("div"), o2 = h("div"), o3 = h("div");
-  const i1 = input(epoch, (v) => { epoch = v; r1(); }), i2 = input(ft, (v) => { ft = v; r2(); });
-  const i3 = input(human, (v) => { human = v; r3(); }, { placeholder: "yyyy-mm-dd hh:mm:ss" });
+  const i1 = input(epoch, (v) => { epoch = v; r1(); }, { "aria-label": "Unix time" }), i2 = input(ft, (v) => { ft = v; r2(); }, { "aria-label": "Windows file time" });
+  const i3 = input(human, (v) => { human = v; r3(); }, { placeholder: "yyyy-mm-dd hh:mm:ss", "aria-label": "Date and time" });
   const unitSel = h("select", { onchange: (e) => { unit = e.target.value; r1(); } }, h("option", { value: "seconds" }, "seconds"), h("option", { value: "ms" }, "milliseconds"));
   function r1() { const n = Number(epoch); const d = new Date(unit === "seconds" ? n * 1000 : n);
     o1.replaceChildren(...(epoch.trim() !== "" && Number.isFinite(n) && !isNaN(d) ? fmt(d) : [h("div", { class: "err" }, "Not a valid number.")])); }

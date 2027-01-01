@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>IAM Toolkit</title>
+<html lang="en"><head><meta charset="utf-8"><title>IAM Toolkit</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="panel.css"></head>
 <body class="tab">
@@ -28,13 +28,13 @@
   </div>
 </aside>
 <section id="ws">
-  <div id="titlebar"><h1 id="tTitle"></h1><span id="tDesc"></span><button id="railBtn" class="btn" hidden aria-expanded="false" title="Your saved items and examples">Saved items</button></div>
-  <div id="acts" hidden></div>
+  <div id="titlebar" role="region" aria-label="Tool"><h1 id="tTitle"></h1><span id="tDesc"></span><button id="railBtn" class="btn" hidden aria-expanded="false" title="Your saved items and examples">Saved items</button></div>
+  <div id="acts" role="region" aria-label="Tool actions" hidden></div>
   <div id="body"><main id="main"></main>
   <aside id="rail" aria-label="Saved items and snippets" hidden><div class="rtabs"><strong id="rtTitle"></strong><button class="btn ic" id="rtClose" title="Close" aria-label="Close">✕</button></div><div id="rbody"></div></aside></div>
 </section>
 </div>
-<dialog id="jump" class="jump" aria-label="Find a tool"><input id="jumpIn" placeholder="Find a tool, action, workspace or workflow…" aria-label="Find a tool, action, workspace or workflow" autocomplete="off" spellcheck="false"><ul id="jumpList" role="listbox"></ul></dialog>
+<dialog id="jump" class="jump" aria-label="Find a tool"><input id="jumpIn" placeholder="Find a tool, action, workspace or workflow…" aria-label="Find a tool, action, workspace or workflow" autocomplete="off" spellcheck="false"><ul id="jumpList" role="listbox" aria-label="Results" tabindex="0"></ul></dialog>
 <dialog id="tour" class="tourdlg" aria-label="Tour"></dialog>
 <dialog id="workspaces" class="wsdlg" aria-label="Workspaces"></dialog>
 <dialog id="settings" class="wide"><h2 class="stitle">Settings</h2><div id="settingsBody"></div></dialog>
