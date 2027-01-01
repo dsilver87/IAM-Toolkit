@@ -1,9 +1,9 @@
 // A small "⋯" button with a menu of the less used actions. items: [label, disabled, fn] or null for a divider.
 import { h } from "./builder.js";
 
-export function moreMenu(items) {
-  const menu = h("div", { class: "menu emenu", role: "menu", hidden: true, style: "left:auto;right:0" });
-  const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": "More actions", title: "More actions" }, "⋯");
+export function moreMenu(items, { label = "⋯", title = "More actions", left = false } = {}) {
+  const menu = h("div", { class: "menu emenu", role: "menu", hidden: true, style: left ? "left:0;right:auto" : "left:auto;right:0" });
+  const btn = h("button", { type: "button", class: "btn", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": label === "⋯" ? title : label, title }, label);
   const wrap = h("span", { class: "mwrap" }, btn, menu);
   const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); document.removeEventListener("click", away, true); };
   const away = (e) => { if (!wrap.contains(e.target)) close(); };

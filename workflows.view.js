@@ -8,6 +8,7 @@ import { parseCsv } from "./lib/csv.js";
 import { decodeBytes } from "./lib/csvmerge.js";
 import { cleanFindPresets, STARTER_PRESETS } from "./lib/findreplace.js";
 import { moreMenu } from "./moremenu.js";
+import { sendMenu } from "./sendto.js";
 import { csvTable, importWorkflows, MAX_DESCRIPTION, STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, EXTRACTS, FORMATS, FINAL_TYPES, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, buildWorkflowsFile, parseWorkflowsFile, cleanWorkflowName, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
@@ -196,7 +197,7 @@ export function createWorkflowsView() {
   const out = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The result appears here" });
   const resNote = h("span", { class: "hint" });
   let current = { result: "", asSql: false };
-  const sendBtn = h("button", { class: "btn", title: "Put the result into List A in the Lists tool", onclick: () => { if (!current.result) return; send("lists-a", current.result); location.hash = "tools-lists"; } }, "Send to Lists");
+  const sendBtn = sendMenu(() => current.result, { self: "tools-workflows", status });
   put(resultEl, h("div", { class: "head" }, h("span", { class: "label" }, "Result"), resNote, h("span", { class: "spacer" }), sendBtn, copyButton(status, () => current.result, { title: "Copy the result", what: "the result" })), out);
   function recompute() {
     const r = runWorkflow(steps, input); current = r;

@@ -2,6 +2,7 @@ import { SAVIYNT_SNIPPETS, ENTRA_USER_SNIPPETS, ENTRA_DEVICE_SNIPPETS } from "./
 import { h, createBuilder } from "./builder.js";
 import { migrateStorage } from "./lib/schema.js";
 import { initWorkspaces } from "./workspaces.js";
+import { setSendHook } from "./sendto.js";
 import { BUILD_DATE } from "./buildinfo.js";
 import { createGraphQueryView, createGraphBatchView } from "./graph.view.js";
 import { createGuidView, createSidView, createUacView } from "./identity.view.js";
@@ -242,6 +243,7 @@ function show(id) {
   try { chrome.storage.local.set({ lastTool: t.id }); } catch {}
 }
 const workspaces = initWorkspaces(document.getElementById("workspaces"), { tools: TOOLS, made, current: () => location.hash.slice(1), ensure: (id) => (made[id] ||= TOOLS.find((t) => t.id === id).make()), open: (id) => { if (id) go(id); } });
+setSendHook({ ensure: (id) => (made[id] ||= TOOLS.find((t) => t.id === id).make()), go: (id) => go(id) });
 document.getElementById("mWorkspaces").addEventListener("click", () => { closeMenu(); workspaces.open(); });
 function go(id) { if (location.hash === "#" + id) show(id); else location.hash = id; }
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));

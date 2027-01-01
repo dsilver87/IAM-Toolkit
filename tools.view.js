@@ -2,6 +2,7 @@ import { createStatus, copyButton } from "./status.js";
 import { chip } from "./chips.js";
 import { moreMenu } from "./moremenu.js";
 import { receive } from "./handoff.js";
+import { sendMenu } from "./sendto.js";
 import { h, exampleChips } from "./builder.js";
 import { highlightJson } from "./highlight.js";
 import { splitItems, compareLists, LINE_TOOLS, listStats, sqlList } from "./lib/lists.js";
@@ -58,7 +59,7 @@ export function createListsView() {
     sqlHasR = !!b.trim();
     put(sqlEl,
       h("div", { class: "head" }, h("span", { class: "label" }, "SQL list"), sqlNote, h("span", { class: "spacer" }), h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ...(b.trim() ? [["R", "Result below"]] : [])], sq.src, (v) => { sq.src = v; drawSql(); }),
-        copyBtn(status, () => sqlText, "Copy the SQL list", "the SQL list")),
+        sendMenu(() => sqlText, { self: "tools-lists", status }), copyBtn(status, () => sqlText, "Copy the SQL list", "the SQL list")),
       h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
         chip("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); })),
       h("div", { class: "line", style: "margin-top:6px" },

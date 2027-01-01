@@ -1,7 +1,9 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "2.0.0", date: "2027-01-02", items: [
-    "2.0.0 alpha 1. Workspaces: save what is typed into the tools you have opened, plus the tool you are on, under a name, and open it later. Find it in the Settings menu. Passwords and the on/off chips are not saved. Workspaces travel in backups and the sync folder.",
+    "2.0.0 alpha 2. Send to: Merge CSV values, the Workflows result and the Lists SQL list now have a Send to menu that puts the text into Lists (A or B), Workflows, Diff (either side), Base64 / URL or JWT. It replaces the separate Send to Lists and Send to Workflows buttons.",
+    "Workspaces now also save the state of the on/off chips (Regex, Ignore case, Quote values and the like) for tools you have changed from their defaults.",
+    "2.0.0 alpha 1. Workspaces: save what is typed into the tools you have opened, plus the tool you are on, under a name, and open it later. Find it in the Settings menu. Passwords are not saved. Workspaces travel in backups and the sync folder.",
     "Storage v2: saved data now has a version, and older data is upgraded once when the toolkit opens. Backups record their format and an older version refuses a newer backup with a clear message.",
     "Links and bookmarks that use tool names from before 1.0 (for example #saviynt-csv) no longer redirect; the toolkit opens the last tool you used instead.",
   ] },

@@ -19,12 +19,15 @@ export function captureView(root) {
     else if (el.tagName === "SELECT") { const d = [...el.options].findIndex((o) => o.defaultSelected); if (el.selectedIndex !== (d < 0 ? 0 : d)) out.push({ i, s: sig(el), v: el.value }); }
     else if (el.value !== "" && el.value !== el.defaultValue) out.push({ i, s: sig(el), v: el.value });
   });
+  root.querySelectorAll("button.pill[data-def]").forEach((el, j) => { const on = el.getAttribute("aria-pressed") === "true"; if (on !== (el.dataset.def === "1")) out.push({ i: j, s: "pill|" + el.textContent.trim().slice(0, 60), v: on }); });
   return out;
 }
 export function restoreView(root, fields) {
   const cur = controls(root).map((el) => ({ s: el.matches(SKIP) ? "" : sig(el) })), els = controls(root);
   let n = 0;
-  for (const { f, index } of matchFields(fields.filter((x) => x.s), cur)) {
+  const pills = [...root.querySelectorAll("button.pill[data-def]")], pf = fields.filter((x) => x.s.startsWith("pill|")), ff = fields.filter((x) => x.s && !x.s.startsWith("pill|"));
+  for (const { f, index } of matchFields(pf, pills.map((el) => ({ s: "pill|" + el.textContent.trim().slice(0, 60) })))) { const el = pills[index]; if ((el.getAttribute("aria-pressed") === "true") !== f.v) el.click(); n++; }
+  for (const { f, index } of matchFields(ff, cur)) {
     const el = els[index]; if (!el) continue;
     if (typeof f.v === "boolean") { el.checked = f.v; el.dispatchEvent(new Event("change", { bubbles: true })); }
     else { el.value = f.v; el.dispatchEvent(new Event("input", { bubbles: true })); if (el.tagName === "SELECT") el.dispatchEvent(new Event("change", { bubbles: true })); }
@@ -70,7 +73,7 @@ export function initWorkspaces(dlg, api) {
       moreMenu([["Update with what is on screen now", false, () => add(w.name, true)], ["Rename…", false, () => { renaming = w.name; draw(); }], null, ["Delete", false, () => remove(w)]])))
       : [h("div", { class: "hint wsempty" }, "Nothing saved yet. Set up your tools the way you want, then save a workspace to come back to it later.")];
     body.replaceChildren(
-      h("p", { class: "hint" }, "A workspace saves what is typed into the tools you have opened this session, and the tool you are on. Passwords and the on/off chips are not saved."),
+      h("p", { class: "hint" }, "A workspace saves what is typed into the tools you have opened this session, and the tool you are on. Passwords are not saved."),
       h("div", { class: "line" }, name, h("button", { class: "btn", onclick: () => add(name.value, false) }, "Save current")),
       h("div", { class: "wslist" }, ...rows),
       h("div", { class: "line" }, st.el, h("span", { class: "spacer" }), h("button", { class: "btn", onclick: () => dlg.close() }, "Close")));
