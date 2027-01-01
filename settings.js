@@ -138,6 +138,7 @@ export async function renderSettings(root, { onDone } = {}) {
 
   $("#setTheme").value = localStorage.getItem("theme") || "system";
   $("#setDensity").value = localStorage.getItem("density") === "compact" ? "compact" : "comfortable";
+  const revertDensity = () => { if (localStorage.getItem("density") === "compact") document.documentElement.setAttribute("data-density", "compact"); else document.documentElement.removeAttribute("data-density"); };
   $("#setDensity").addEventListener("change", () => { const c = $("#setDensity").value === "compact"; if (c) document.documentElement.setAttribute("data-density", "compact"); else document.documentElement.removeAttribute("data-density"); });
   // Accent colour: pick a preset pair or your own colours. It previews at once; Save keeps it and Cancel puts the saved one back.
   // The section colour is used only for section headings; secPick null means the pairing that goes with the primary.
@@ -269,7 +270,7 @@ export async function renderSettings(root, { onDone } = {}) {
     msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (combosAdded ? `, ${combosAdded} Merge CSV setup${combosAdded === 1 ? "" : "s"}` : "") + (fpAdded ? `, ${fpAdded} find and replace preset${fpAdded === 1 ? "" : "s"}` : "") + (wfAdded ? `, ${wfAdded} workflow${wfAdded === 1 ? "" : "s"}` : "") + (wsAdded ? `, ${wsAdded} workspace${wsAdded === 1 ? "" : "s"}` : "") + (qaAdded ? `, ${qaAdded} quick add${qaAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();
   });
-  $("[data-cancel]").addEventListener("click", () => { if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });
+  $("[data-cancel]").addEventListener("click", () => { revertDensity(); if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });
   $("[data-save]").addEventListener("click", async () => {
     const theme = $("#setTheme").value;
     try { if ($("#setDensity").value === "compact") localStorage.setItem("density", "compact"); else localStorage.removeItem("density"); } catch {}
