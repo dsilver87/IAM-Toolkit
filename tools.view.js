@@ -89,11 +89,10 @@ export function createListsView() {
   const splitList = () => [...SEPS.filter(([k]) => splitOn[k]).map(([, , c]) => c), ...(splitOn.other && splitOther ? [splitOther] : [])];
   const optsEl = h("div", { class: "optrows" });
   function drawOpts() {
-    const onoff = (on, cb) => h("div", { class: "segmented", role: "group", "aria-label": "Ignore case" }, [["1", "On", on], ["0", "Off", !on]].map(([v, l, is]) => h("button", { type: "button", "aria-pressed": String(is), class: is ? "on" : "", onclick: () => cb(v === "1") }, l)));
     const chip = (label, on, cb, extra = {}) => h("button", { type: "button", class: "pill" + (on ? " on" : ""), "aria-pressed": String(on), onclick: cb, ...extra }, label);
     const other = h("input", { type: "text", class: "othersep", value: splitOther, placeholder: "e.g. |", maxlength: 5, spellcheck: "false", "aria-label": "Other separator", oninput: (e) => { splitOther = e.target.value; update(); } });
     put(optsEl,
-      h("div", { class: "srow2" }, h("div", { class: "ost inl", title: "UPNs and emails aren't case-sensitive. Find and replace has its own Ignore case switch." }, h("b", {}, "Ignore case"), h("span", { class: "sub" }, "When comparing lists")), onoff(ignoreCase, (v) => { ignoreCase = v; update(); drawOpts(); })),
+      h("div", { class: "srow2" }, h("div", { class: "ost inl", title: "UPNs and emails aren't case-sensitive. Find and replace has its own Ignore case switch." }, h("b", {}, "Comparing"), h("span", { class: "sub" }, "How lists are matched")), h("div", { class: "chiprow" }, chip("Ignore case", ignoreCase, () => { ignoreCase = !ignoreCase; update(); drawOpts(); }))),
       h("div", { class: "srow2 splitrow" }, h("div", { class: "ost inl", title: "Lines are always split on new lines. These add other separators, for pasted text." }, h("b", {}, "Also split on")),
         h("div", { class: "chiprow" },
           SEPS.map(([k, l]) => chip(l, splitOn[k], () => { splitOn[k] = !splitOn[k]; update(); drawOpts(); })),

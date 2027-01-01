@@ -55,7 +55,7 @@ const TEMPLATE = `
   </section>
   </div>
   <div data-pane="save" role="tabpanel" hidden>
-    <p class="sub panenote">Changes on this tab apply straight away. Save and Cancel are for the General tab.</p>
+    <p class="sub panenote">Changes on this tab apply straight away.</p>
   <section class="grp" id="syncGrp" hidden>
     <h4>Sync folder</h4>
     <p class="sub">Keep your saved items and settings in a folder you choose, such as OneDrive or a network drive. A reinstall or another computer picks them up from there. The folder holds one file, <code>iam-toolkit-sync.json</code>, which is also a normal backup.</p>
@@ -92,7 +92,7 @@ export async function renderSettings(root, { onDone } = {}) {
   // On/Off segmented switches drive a hidden checkbox, so the rest of the form reads one value as before.
   const paintSegs = () => root.querySelectorAll("[data-seg]").forEach((g) => { const on = $("#" + g.dataset.seg).checked; g.querySelectorAll("button").forEach((b) => { const sel = (b.dataset.v === "1") === on; b.classList.toggle("on", sel); b.setAttribute("aria-checked", String(sel)); }); });
   const tabs = root.querySelectorAll("[data-tab]");
-  const showTab = (name) => { tabs.forEach((b) => { const on = b.dataset.tab === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; }); root.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== name; }); };
+  const showTab = (name) => { tabs.forEach((b) => { const on = b.dataset.tab === name; b.classList.toggle("on", on); b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; }); root.querySelectorAll("[data-pane]").forEach((p) => { p.hidden = p.dataset.pane !== name; }); const sv = root.querySelector("[data-save]"), cn = root.querySelector("[data-cancel]"); if (sv) sv.hidden = name === "save"; if (cn) cn.textContent = name === "save" ? "Close" : "Cancel"; };
   tabs.forEach((b, i) => { b.addEventListener("click", () => showTab(b.dataset.tab)); b.addEventListener("keydown", (e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length]; showTab(n.dataset.tab); n.focus(); e.preventDefault(); } }); });
   showTab("general");
   root.querySelectorAll("[data-seg] button").forEach((b) => b.addEventListener("click", () => { $("#" + b.closest("[data-seg]").dataset.seg).checked = b.dataset.v === "1"; paintSegs(); }));
