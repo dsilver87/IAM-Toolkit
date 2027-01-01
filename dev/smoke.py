@@ -1085,6 +1085,24 @@ async def main():
         await pg.locator("#settings [data-cancel]").click(); await pg.wait_for_timeout(300)
         check(await pg.evaluate("document.documentElement.dataset.density") == "compact", "Density: Cancel puts the saved density back")
         await pg.evaluate("localStorage.removeItem('density')")
+        # beta 9: sync folder keeps one file per item (tested against the browser's private file system, which has the same folder API)
+        await pg.goto(f"chrome-extension://{eid}/panel.html#decoders-jwt"); await pg.wait_for_timeout(300)
+        await pg.evaluate("""async () => {
+          const root = await navigator.storage.getDirectory();
+          const w = await (await root.getFileHandle("iam-toolkit-sync.json", {create:true})).createWritable();
+          await w.write(JSON.stringify({app:"iam-toolkit",format:1,version:"x",savedRules:[{kind:"analytics",text:"SELECT 1",name:"Old one"}],settings:{}})); await w.close();
+          await new Promise((res,rej)=>{ const q=indexedDB.open("iam-toolkit-sync",1); q.onupgradeneeded=()=>q.result.createObjectStore("kv"); q.onsuccess=()=>{ const t=q.result.transaction("kv","readwrite"); t.objectStore("kv").put(root,"handle"); t.objectStore("kv").put(false,"auto"); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }; q.onerror=()=>rej(q.error); });
+          await chrome.storage.local.set({savedRules:[{kind:"saviynt",text:"a.x = 1",name:"Mine"}]});
+        }""")
+        _ls = """async () => { const out=[]; const walk=async(d,p)=>{ for await (const [n,e] of d.entries()) { if(e.kind==="directory") await walk(e,p+n+"/"); else out.push(p+n); } }; await walk(await navigator.storage.getDirectory(),""); return out.sort(); }"""
+        _sync = """async () => { const m = await import("./syncfolder.js"); return (await m.syncNow(true)).message; }"""
+        _m1 = await pg.evaluate(_sync); _f = await pg.evaluate(_ls)
+        check("Moved the old sync file" in _m1 and "iam-toolkit-sync.old.json" in _f and not any(x == "iam-toolkit-sync.json" for x in _f) and sum(x.startswith("iam-toolkit-sync/saved/") for x in _f) == 2, "Sync folder: the old single file becomes one file per item")
+        await pg.evaluate("chrome.storage.local.set({savedRules:[{kind:'analytics',text:'SELECT 1',name:'Old one renamed'}]})")
+        await pg.evaluate(_sync); _f = await pg.evaluate(_ls)
+        check(sum(x.startswith("iam-toolkit-sync/saved/") for x in _f) == 1 and any("renamed" in x for x in _f) and any(x.startswith("iam-toolkit-sync/_deleted/saved/") for x in _f), "Sync folder: a rename renames the file and a delete moves it to _deleted")
+        check("nothing to change" in await pg.evaluate(_sync), "Sync folder: a second sync with no changes does nothing")
+        await pg.evaluate("""async () => { const m = await import("./syncfolder.js"); await m.disconnect(); const r = await navigator.storage.getDirectory(); for await (const [n] of r.entries()) await r.removeEntry(n, {recursive:true}); await chrome.storage.local.set({savedRules: []}); }""")
         await ctx.close()
     shutil.rmtree(prof, ignore_errors=True)
     sys.exit(1 if fails else 0)

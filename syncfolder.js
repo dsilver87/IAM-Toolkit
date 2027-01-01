@@ -1,5 +1,5 @@
 // Settings sync folder (Chrome and Edge). The folder handle lives in this browser's IndexedDB; the sync rules are in lib/foldersync.js.
-import { syncOnce, SYNC_FILE, PREV_FILE } from "./lib/foldersync.js";
+import { syncOnce, SYNC_FILE, OLD_FILE, ROOT } from "./lib/foldersync.js";
 import { cleanQuickAdds, cleanPins, cleanBool } from "./lib/extras.js";
 
 export const supported = () => typeof window.showDirectoryPicker === "function";
@@ -58,13 +58,27 @@ export async function syncNow(interactive = false) {
   busy = true;
   try {
     if (!(await allowed(h, interactive))) { const t = "Click Sync now to allow access to the folder again."; emit(t); return { ok: false, message: t, needsAccess: true }; }
+    const notFound = (e) => e && e.name === "NotFoundError";
+    const dirAt = async (parts, create) => { let d = await h.getDirectoryHandle(ROOT, { create }); for (const p of parts) d = await d.getDirectoryHandle(p, { create }); return d; };
+    const listFiles = async (dir, prefix = "") => {
+      const out = [];
+      for await (const [name, e] of dir.entries()) {
+        if (e.kind === "directory") { if (name !== "_deleted") out.push(...(await listFiles(e, prefix + name + "/"))); }
+        else if (name.endsWith(".json")) out.push({ path: prefix + name, text: await (await e.getFile()).text() });
+      }
+      return out;
+    };
+    const write1 = async (dir, name, text) => { const w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(text); await w.close(); };
     const io = {
-      read: async () => { try { return await (await (await h.getFileHandle(SYNC_FILE)).getFile()).text(); } catch (e) { if (e && e.name === "NotFoundError") return null; throw e; } },
-      write: async (text, previous) => {
-        const put1 = async (name, t) => { const w = await (await h.getFileHandle(name, { create: true })).createWritable(); await w.write(t); await w.close(); };
-        if (previous) await put1(PREV_FILE, previous);   // one step of undo if a delete was a mistake
-        await put1(SYNC_FILE, text);
+      list: async () => { try { return await listFiles(await h.getDirectoryHandle(ROOT)); } catch (e) { if (notFound(e)) return []; throw e; } },
+      put: async (path, text) => { const parts = path.split("/"), name = parts.pop(); await write1(await dirAt(parts, true), name, text); },
+      remove: async (path, toDeleted) => {   // a deleted item's file is kept under _deleted/, so a mistake can be undone by hand
+        const parts = path.split("/"), name = parts.pop(), dir = await dirAt(parts, false);
+        if (toDeleted) { const text = await (await (await dir.getFileHandle(name)).getFile()).text(); await write1(await dirAt(["_deleted", ...parts], true), name, text); }
+        await dir.removeEntry(name);
       },
+      readOld: async () => { try { return await (await (await h.getFileHandle(SYNC_FILE)).getFile()).text(); } catch (e) { if (notFound(e)) return null; throw e; } },
+      archiveOld: async (text) => { await write1(h, OLD_FILE, text); await h.removeEntry(SYNC_FILE); },
       getState, setState, base: (await get("base")) || {}, version: chrome.runtime.getManifest().version,
     };
     const r = await syncOnce(io);

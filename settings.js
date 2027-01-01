@@ -58,13 +58,13 @@ const TEMPLATE = `
     <p class="sub panenote">Changes on this tab apply straight away.</p>
   <section class="grp" id="syncGrp" hidden>
     <h3>Sync folder</h3>
-    <p class="sub">Keep your saved items and settings in a folder you choose, such as OneDrive or a network drive. A reinstall or another computer picks them up from there. The folder holds one file, <code>iam-toolkit-sync.json</code>, which is also a normal backup.</p>
+    <p class="sub">Keep your saved items and settings in a folder you choose, such as OneDrive or a network drive. A reinstall or another computer picks them up from there. The toolkit keeps a folder called <code>iam-toolkit-sync</code> inside it with one small file for each saved item, so two computers changing different items never overwrite each other. Use Export backup for a single backup file.</p>
     <div class="line"><button type="button" class="btn" id="syncConnect">Choose folder…</button><button type="button" class="btn" id="syncNow" hidden>Sync now</button><button type="button" class="btn danger" id="syncOff" hidden>Disconnect</button>
       </div>
     <div class="srow2" id="syncAutoL" hidden><div class="st"><b>Sync automatically</b><span class="sub">When the toolkit opens, and a few seconds after something changes. Takes effect straight away, no need to press Save.</span></div>
       <div class="seg" role="radiogroup" aria-label="Sync automatically" data-syncauto><button type="button" role="radio" data-v="1">On</button><button type="button" role="radio" data-v="0">Off</button></div></div>
     <p class="sub syncmsg" id="syncMsg" aria-live="polite"></p>
-    <p class="sub" id="syncNote" hidden>The browser only tells the toolkit the folder's name, never its full path. To find it, look for <code>iam-toolkit-sync.json</code> in OneDrive or the network drive you chose.</p>
+    <p class="sub" id="syncNote" hidden>The browser only tells the toolkit the folder's name, never its full path. To find it, look for the <code>iam-toolkit-sync</code> folder in OneDrive or the network drive you chose.</p>
   </section>
   <section class="grp">
     <h3>Backup</h3>
