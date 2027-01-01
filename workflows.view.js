@@ -7,7 +7,7 @@ import { send, receive } from "./handoff.js";
 import { parseCsv } from "./lib/csv.js";
 import { decodeBytes } from "./lib/csvmerge.js";
 import { cleanFindPresets, STARTER_PRESETS } from "./lib/findreplace.js";
-import { importWorkflows, MAX_DESCRIPTION, STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, EXTRACTS, FORMATS, FINAL_TYPES, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, buildWorkflowsFile, parseWorkflowsFile, cleanWorkflowName, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
+import { csvTable, importWorkflows, MAX_DESCRIPTION, STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, EXTRACTS, FORMATS, FINAL_TYPES, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, buildWorkflowsFile, parseWorkflowsFile, cleanWorkflowName, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
 const clip = (t, n = 40) => (String(t).length > n ? String(t).slice(0, n) + "…" : String(t));
@@ -38,14 +38,14 @@ export function createWorkflowsView() {
   const fileInput = h("input", { type: "file", accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; input = decodeBytes(await f.arrayBuffer()).text.replace(/^\uFEFF/, ""); ta.value = input; inputChanged(); status.show(`✓ Opened ${f.name}`, { ttl: 2500 }); } });
   put(inputEl, h("div", { class: "head" }, h("span", { class: "label" }, "Input"), h("span", { class: "spacer" }), h("button", { class: "btn", onclick: () => fileInput.click() }, "Open CSV file…"), fileInput), ta, inInfo);
   function inputChanged() {
-    const key = csvHeaders(input).join("\u0000");
+    const col0 = steps.find((s) => s.type === "column"), tb = csvTable(input, col0 && col0.header, col0 && col0.col);
+    const key = tb.head.join("\u0000") + (tb.header ? "" : "\u0001");
     if (key !== headKey) {
-      headKey = key; const hd = csvHeaders(input).filter(Boolean), col = steps.find((s) => s.type === "column");
-      if (col && !col.col && hd.length === 1) { col.col = hd[0]; edited = true; }   // only one column to choose from
+      headKey = key; const hd = tb.head.filter(Boolean), col = col0;
+      if (col && (!col.col || !hd.some((x) => x.toLowerCase() === col.col.toLowerCase())) && hd.length === 1) { col.col = hd[0]; edited = true; }   // only one column to choose from
       drawSteps(); drawSavedSoft();
     } else recompute();
-    const rows = input.trim() ? parseCsv(input) : [], hd = rows[0] || [];
-    inInfo.textContent = !input.trim() ? "Paste a CSV or list above, or open a file, to see the result." : hd.length > 1 ? `${plural(rows.length - 1, "data row")}, ${plural(hd.length, "column")}` : plural(rows.length, "line");
+    inInfo.textContent = !input.trim() ? "Paste a CSV or list above, or open a file, to see the result." : tb.head.length > 1 ? `${plural(tb.data.length, "data row")}, ${plural(tb.head.length, "column")}${tb.header ? "" : ", no header row"}` : `${plural(tb.data.length, "line")}${tb.header ? ", first line is the heading" : ""}`;
   }
 
   // ---- saved workflows ----
@@ -151,9 +151,10 @@ export function createWorkflowsView() {
   function controls(s) {
     switch (s.type) {
       case "column": {
-        const hd = csvHeaders(input).filter(Boolean), has = hd.some((x) => x.toLowerCase() === s.col.toLowerCase());
+        const tb = csvTable(input, s.header, s.col), hd = tb.head.filter(Boolean), has = hd.some((x) => x.toLowerCase() === s.col.toLowerCase());
         const opts = [["", hd.length ? "Choose a column…" : "Paste a CSV first"], ...hd.map((x) => [x, x]), ...(s.col && !has ? [[s.col, `${s.col} (not in this CSV)`]] : [])];
-        return [h("div", { class: "line" }, h("span", { class: "hint" }, "Column"), sel(opts, s.col, (v) => { s.col = v; touch(); }, "Column"))];
+        return [h("div", { class: "line" }, h("span", { class: "hint" }, "Column"), sel(opts, s.col, (v) => { s.col = v; touch(); }, "Column"), h("span", { class: "spacer" }),
+          chip("First row is headings", tb.header, (v) => { s.header = v ? "yes" : "no"; s.col = ""; headKey = ""; touch(); inputChanged(); }, { title: "On for a CSV with a heading row. Off for a plain list, where every line is a value. Automatic until you click it." }))];
       }
       case "split": return [h("div", { class: "line", style: "flex-wrap:wrap" }, ...SEPARATORS.map(([k, l]) => chip(l, s[k], (v) => { s[k] = v; touch(); })), h("span", { class: "hint" }, "Other"), text(s.other, "e.g. |", "Other separator", (v) => { s.other = v; touch(); }, "othersep"))];
       case "replace": {
@@ -220,7 +221,7 @@ export function createWorkflowsView() {
       else if (wait >= 0 && i > wait) { c.err.hidden = true; c.info.textContent = `Waiting for step ${wait + 1}`; c.el.classList.add("wfwait"); return; }
       c.el.classList.remove("wfwait");
       c.err.hidden = !(st && st.error); c.err.textContent = st && st.error ? st.error : "";
-      c.info.textContent = !st || st.error ? "" : st.note ? st.note : `${plural(st.count, "value")}${st.sample ? (st.sample[0] != null ? `. Example: ${clip(st.sample[0])}  →  ${clip(st.sample[1]) || "(empty)"}` : `. First: ${clip(st.sample[1])}`) : ""}`;
+      c.info.textContent = !st || st.error ? "" : st.note ? st.note : `${plural(st.count, "value")}${st.noHeader ? " (no header row)" : ""}${st.sample ? (st.sample[0] != null ? `. Example: ${clip(st.sample[0])}  →  ${clip(st.sample[1]) || "(empty)"}` : `. First: ${clip(st.sample[1])}`) : ""}`;
     });
     out.value = r.result; out.rows = Math.min(12, Math.max(4, r.result.split("\n").length));
     resNote.textContent = steps.length ? (r.asSql ? `${plural(r.count, "value")} formatted` : plural(r.count, "item")) : "";

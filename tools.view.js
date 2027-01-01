@@ -19,7 +19,7 @@ const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 
 
 // ---------------- Lists ----------------
 export function createListsView() {
-  let a = "", b = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", show = "both", target = "A", undo = null;
+  let a = "", b = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", show = "both", target = "A", dest = "same", undo = null;
   let sq = { src: "A", quote: true, brackets: true, multiline: false, chunk: 0 };
   let curList = [];
   const status = createStatus();
@@ -92,8 +92,14 @@ export function createListsView() {
 
   const apply = (fn) => () => {
     undo = { a, b, ta: taA.value, tb: taB.value };
-    if (target !== "B") { const v = fn(taA.value); taA.value = v; a = v; }
-    if (target !== "A") { const v = fn(taB.value); taB.value = v; b = v; }
+    if (target !== "AB" && dest === "other") {   // the result goes to the other list and the source stays as it is
+      const v = fn(target === "A" ? taA.value : taB.value);
+      if (target === "A") { taB.value = v; b = v; } else { taA.value = v; a = v; }
+      status.show(`✓ Result put in List ${target === "A" ? "B" : "A"}`, { kind: "ok", ttl: 3000 });
+    } else {
+      if (target !== "B") { const v = fn(taA.value); taA.value = v; a = v; }
+      if (target !== "A") { const v = fn(taB.value); taB.value = v; b = v; }
+    }
     update(); drawTools();
   };
   const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
@@ -127,8 +133,18 @@ export function createListsView() {
     return wrap;
   }
   const T_ = LINE_TOOLS;
+  // Where the result of an Edit action goes: back into the list it came from, or into the other one.
+  const destWrap = h("span", { class: "destwrap" });
+  function drawDest() {
+    if (target === "AB") dest = "same";
+    const other = target === "A" ? "List B" : "List A";
+    destWrap.replaceChildren(h("select", { "aria-label": "Put result in", disabled: target === "AB", title: target === "AB" ? "With both lists chosen, each result stays in its own list" : "Keep the original and send the result to the other list", onchange: (e) => { dest = e.target.value; drawFrInfo(); } },
+      h("option", { value: "same", selected: dest === "same" }, target === "AB" ? "Each list" : "Same list"), target === "AB" ? null : h("option", { value: "other", selected: dest === "other" }, `${other} (replaces it)`)));
+  }
+  drawDest();
   const editRow = h("div", { class: "line" },
-    h("span", { class: "hint ctll" }, "Apply to"), sel([["A", "List A"], ["B", "List B"], ["AB", "Both lists"]], target, (v) => { target = v; drawFrInfo(); }),
+    h("span", { class: "hint ctll" }, "Apply to"), sel([["A", "List A"], ["B", "List B"], ["AB", "Both lists"]], target, (v) => { target = v; drawDest(); drawFrInfo(); }),
+    h("span", { class: "hint" }, "Put result in"), destWrap,
     h("span", { style: "width:6px" }),
     menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { items: [["Low → High", "2 10 100", T_.sortNum], ["High → Low", "100 10 2", T_.sortNumDesc]] }, { items: [["By length", "a bb ccc", T_.sortLen]] }]),
     menuBtn("Case", [
@@ -151,7 +167,7 @@ export function createListsView() {
   function drawFrInfo() {
     const rs = frRuns({ a, b }), err = rs.find((x) => x.error)?.error, n = rs.reduce((s, x) => s + (x.lines || 0), 0), first = rs.find((x) => x.lines);
     frErr.hidden = !err; frErr.textContent = err || "";
-    frGo.disabled = !!err || !n; frGo.textContent = `Replace all in ${tgtName()}`;
+    frGo.disabled = !!err || !n; frGo.textContent = dest === "other" && target !== "AB" ? `Replace all → List ${target === "A" ? "B" : "A"}` : `Replace all in ${tgtName()}`;
     frInfo.textContent = !fr.find ? "" : err ? "" : n ? `${n.toLocaleString("en-AU")} line${n === 1 ? "" : "s"} will change. Example: ${clip(first.sample[0])}  →  ${clip(first.sample[1]) || "(empty)"}` : "No lines match.";
   }
   const clip = (t) => (t.length > 40 ? t.slice(0, 40) + "…" : t);

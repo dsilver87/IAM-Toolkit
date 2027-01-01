@@ -728,3 +728,9 @@ button[hidden],.btn[hidden]{display:none!important}
 #settings #settingsBody{flex:1;min-height:0;display:flex;flex-direction:column}
 #settings #settingsBody>[data-pane]:not([hidden]){flex:1;min-height:0;overflow-y:auto;padding-right:6px;margin-right:-6px}
 #settings .tabsw,#settings .actions{flex:none}
+
+/* Settings tabs are grey, like Runbook Recorder, so the accent stays on Save */
+.tabsw{background:var(--surface2)}
+.tabsw button{font-weight:500}
+.tabsw button.on{background:var(--bg);color:var(--text);box-shadow:inset 0 0 0 1px var(--border2)}
+.destwrap select{max-width:170px}
