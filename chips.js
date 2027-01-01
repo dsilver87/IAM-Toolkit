@@ -10,3 +10,14 @@ export function chip(label, on, cb, props = {}) {
   paint();
   return el;
 }
+
+// A pick-one toggle: items are [id, label] pairs (label may be text or a node). onpick(id) runs when another one is chosen; el.set(id) changes it from code.
+export function segmented(items, value, onpick, label, props = {}) {
+  let cur = value;
+  const btns = items.map(([id, l]) => h("button", { type: "button", "data-v": String(id), onclick: () => { if (cur === id) return; cur = id; paint(); onpick(id); } }, l));
+  const el = h("div", { class: "segmented", role: "group", "aria-label": label, ...props }, btns);
+  const paint = () => btns.forEach((b, i) => { const on = items[i][0] === cur; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  el.set = (v) => { cur = v; paint(); };
+  paint();
+  return el;
+}

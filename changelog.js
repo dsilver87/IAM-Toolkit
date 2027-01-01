@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "2.0.0", date: "2027-01-02", items: [
+    "2.0.0 beta 5. Pick-one choices are now toggles and on/off options stay as pills: Base64 or URL, Encode or Decode, JSON Format or Minify, Graph v1.0 or beta, the Graph order direction, and the Lists compare results.",
     "2.0.0 beta 4. Lists: the Output buttons (Use as List A and B, Send to, Download, Copy) are one row and one size, and Format is a two-way toggle instead of two pills.",
     "2.0.0 beta 3. The SQL query builder has join rows. Each joined table is one row with a join type drop-down (INNER or LEFT) and a table drop-down, with the join condition shown beside it. Press Add join for another. Picking a table also joins the tables it needs, and a join that another table needs cannot be removed until that table goes. Start from is a drop-down.",
     "2.0.0 beta 2. The Analytics builder is now the SQL query builder (saved workspaces and your last-used tool carry over). Its table list uses toggle buttons with the join type beside each one instead of tick boxes and a grid, which also fits narrow panels.",

@@ -1,5 +1,5 @@
 import { createDraft } from "./lib/drafts.js";
-import { chip as toggleChip } from "./chips.js";
+import { chip as toggleChip, segmented } from "./chips.js";
 import { outputBar } from "./outputbar.js";
 import { reorderBy, remapDepends } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
@@ -101,7 +101,7 @@ export function createGraphQueryView() {
   function drawTop() {
     topEl.replaceChildren(...[h("div", { class: "label" }, "Endpoint"),
       h("div", { class: "line" },
-        ...["v1.0", "beta"].map((v) => h("button", { class: "pill" + (apiVersion === v ? " on" : ""), onclick: () => { apiVersion = v; drawTop(); drawOut(); } }, v)),
+        segmented([["v1.0", "v1.0"], ["beta", "beta"]], apiVersion, (v) => { apiVersion = v; drawTop(); drawOut(); }, "API version"),
         sel(GRAPH_ENDPOINTS.map((e) => [e.id, e.id === "custom" ? "Custom path…" : e.path]), endpointId, (v) => { endpointId = v; selected.clear(); drawTop(); drawSelect(); drawProps(); drawOut(); }, "grow")),
       ep().id === "custom" ? h("div", { class: "line" }, txt(customPath, "/me/messages", (v) => { customPath = v; drawOut(); })) : null,
       apiVersion === "beta" ? h("div", { class: "warn" }, "⚠ beta endpoints can change or be removed without notice — don't rely on them in production automation.") : null].filter(Boolean));
@@ -117,7 +117,7 @@ export function createGraphQueryView() {
     h("div", { class: "label", style: "margin-top:8px" }, "$search"), h("div", { class: "line" }, txt(search, "displayName:Doe", (v) => { search = v; drawOut(); })),
     h("div", { class: "hint", style: "margin-top:4px" }, "$search is quoted automatically if you don't add quotes yourself."),
     h("div", { class: "label", style: "margin-top:8px" }, "$orderby"),
-    h("div", { class: "line" }, txt(orderBy, "property", (v) => { orderBy = v; drawOut(); }), sel(["asc", "desc"], orderDir, (v) => { orderDir = v; drawOut(); })),
+    h("div", { class: "line" }, txt(orderBy, "property", (v) => { orderBy = v; drawOut(); }), segmented([["asc", "Ascending"], ["desc", "Descending"]], orderDir, (v) => { orderDir = v; drawOut(); }, "Order direction")),
     h("div", { class: "label", style: "margin-top:8px" }, "$top"),
     h("div", { class: "line" }, txt(top, "e.g. 50", (v) => { top = v; drawOut(); }, "mono val grow", { type: "number", min: "1" })),
     h("div", { class: "line", style: "margin-top:8px" }, toggleChip("Include $count=true", count, (v) => { count = v; drawOut(); })));

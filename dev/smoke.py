@@ -223,9 +223,9 @@ async def main():
         # Graph query: Show as switch
         await tool(pg, "Graph query"); await pg.wait_for_timeout(150)
         await pg.locator("main .segmented button", has_text="Encoded").click(); await pg.wait_for_timeout(120)
-        check(await pg.locator("main .segmented button.on").inner_text() == "Encoded" and "Encoded:" in await pg.locator("main .muted").last.inner_text(), "Graph query: Show as switch selects Encoded and the note follows")
+        check(await pg.locator("main .segmented[aria-label='Show URL as'] button.on").inner_text() == "Encoded" and "Encoded:" in await pg.locator("main .muted").last.inner_text(), "Graph query: Show as switch selects Encoded and the note follows")
         await pg.locator("main .segmented button", has_text="Readable").click(); await pg.wait_for_timeout(120)
-        check(await pg.locator("main .segmented button.on").inner_text() == "Readable", "Graph query: switch back to Readable")
+        check(await pg.locator("main .segmented[aria-label='Show URL as'] button.on").inner_text() == "Readable", "Graph query: switch back to Readable")
         # CSV import from a file
         await tool(pg, "User import CSV", "Saviynt"); await pg.wait_for_timeout(150)
         box = pg.locator("main input[placeholder^='Add a column']")
@@ -1027,6 +1027,16 @@ async def main():
         _hs = await pg.evaluate("()=>{const bar=[...document.querySelectorAll('main .head')].find(h=>h.querySelector('.label')&&h.querySelector('.label').textContent==='Output');return [...bar.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().height>0).map(b=>Math.round(b.getBoundingClientRect().height))}")
         check(len(_hs) >= 5 and len(set(_hs)) == 1, f"Lists: every button in the Output bar is the same height ({_hs})")
         check(await pg.locator('main .segmented[aria-label="Format"]').count() == 1, "Lists: Format is a toggle")
+        # beta 5: pick-one groups are toggles, not pills
+        for _t, _labs in [("decoders-base64-url", ["Kind", "Direction"]), ("tools-json", ["Mode"]), ("microsoft-graph-query-builder", ["API version", "Order direction"])]:
+            await pg.goto(f"chrome-extension://{eid}/panel.html#{_t}"); await pg.wait_for_timeout(450)
+            for _l in _labs:
+                check(await pg.locator(f'main .segmented[aria-label="{_l}"]').count() == 1, f"Toggle: {_t} has a {_l} toggle")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(400)
+        await pg.locator("main textarea").first.fill("a\nb"); await pg.locator("main textarea").nth(1).fill("b\nc"); await pg.wait_for_timeout(200)
+        await pg.locator('main select[aria-label="Show"]').select_option("compare"); await pg.wait_for_timeout(200)
+        check(await pg.locator('main .segmented[aria-label="Show the result for"] button').count() == 5, "Lists: the compare results are a five-way toggle")
+        await pg.locator('main select[aria-label="Show"]').select_option("A"); await pg.locator("main textarea").first.fill(""); await pg.locator("main textarea").nth(1).fill(""); await pg.wait_for_timeout(150)
         # 2.0 alpha 7: density
         _bh = "()=>parseFloat(getComputedStyle(document.querySelector('main button.btn')).height)"
         _h0 = await pg.evaluate(_bh)

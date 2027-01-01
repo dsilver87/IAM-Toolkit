@@ -1,5 +1,5 @@
 import { createStatus, copyButton } from "./status.js";
-import { chip as toggleChip } from "./chips.js";
+import { chip as toggleChip, segmented } from "./chips.js";
 import { chip } from "./chips.js";
 import { moreMenu } from "./moremenu.js";
 import { receive } from "./handoff.js";
@@ -72,11 +72,11 @@ export function createListsView() {
       snapshot(); if (which === "A") { taA.value = outPlain; a = outPlain; } else { taB.value = outPlain; b = outPlain; }
       status.show(`✓ Output put in List ${which}`, { ttl: 3000 }); update(); drawTools();
     } }, `Use as List ${which}`);
-    const fmtSeg = h("div", { class: "segmented", role: "group", "aria-label": "Format" }, [["plain", "Plain list"], ["sql", "SQL list"]].map(([id, label]) => h("button", { type: "button", class: fmt === id ? "on" : "", "aria-pressed": String(fmt === id), onclick: () => { if (fmt !== id) { fmt = id; drawOutCtl(); } } }, label)));
+    const fmtSeg = segmented([["plain", "Plain list"], ["sql", "SQL list"]], fmt, (id) => { fmt = id; drawOutCtl(); }, "Format");
     put(outEl,
       outputBar({ label: "Output", note: outNote, lead: [useAs("A"), useAs("B")], get: () => outText, filename: "list-output.txt", self: "tools-lists", status, what: "the output", copyTitle: "Copy the output" }),
       h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Show"), showSel),
-      ...(view === "compare" ? [h("div", { class: "seg", style: "margin:6px 0 0;flex-wrap:wrap" }, KINDS.map(([id, label]) => h("button", { class: "pill" + (show === id ? " on" : ""), onclick: () => { show = id; drawOutCtl(); } }, `${label} (${r[id].length})`)))] : []),
+      ...(view === "compare" ? [h("div", { class: "line", style: "margin-top:6px" }, segmented(KINDS.map(([id, label]) => [id, `${label} (${r[id].length})`]), show, (id) => { show = id; drawOutCtl(); }, "Show the result for"))] : []),
       h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Format"), fmtSeg),
       ...(fmt === "sql" ? [h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
         chip("Quote values", sq.quote, (v) => { sq.quote = v; drawOut(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawOut(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawOut(); }),
@@ -258,8 +258,8 @@ export function createEncodeView() {
   }
   function drawOpts() {
     put(optsEl, 
-      h("div", { class: "seg", style: "margin:0 0 8px" }, [["base64", "Base64"], ["url", "URL"]].map(([id, l]) => h("button", { class: "pill" + (kind === id ? " on" : ""), onclick: () => { kind = id; drawOpts(); drawOut(); } }, l)),
-        h("span", { class: "spacer", style: "flex:1" }), [["encode", "Encode"], ["decode", "Decode"]].map(([id, l]) => h("button", { class: "pill" + (dir === id ? " on" : ""), onclick: () => { dir = id; drawOpts(); drawOut(); } }, l))),
+      h("div", { class: "line", style: "margin:0 0 8px" }, segmented([["base64", "Base64"], ["url", "URL"]], kind, (id) => { kind = id; drawOpts(); drawOut(); }, "Kind"),
+        h("span", { class: "spacer", style: "flex:1" }), segmented([["encode", "Encode"], ["decode", "Decode"]], dir, (id) => { dir = id; drawOpts(); drawOut(); }, "Direction")),
       h("div", { class: "label" }, "Input"), ta,
       exampleChips(kind === "base64"
         ? [["Text → Base64", () => { dir = "encode"; return "IAM Toolkit: test@example.com"; }], ["Base64 → text", () => { dir = "decode"; return "SUFNIFRvb2xraXQ6IHRlc3RAZXhhbXBsZS5jb20="; }]]
@@ -366,7 +366,7 @@ export function createJsonView() {
   inEl.append(
     h("div", { class: "label" }, "Input"), ta,
     h("div", { class: "line", style: "margin-top:8px" },
-      ...[["format", "Format"], ["minify", "Minify"]].map(([id, l]) => h("button", { class: "pill mode" + (mode === id ? " on" : ""), onclick: (e) => { mode = id; inEl.querySelectorAll(".mode").forEach((x) => x.classList.toggle("on", x === e.target)); drawOut(); } }, l)),
+      segmented([["format", "Format"], ["minify", "Minify"]], mode, (id) => { mode = id; drawOut(); }, "Mode"),
       h("span", { class: "spacer" }), h("span", { class: "hint" }, "Indent"), sel([["2", "2 spaces"], ["4", "4 spaces"], ["tab", "Tab"]], indent, (v) => { indent = v; drawOut(); })),
     checks(check("Sort keys A→Z", sortKeys, (v) => { sortKeys = v; drawOut(); })));
   root.append(inEl, outEl);
