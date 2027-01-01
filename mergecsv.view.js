@@ -56,12 +56,31 @@ export function createMergeCsvView() {
       total += d.text.length; fresh.push({ name: f.name, text: d.text, bom: d.bom, eol: d.eol, single: !/[,\t;]/.test(d.text.split(/\r?\n/, 1)[0]) });
     }
     if (!fresh.length) return;
-    undoSnap = files; files = [...files, ...fresh]; rebuild();
+    undoSnap = files; files = [...files, ...fresh]; await rebuild();
     status.show(`Added ${plural(fresh.length, "file")}: ${plural(merged.rows.length, "row")} in total`, { undo, ttl: 8000 });
   }
-  function rebuild() {
+  // Big inputs are stacked in a worker so the page stays responsive; small ones are done here, as before.
+  let worker = null, seq = 0;
+  const BIG = 2e6;
+  function mergeAsync(list) {
+    if (list.reduce((n, f) => n + f.text.length, 0) < BIG) return Promise.resolve(mergeParts(list));
+    try { worker ||= new Worker(new URL("./csvworker.js", import.meta.url), { type: "module" }); } catch { return Promise.resolve(mergeParts(list)); }
+    return new Promise((res) => {
+      const id = ++seq, w = worker, fallback = () => { w.removeEventListener("message", on); w.removeEventListener("error", bad); if (worker === w) worker = null; res(mergeParts(list)); };
+      const on = (e) => { if (e.data.id !== id) return; w.removeEventListener("message", on); w.removeEventListener("error", bad); e.data.ok ? res(e.data.merged) : fallback(); };
+      const bad = () => fallback();
+      w.addEventListener("message", on); w.addEventListener("error", bad);
+      w.postMessage({ id, files: list.map(({ name, text, bom, eol }) => ({ name, text, bom, eol })) });
+    });
+  }
+  let rebuildSeq = 0;
+  async function rebuild() {
     files = [...files].sort((a, b) => naturalCompare(a.name, b.name));
-    merged = mergeParts(files);
+    const mine = ++rebuildSeq, big = files.reduce((n, f) => n + f.text.length, 0) >= BIG;
+    if (big) status.show(`Reading ${plural(files.length, "file")}…`, { kind: "neu" });
+    const m = await mergeAsync(files);
+    if (mine !== rebuildSeq) return;   // a newer change replaced this one
+    merged = m;
     const n = merged.columns.length; cols = cols.filter((k) => k < n); if (dedupe.col >= n) dedupe.col = -1; if (copyCol >= n) copyCol = 0; filters = filters.filter((f) => f.col < n);
     if (!cols.length && n) cols = guessColumns(merged.columns).slice(0, 3);
     sel = null; page = 0; refresh();

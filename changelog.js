@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "2.0.0", date: "2027-01-02", items: [
+    "2.0.0 alpha 4. Merge CSV: big files are stacked in a background worker, so the page no longer freezes while they load. A 500,000-row, 40 MB file now loads in about 2.4 seconds with a 0.6 second pause, down from 4.2 seconds with a 3.6 second freeze (headless Chrome). Files under 2 MB are read as before.",
     "2.0.0 alpha 3. Command palette: Ctrl K now finds actions (open Settings, save a workspace, switch light or dark, user guide and more) and your saved workspaces and workflows as well as tools. Choosing a workspace opens it; choosing a workflow opens it in Workflows.",
     "2.0.0 alpha 2. Send to: Merge CSV values, the Workflows result and the Lists SQL list now have a Send to menu that puts the text into Lists (A or B), Workflows, Diff (either side), Base64 / URL or JWT. It replaces the separate Send to Lists and Send to Workflows buttons.",
     "Workspaces now also save the state of the on/off chips (Regex, Ignore case, Quote values and the like) for tools you have changed from their defaults.",

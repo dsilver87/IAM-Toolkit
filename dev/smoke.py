@@ -916,6 +916,14 @@ async def main():
         ptxt = (await pg.locator("#jumpList").inner_text()).lower()
         check("save a workspace" in ptxt and "smoke" in ptxt, "Palette: actions and saved workspaces are searchable")
         await pg.locator("#jumpIn").fill("csv column"); await pg.wait_for_timeout(300); await pg.keyboard.press("ArrowDown"); await pg.keyboard.press("Escape")
+        # 2.0 alpha 4: big Merge CSV files are stacked in a worker
+        with open("/tmp/smoke_big.csv", "w") as bf:
+            bf.write("Endpoint Name,Task Type,Status,Id\r\n")
+            for i in range(60000): bf.write(f"AD Prod,Create Account,Failed,{i}\r\n")
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-merge-csv"); await pg.wait_for_timeout(500)
+        await pg.locator("#acts button", has_text="Clear all").click(); await pg.wait_for_timeout(200)
+        await pg.locator("#acts input[type=file]").first.set_input_files("/tmp/smoke_big.csv"); await pg.wait_for_timeout(2500)
+        check("60,000 rows" in await pg.locator("main").inner_text() and "Added 1 file" in await pg.locator("#acts").inner_text(), "Merge CSV: a 60,000-row file (worker path) loads and counts")
         await ctx.close()
     shutil.rmtree(prof, ignore_errors=True)
     sys.exit(1 if fails else 0)

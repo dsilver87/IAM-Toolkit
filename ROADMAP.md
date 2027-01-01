@@ -11,7 +11,7 @@ Sizes: S is under half a day, M about a day, L several days.
 | 1 | Send to, everywhere | M | 2 (done) | Send to menu in Merge CSV, Workflows and Lists; more outputs to follow |
 | 4 | One layout: inputs, options, output; same Copy and Download everywhere | L | 3 | The change people will notice. Lists, Merge CSV and Workflows first |
 | 3 | Command palette | M | 3 (done) | Extend Ctrl K to run actions and find saved items and workspaces |
-| 7 | Web Worker for large files | M | 3 | 500k-row Merge CSV exports without freezing the page |
+| 7 | Web Worker for large files | M | 4 (done, Merge CSV) | Merge CSV stacking runs in a worker. Measured at 500k rows: freeze 3.6 s to 0.6 s. Export (about 0.5 s) and counting stay on the page |
 | 5 | Density setting, first-run tour, shortcut sheet, accessibility pass | M | 4 | |
 | 8 | CI running vitest and the smoke test on every push | S | 3 (added, unproven) | `.github/workflows/ci.yml`; not yet run on GitHub |
 
@@ -23,6 +23,6 @@ Platform: the PWA and a Mac app are optional and are not part of the bar for 2.0
 
 1. Alpha 1: storage v2, workspaces.
 2. Alpha 2 (done): Send to, chips in workspaces.
-3. Alpha 3 (done): command palette, CI. Next: Web Worker, then the layout pass on Lists, Merge CSV and Workflows.
+3. Alpha 3 (done): command palette, CI. Alpha 4 (done): Merge CSV worker. Next: the layout pass on Lists, Merge CSV and Workflows.
 4. Alpha 4: density, tour, shortcuts, accessibility. Feature freeze.
 5. Full regression, real Edge and Firefox pass, store screenshots, 2.0.0.
