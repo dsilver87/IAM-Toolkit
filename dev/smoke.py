@@ -946,6 +946,14 @@ async def main():
         bar = pg.locator("main .panel", has=pg.locator(".label", has_text="Output")).locator(".head > button, .head > .mwrap > button")
         names = [t.strip() for t in await bar.all_inner_texts()]
         check(names[-3:] == ["Send to ▾", "Download", "Copy"], f"Layout: the Output bar ends Send to, Download, Copy ({names})")
+        # 2.0 alpha 7: density
+        _bh = "()=>parseFloat(getComputedStyle(document.querySelector('main button.btn')).height)"
+        _h0 = await pg.evaluate(_bh)
+        await pg.locator("#cog").click(); await pg.locator("#mSettings").click(); await pg.wait_for_timeout(300)
+        await pg.locator("#setDensity").select_option("compact"); await pg.locator("#settings [data-save]").click(); await pg.wait_for_timeout(300)
+        await pg.reload(); await pg.wait_for_timeout(500)
+        check(await pg.evaluate("document.documentElement.dataset.density") == "compact" and await pg.evaluate(_bh) < _h0, "Density: Compact is saved and makes buttons smaller after a reload")
+        await pg.evaluate("localStorage.removeItem('density')")
         await ctx.close()
     shutil.rmtree(prof, ignore_errors=True)
     sys.exit(1 if fails else 0)

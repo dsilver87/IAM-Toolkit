@@ -767,3 +767,7 @@ dialog.wsdlg{width:min(560px,94vw);max-width:none;max-height:90vh;overflow:auto;
 .fdet>summary{cursor:pointer;list-style:none;margin:0}.fdet>summary::-webkit-details-marker{display:none}
 .fdet>summary::before{content:"▸";display:inline-block;width:14px;color:var(--muted)}.fdet[open]>summary::before{content:"▾"}
 .fdet[open]>summary{margin-bottom:6px}
+
+/* 2.0 alpha 7: density. Compact shrinks the shared sizes; everything built on the tokens follows. */
+:root[data-density="compact"]{--btn-h:27px;--btn-h-sm:23px;--fs-ui:12px;--fs-sm:11px;--fs-base:12px}
+:root[data-density="compact"] .panel{padding-top:8px;padding-bottom:8px}

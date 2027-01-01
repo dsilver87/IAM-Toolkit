@@ -3,6 +3,7 @@
   var root = document.documentElement;
   function apply(v) { if (v === "light" || v === "dark") root.setAttribute("data-theme", v); else root.removeAttribute("data-theme"); }
   try { apply(localStorage.getItem("theme")); } catch (e) {}
+  try { if (localStorage.getItem("density") === "compact") root.setAttribute("data-density", "compact"); } catch (e) {}
 
   // Presets: [name, hex]. Cyan (null) is the original colour set in shared.css.
   var PRESETS = [["Cyan", null], ["Blue", "#3b82f6"], ["Violet", "#8b5cf6"], ["Pink", "#ec4899"], ["Red", "#ef4444"], ["Orange", "#f59e0b"], ["Green", "#22c55e"]];

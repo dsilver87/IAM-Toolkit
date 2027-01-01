@@ -22,6 +22,8 @@ const TEMPLATE = `
     <h4>Appearance</h4>
     <div class="srow2"><div class="st"><b>Theme</b><span class="sub">Follow the system, or pick light or dark.</span></div>
       <select id="setTheme" aria-label="Theme"><option value="system">System (default)</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+    <div class="srow2"><div class="st"><b>Density</b><span class="sub">Compact fits more on screen: smaller buttons, fields and text.</span></div>
+      <select id="setDensity" aria-label="Density"><option value="comfortable">Comfortable (default)</option><option value="compact">Compact</option></select></div>
     <div class="srow2 accrow"><div class="st"><b>Accent colour</b><span class="sub">Buttons, highlights, the logo and the toolbar icon.</span></div>
       <div class="swatches" data-swatches role="radiogroup" aria-label="Accent colour"></div></div>
     <details id="accPanel" class="accpanel">
@@ -135,6 +137,8 @@ export async function renderSettings(root, { onDone } = {}) {
   }
 
   $("#setTheme").value = localStorage.getItem("theme") || "system";
+  $("#setDensity").value = localStorage.getItem("density") === "compact" ? "compact" : "comfortable";
+  $("#setDensity").addEventListener("change", () => { const c = $("#setDensity").value === "compact"; if (c) document.documentElement.setAttribute("data-density", "compact"); else document.documentElement.removeAttribute("data-density"); });
   // Accent colour: pick a preset pair or your own colours. It previews at once; Save keeps it and Cancel puts the saved one back.
   // The section colour is used only for section headings; secPick null means the pairing that goes with the primary.
   const T = window.IAMTheme;
@@ -268,6 +272,7 @@ export async function renderSettings(root, { onDone } = {}) {
   $("[data-cancel]").addEventListener("click", () => { if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });
   $("[data-save]").addEventListener("click", async () => {
     const theme = $("#setTheme").value;
+    try { if ($("#setDensity").value === "compact") localStorage.setItem("density", "compact"); else localStorage.removeItem("density"); } catch {}
     if (T) { T.setAccent(accentPick, secPick); accentSaved = accentPick; secSaved = secPick; }
     if (T && pairsLoaded) { try { await chrome.storage.local.set({ accentPairs: savedPairs }); } catch {} }
     try { await chrome.storage.local.set({ showExamples: $("#setExamples").checked }); } catch {}
