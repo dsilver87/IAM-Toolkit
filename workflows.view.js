@@ -17,7 +17,7 @@ const sel = (opts, v, cb, label) => h("select", { "aria-label": label, onchange:
 
 export function createWorkflowsView() {
   const status = createStatus();
-  let input = "", steps = [], desc = "", flows = cleanWorkflows(STARTER_WORKFLOWS), pick = "", form = null, findSaved = cleanFindPresets(STARTER_PRESETS), headKey = "", edited = false, savedDirty = false;
+  let pending = null, input = "", steps = [], desc = "", flows = cleanWorkflows(STARTER_WORKFLOWS), pick = "", form = null, findSaved = cleanFindPresets(STARTER_PRESETS), headKey = "", edited = false, savedDirty = false;
   const root = h("div"), inputEl = h("div", { class: "panel" }), flowEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" });
   const stepsEl = h("div"), savedEl = h("div"), formEl = h("div"), addEl = h("div", { class: "line" });
   let cards = [];
@@ -54,7 +54,8 @@ export function createWorkflowsView() {
     if (w) { steps = clone(w.steps); desc = w.description || ""; edited = true; }
     drawSaved(); drawSteps();
   }
-  const dirty = () => { const cur = flows.find((w) => w.name === pick); if (!cur) return false; const now = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; return JSON.stringify(now?.steps) !== JSON.stringify(cur.steps) || (now?.description || "") !== (cur.description || ""); };
+  const dirty = () => { const cur = flows.find((w) => w.name === pick); if (!cur) return false; const now = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; const nocol = (l) => JSON.stringify((l || []).map((x) => (x.type === "column" ? { ...x, col: "" } : x)));   // choosing a column for your data is not an edit
+    return nocol(now?.steps) !== nocol(cur.steps) || (now?.description || "") !== (cur.description || ""); };
   const descIn = h("textarea", { rows: 2, class: "grow wfdesc", maxlength: MAX_DESCRIPTION, placeholder: "What this workflow is for (optional)", "aria-label": "Description", oninput: (e) => { desc = e.target.value; edited = true; drawSavedSoft(); } });
   // The less used actions (rename, delete, import, export) live in a "⋯" menu.
   function moreMenu(items) {
@@ -74,7 +75,8 @@ export function createWorkflowsView() {
   function drawSaved() {
     if (document.activeElement !== descIn) descIn.value = desc;
     const cur = flows.find((w) => w.name === pick), can = !!cleanWorkflows([{ name: "x", steps }]).length;
-    const pickSel = h("select", { "aria-label": "Saved workflow", onchange: (e) => choose(e.target.value) },
+    const unsaved = () => dirty() || (!cur && edited && steps.length > 0);
+    const pickSel = h("select", { "aria-label": "Saved workflow", onchange: (e) => { const v = e.target.value; if (v !== pick && unsaved()) { pending = v; drawSaved(); } else choose(v); } },
       [h("option", { value: "" }, flows.length ? "Choose a workflow…" : "None saved yet"), ...flows.map((w) => { const o = h("option", { value: w.name, title: w.description || null }, w.name); if (w.name === pick) o.selected = true; return o; })]);
     const changed = dirty(); savedDirty = changed;
     put(savedEl, h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Workflow"), pickSel,
@@ -82,12 +84,16 @@ export function createWorkflowsView() {
       cur ? h("button", { class: "btn" + (changed ? " pri" : ""), disabled: !can || !changed, title: "Overwrite this saved workflow with the steps below", onclick: async () => { const i = flows.indexOf(cur); flows[i] = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; await store(); drawSaved(); status.show(`✓ Updated "${cur.name}"`, { ttl: 3000 }); } }, "Update") : null,
       moreMenu([
         ["Rename…", !cur, () => { form = { mode: "rename", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); }],
-        ["Delete", !cur, async () => { flows = flows.filter((w) => w !== cur); pick = ""; form = null; await store(); drawSaved(); status.show(`Deleted "${cur.name}"`, { ttl: 3000 }); }],
+        ["Delete", !cur, async () => { flows = flows.filter((w) => w !== cur); pick = ""; form = null; edited = false; await store(); drawSaved(); status.show(`Deleted "${cur.name}"`, { ttl: 3000 }); }],
         null,
         ["Import from file…", false, () => importInput.click()],
         ["Export this workflow", !cur, () => exportFile([cur], cur && cur.name)],
         ["Export all workflows", !flows.length, () => exportFile(flows, "all")]]),
       changed ? h("span", { class: "hint" }, "Changed since saved") : null),
+      pending !== null ? h("div", { class: "line wfwarn", role: "alert" }, h("span", {}, cur ? `Unsaved changes to "${cur.name}".` : "Your steps aren't saved."),
+        cur && can ? h("button", { class: "btn pri", onclick: async () => { const i = flows.indexOf(cur); flows[i] = cleanWorkflows([{ name: cur.name, description: desc, steps }])[0]; await store(); const v = pending; pending = null; choose(v); } }, "Update and switch") : null,
+        h("button", { class: "btn", onclick: () => { const v = pending; pending = null; edited = false; choose(v); } }, "Discard"),
+        h("button", { class: "btn", onclick: () => { pending = null; drawSaved(); } }, "Cancel")) : null,
       h("div", { class: "line wfdl" }, h("span", { class: "hint ctll" }, "Description"), descIn), importInput);
     drawForm();
   }

@@ -721,3 +721,4 @@ button[hidden],.btn[hidden]{display:none!important}
 
 /* Step titles and option titles use the secondary (section) colour */
 .wfstep>.line>b,.optrows .ost b{color:var(--accent2-text)}
+.wfwarn{flex-wrap:wrap;border:1px solid var(--bd2);border-radius:8px;padding:6px 8px;background:var(--chip)}
