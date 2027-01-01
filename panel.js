@@ -11,6 +11,7 @@ import { createSaviyntCsvView } from "./csv.view.js";
 import { createGroupCsvView } from "./groupcsv.view.js";
 import { createMergeCsvView } from "./mergecsv.view.js";
 import { createAccountCsvView } from "./accountcsv.view.js";
+import { createWorkflowsView } from "./workflows.view.js";
 import { createListsView, createEncodeView, createDiffView, createJsonView } from "./tools.view.js";
 import { renderSettings } from "./settings.js";
 import { createReferenceView } from "./reference.view.js";
@@ -164,6 +165,7 @@ const I = {   // 24x24 outline icons, drawn inline (the extension can't load an 
   group: "M7 9a2.5 2.5 0 105 0 2.5 2.5 0 00-5 0 M3 19a5.5 5.5 0 0111 0 M15 6.5a2.5 2.5 0 010 5 M17 14a5 5 0 014 5", hash: "M5 9h14 M5 15h14 M10 4L8 20 M16 4l-2 16",
   id: "M4 6h16v12H4z M8 11a1.5 1.5 0 103 0 1.5 1.5 0 00-3 0 M7 15a3 3 0 015 0 M14 10h4 M14 14h3", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
   key: "M5 17a3 3 0 106 0 3 3 0 10-6 0 M10 14l10-10 M17 7l3 3 M14 10l2 2", code: "M9 7l-5 5 5 5 M15 7l5 5-5 5", cal: "M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4",
+  flow: "M4 4h6v6H4z M14 14h6v6h-6z M10 7h4a2 2 0 012 2v5",
   clock: "M12 3a9 9 0 100 18 9 9 0 000-18z M12 7v5l3 2", list: "M9 7h11 M9 12h11 M9 17h11 M4.5 7h.01 M4.5 12h.01 M4.5 17h.01", diff: "M6 8h8 M10 4v8 M6 18h8",
   db: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
   json: "M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 3 1 1 2 2 2 3v2c0 2 1 3 3 3 M16 4c2 0 3 1 3 3v2c0 1 1 2 2 3-1 1-2 2-2 3v2c0 2-1 3-3 3", lock: "M6 11h12v9H6z M8 11V8a4 4 0 018 0v3",
@@ -193,6 +195,7 @@ const SECTIONS = [
   ["Tools", [
     ["Merge CSV", "stack", "Stack the parts of a Saviynt export into one file, count rows by endpoint and task type, and export the rows behind a count", createMergeCsvView, true],
     ["Lists", "list", "Clean up, compare and combine lists, and format values as a SQL IN list", createListsView],
+    ["Workflows", "flow", "Run pasted text through a saved chain of steps, for example a CSV column to a SQL IN list", createWorkflowsView],
     ["Diff", "diff", "Compare two versions of some text", createDiffView],
     ["JSON", "json", "Format, minify and validate JSON", createJsonView],
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],

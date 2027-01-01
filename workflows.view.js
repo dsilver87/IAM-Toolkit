@@ -1,0 +1,171 @@
+// Workflows: pick a saved pipeline (or build one), paste the input, and read the result.
+// The steps come from lib/workflows.js, which uses the same functions as the Lists and Merge CSV tools.
+import { h } from "./builder.js";
+import { chip } from "./chips.js";
+import { createStatus, copyButton } from "./status.js";
+import { send, receive } from "./handoff.js";
+import { parseCsv } from "./lib/csv.js";
+import { decodeBytes } from "./lib/csvmerge.js";
+import { cleanFindPresets, STARTER_PRESETS } from "./lib/findreplace.js";
+import { STEP_TYPES, STEP_ORDER, SORTS, CASES, COMPARES, SEPARATORS, CHUNKS, MAX_STEPS, MAX_WORKFLOWS, STARTER_WORKFLOWS, cleanWorkflows, cleanWorkflowName, cleanStep, runWorkflow, csvHeaders, plural } from "./lib/workflows.js";
+
+const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
+const clip = (t, n = 40) => (String(t).length > n ? String(t).slice(0, n) + "…" : String(t));
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const sel = (opts, v, cb, label) => h("select", { "aria-label": label, onchange: (e) => cb(e.target.value) },
+  opts.map((o) => { const [val, l] = Array.isArray(o) ? o : [o, o]; const el = h("option", { value: val }, l); if (String(val) === String(v)) el.selected = true; return el; }));
+
+export function createWorkflowsView() {
+  const status = createStatus();
+  let input = "", steps = [], flows = cleanWorkflows(STARTER_WORKFLOWS), pick = "", form = null, findSaved = cleanFindPresets(STARTER_PRESETS), headKey = "", edited = false, savedDirty = false;
+  const root = h("div"), inputEl = h("div", { class: "panel" }), flowEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" });
+  const stepsEl = h("div"), savedEl = h("div"), formEl = h("div"), addEl = h("div", { class: "line" });
+  let cards = [];
+
+  // ---- storage ----
+  const load = () => { try { chrome.storage.local.get(["workflows", "findPresets"]).then((r) => {
+    if (r.workflows !== undefined) flows = cleanWorkflows(r.workflows);
+    if (r.findPresets !== undefined) findSaved = cleanFindPresets(r.findPresets);
+    if (!edited) { steps = []; pick = ""; if (flows.length) { choose(flows[0].name); return; } }
+    drawSaved(); drawSteps();
+  }).catch(() => {}); } catch {} };
+  const store = async () => { try { await chrome.storage.local.set({ workflows: flows }); } catch {} };
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area !== "local") return; if (ch.workflows) { flows = cleanWorkflows(ch.workflows.newValue); if (!flows.some((w) => w.name === pick)) pick = ""; drawSaved(); } if (ch.findPresets) { findSaved = cleanFindPresets(ch.findPresets.newValue); drawSteps(); } }); } catch {}
+
+  // ---- input ----
+  const ta = h("textarea", { rows: 7, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "Paste a CSV with a header row (for example the user column of a task export), or a list with one item per line", oninput: (e) => { input = e.target.value; inputChanged(); } });
+  const inInfo = h("div", { class: "hint", style: "margin-top:4px" });
+  const fileInput = h("input", { type: "file", accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return; input = decodeBytes(await f.arrayBuffer()).text.replace(/^\uFEFF/, ""); ta.value = input; inputChanged(); status.show(`✓ Opened ${f.name}`, { ttl: 2500 }); } });
+  put(inputEl, h("div", { class: "head" }, h("span", { class: "label" }, "Input"), h("span", { class: "spacer" }), h("button", { class: "btn", onclick: () => fileInput.click() }, "Open CSV file…"), fileInput), ta, inInfo);
+  function inputChanged() {
+    const key = csvHeaders(input).join("\u0000");
+    if (key !== headKey) { headKey = key; drawSteps(); } else recompute();
+    const rows = input.trim() ? parseCsv(input) : [], hd = rows[0] || [];
+    inInfo.textContent = !input.trim() ? "" : hd.length > 1 ? `${plural(rows.length - 1, "data row")}, ${plural(hd.length, "column")}` : plural(rows.length, "line");
+  }
+
+  // ---- saved workflows ----
+  function choose(name) {
+    const w = flows.find((x) => x.name === name); pick = w ? w.name : ""; form = null;
+    if (w) { steps = clone(w.steps); edited = true; }
+    drawSaved(); drawSteps();
+  }
+  const dirty = () => { const cur = flows.find((w) => w.name === pick); return !!cur && JSON.stringify(cleanWorkflows([{ name: cur.name, steps }])[0]?.steps) !== JSON.stringify(cur.steps); };
+  function drawSaved() {
+    const cur = flows.find((w) => w.name === pick), can = !!cleanWorkflows([{ name: "x", steps }]).length;
+    const pickSel = h("select", { "aria-label": "Saved workflow", onchange: (e) => choose(e.target.value) },
+      [h("option", { value: "" }, flows.length ? "Choose a workflow…" : "None saved yet"), ...flows.map((w) => { const o = h("option", { value: w.name }, w.name); if (w.name === pick) o.selected = true; return o; })]);
+    const changed = dirty(); savedDirty = changed;
+    put(savedEl, h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Workflow"), pickSel,
+      h("button", { class: "btn", disabled: !can, onclick: () => { form = { mode: "save", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); } }, "Save as…"),
+      cur ? h("button", { class: "btn" + (changed ? " pri" : ""), disabled: !can || !changed, title: "Overwrite this saved workflow with the steps below", onclick: async () => { const i = flows.indexOf(cur); flows[i] = cleanWorkflows([{ name: cur.name, steps }])[0]; await store(); drawSaved(); status.show(`✓ Updated "${cur.name}"`, { ttl: 3000 }); } }, "Update") : null,
+      cur ? h("button", { class: "btn", onclick: () => { form = { mode: "rename", replace: false }; drawForm(); formEl.querySelector("input")?.focus(); } }, "Rename") : null,
+      cur ? h("button", { class: "btn", onclick: async () => { flows = flows.filter((w) => w !== cur); pick = ""; form = null; await store(); drawSaved(); status.show(`Deleted "${cur.name}"`, { ttl: 3000 }); } }, "Delete") : null,
+      changed ? h("span", { class: "hint" }, "Changed since saved") : null));
+    drawForm();
+  }
+  function drawForm() {
+    if (!form) { put(formEl); return; }
+    const cur = flows.find((w) => w.name === pick), rename = form.mode === "rename";
+    const name = h("input", { type: "text", maxlength: 40, "aria-label": "Name", placeholder: "Name, e.g. Task users → SQL", value: rename && cur ? cur.name : "", style: "min-width:240px" });
+    const note = h("span", { class: "hint" }), go = h("button", { class: "btn pri" }, rename ? "Rename" : "Save");
+    const done = async () => {
+      const nm = cleanWorkflowName(name.value); if (!nm) { note.textContent = "Give it a name."; return; }
+      const clash = flows.find((w) => w.name.toLowerCase() === nm.toLowerCase() && w !== (rename ? cur : null));
+      if (clash && !form.replace) { form.replace = true; go.textContent = `Replace "${clash.name}"`; note.textContent = "That name is already used."; return; }
+      if (!clash && !rename && flows.length >= MAX_WORKFLOWS) { note.textContent = `You can keep up to ${MAX_WORKFLOWS}. Delete one first.`; return; }
+      flows = flows.filter((w) => w !== clash);
+      if (rename) flows[flows.indexOf(cur)] = { ...cur, name: nm }; else flows.push(cleanWorkflows([{ name: nm, steps }])[0]);
+      pick = nm; form = null; await store(); drawSaved(); status.show(`✓ Saved "${nm}"`, { ttl: 3000 });
+    };
+    go.onclick = done; name.onkeydown = (e) => { if (e.key === "Enter") done(); else if (e.key === "Escape") { form = null; drawForm(); } };
+    name.oninput = () => { if (form.replace) { form.replace = false; go.textContent = rename ? "Rename" : "Save"; note.textContent = ""; } };
+    put(formEl, h("div", { class: "line" }, name, go, h("button", { class: "btn", onclick: () => { form = null; drawForm(); } }, "Cancel"), note));
+  }
+
+  // ---- steps ----
+  const touch = () => { edited = true; recompute(); drawSavedSoft(); };
+  const drawSavedSoft = () => { const was = dirty(); if (was !== savedDirty) { savedDirty = was; drawSaved(); } };
+  function addStep(type) {
+    if (steps.length >= MAX_STEPS) { status.show(`A workflow can have up to ${MAX_STEPS} steps.`, { kind: "bad", ttl: 3500 }); return; }
+    if (steps.some((s) => s.type === type) && (type === "column" || type === "sql")) { status.show(`There is already a ${STEP_TYPES[type].title} step.`, { kind: "bad", ttl: 3500 }); return; }
+    const s = STEP_TYPES[type].make();
+    if (type === "column") steps.unshift(s);
+    else if (type !== "sql" && steps.length && steps[steps.length - 1].type === "sql") steps.splice(steps.length - 1, 0, s);
+    else steps.push(s);
+    edited = true; drawSteps(); drawSavedSoft();
+  }
+  const move = (i, d) => { const j = i + d; if (j < 0 || j >= steps.length) return; [steps[i], steps[j]] = [steps[j], steps[i]]; edited = true; drawSteps(); drawSavedSoft(); };
+  const removeAt = (i) => { steps.splice(i, 1); edited = true; drawSteps(); drawSavedSoft(); };
+  const text = (value, ph, label, cb, cls = "grow mono") => h("input", { type: "text", class: cls, value, placeholder: ph, "aria-label": label, spellcheck: "false", oninput: (e) => cb(e.target.value) });
+
+  function controls(s) {
+    switch (s.type) {
+      case "column": {
+        const hd = csvHeaders(input).filter(Boolean), has = hd.some((x) => x.toLowerCase() === s.col.toLowerCase());
+        const opts = [["", hd.length ? "Choose a column…" : "Paste a CSV first"], ...hd.map((x) => [x, x]), ...(s.col && !has ? [[s.col, `${s.col} (not in this CSV)`]] : [])];
+        return [h("div", { class: "line" }, h("span", { class: "hint" }, "Column"), sel(opts, s.col, (v) => { s.col = v; touch(); }, "Column"))];
+      }
+      case "split": return [h("div", { class: "line", style: "flex-wrap:wrap" }, ...SEPARATORS.map(([k, l]) => chip(l, s[k], (v) => { s[k] = v; touch(); })), h("span", { class: "hint" }, "Other"), text(s.other, "e.g. |", "Other separator", (v) => { s.other = v; touch(); }, "othersep"))];
+      case "replace": {
+        const f = text(s.find, "Find", "Find", (v) => { s.find = v; touch(); }), r = text(s.repl, "Replace with (empty removes the match)", "Replace with", (v) => { s.repl = v; touch(); });
+        const re = chip("Regex", s.regex, (v) => { s.regex = v; touch(); }, { title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }), ic = chip("Ignore case", s.ic, (v) => { s.ic = v; touch(); });
+        const use = h("select", { "aria-label": "Use a saved find and replace", onchange: (e) => { const p = findSaved.find((x) => x.name === e.target.value); e.target.value = ""; if (!p) return; Object.assign(s, { find: p.find, repl: p.repl, regex: p.regex, ic: p.ic }); f.value = p.find; r.value = p.repl; re.setOn(p.regex); ic.setOn(p.ic); touch(); } },
+          [h("option", { value: "" }, findSaved.length ? "Use a saved find and replace…" : "No saved find and replace"), ...findSaved.map((p) => h("option", { value: p.name }, p.name))]);
+        return [h("div", { class: "line" }, f, h("span", { class: "hint" }, "→"), r), h("div", { class: "line" }, re, ic, h("span", { class: "spacer" }), use)];
+      }
+      case "clean": return [h("div", { class: "line", style: "flex-wrap:wrap" }, chip("Trim spaces", s.trim, (v) => { s.trim = v; touch(); }), chip("Remove blank items", s.blanks, (v) => { s.blanks = v; touch(); }), chip("Remove duplicates", s.dedupe, (v) => { s.dedupe = v; touch(); }), chip("Ignore case", s.ic, (v) => { s.ic = v; touch(); }, { title: "For finding duplicates" }))];
+      case "sort": return [h("div", { class: "line" }, sel(SORTS, s.mode, (v) => { s.mode = v; touch(); }, "Sort order"))];
+      case "case": return [h("div", { class: "line" }, sel(CASES, s.mode, (v) => { s.mode = v; touch(); }, "Case"))];
+      case "compare": {
+        const box = h("textarea", { rows: 3, style: "width:100%;box-sizing:border-box", spellcheck: "false", placeholder: "Paste the list to compare with, one item per line", "aria-label": "List to compare with", oninput: (e) => { s.list = e.target.value; touch(); } }, s.list);
+        return [h("div", { class: "line" }, h("span", { class: "hint" }, "Keep"), sel(COMPARES, s.kind, (v) => { s.kind = v; touch(); }, "What to keep"), chip("Ignore case", s.ic, (v) => { s.ic = v; touch(); })), box];
+      }
+      case "sql": return [h("div", { class: "line", style: "flex-wrap:wrap" }, chip("Quote values", s.quote, (v) => { s.quote = v; touch(); }), chip("Brackets", s.brackets, (v) => { s.brackets = v; touch(); }), chip("One per line", s.multiline, (v) => { s.multiline = v; touch(); }), chip("Remove duplicates", s.dedupe, (v) => { s.dedupe = v; touch(); }),
+        h("span", { class: "hint", style: "margin-left:8px" }, "Split every"), sel(CHUNKS.map((n) => [n, n ? n.toLocaleString("en-AU") : "no split"]), s.chunk, (v) => { s.chunk = +v; touch(); }, "Split every"), h("span", { class: "hint" }, "values"))];
+    }
+    return [];
+  }
+  function drawSteps() {
+    cards = steps.map((s, i) => {
+      const info = h("div", { class: "hint wfinfo" }), err = h("div", { class: "chk bad", hidden: true });
+      const bar = (label, txt, fn, off) => h("button", { class: "btn wfbtn", type: "button", "aria-label": label, title: label, disabled: off, onclick: fn }, txt);
+      const el = h("div", { class: "wfstep" },
+        h("div", { class: "line", style: "margin-top:0" }, h("span", { class: "wfnum" }, String(i + 1)), h("b", {}, STEP_TYPES[s.type].title), h("span", { class: "spacer" }),
+          bar("Move up", "↑", () => move(i, -1), i === 0), bar("Move down", "↓", () => move(i, 1), i === steps.length - 1), bar("Remove this step", "✕", () => removeAt(i), false)),
+        ...controls(s), info, err);
+      return { el, info, err };
+    });
+    const opts = STEP_ORDER.filter((t) => !(["column", "sql"].includes(t) && steps.some((s) => s.type === t)));
+    const add = h("select", { "aria-label": "Add a step", onchange: (e) => { const t = e.target.value; e.target.value = ""; if (t) addStep(t); } },
+      [h("option", { value: "" }, steps.length ? "Add a step…" : "Add the first step…"), ...opts.map((t) => h("option", { value: t, title: STEP_TYPES[t].hint }, STEP_TYPES[t].title))]);
+    put(stepsEl, cards.length ? cards.map((c) => c.el) : h("div", { class: "hint", style: "margin-top:8px" }, "No steps yet. Choose a saved workflow above or add a step."));
+    put(addEl, add, h("span", { class: "hint" }, steps.length >= MAX_STEPS ? `Up to ${MAX_STEPS} steps.` : ""));
+    recompute();
+  }
+
+  // ---- result ----
+  const out = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The result appears here" });
+  const resNote = h("span", { class: "hint" });
+  let current = { result: "", asSql: false };
+  const sendBtn = h("button", { class: "btn", title: "Put the result into List A in the Lists tool", onclick: () => { if (!current.result) return; send("lists-a", current.result); location.hash = "tools-lists"; } }, "Send to Lists");
+  put(resultEl, h("div", { class: "head" }, h("span", { class: "label" }, "Result"), resNote, h("span", { class: "spacer" }), sendBtn, copyButton(status, () => current.result, { title: "Copy the result", what: "the result" })), out);
+  function recompute() {
+    const r = runWorkflow(steps, input); current = r;
+    cards.forEach((c, i) => {
+      const st = r.stages[i];
+      c.err.hidden = !(st && st.error); c.err.textContent = st && st.error ? st.error : "";
+      c.info.textContent = !st || st.error ? "" : st.note ? st.note : `${plural(st.count, "value")}${st.sample ? (st.sample[0] != null ? `. Example: ${clip(st.sample[0])}  →  ${clip(st.sample[1]) || "(empty)"}` : `. First: ${clip(st.sample[1])}`) : ""}`;
+    });
+    out.value = r.result; out.rows = Math.min(12, Math.max(4, r.result.split("\n").length));
+    resNote.textContent = steps.length ? (r.asSql ? `${plural(r.count, "value")} in the SQL list` : plural(r.count, "item")) : "";
+    sendBtn.disabled = !r.result || r.asSql;
+  }
+
+  put(flowEl, h("div", { class: "head" }, h("span", { class: "label" }, "Workflow"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Steps run top to bottom")), savedEl, formEl, stepsEl, addEl);
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: () => { input = ""; ta.value = ""; inputChanged(); } }, "Clear input"), status.el);
+  root.append(inputEl, flowEl, resultEl, h("div", { class: "hint", style: "margin:4px 2px" }, "What you paste stays in this window and is never stored or sent anywhere. Only saved workflows (their steps and settings) are kept in this browser."));
+  drawSaved(); drawSteps(); choose(flows[0] ? flows[0].name : ""); load();
+  receive("workflows-input", (t) => { input = t; ta.value = t; inputChanged(); });
+  return root;
+}

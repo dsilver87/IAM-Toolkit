@@ -2,7 +2,7 @@
 import { syncOnce, SYNC_FILE, PREV_FILE } from "./lib/foldersync.js";
 
 export const supported = () => typeof window.showDirectoryPicker === "function";
-const KEYS = ["savedRules", "accentPairs", "mergeCombos", "findPresets", "refOrder"];
+const KEYS = ["savedRules", "accentPairs", "mergeCombos", "findPresets", "workflows", "refOrder"];
 let timer = null, busy = false, applying = false;
 
 const idb = () => new Promise((res, rej) => { const q = indexedDB.open("iam-toolkit-sync", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
@@ -29,14 +29,14 @@ async function allowed(h, ask) {
 async function getState() {
   const s = await chrome.storage.local.get(KEYS), T = window.IAMTheme, ls = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   const theme = ls("theme");
-  return { savedRules: s.savedRules || [], accentPairs: s.accentPairs || [], mergeCombos: s.mergeCombos || [], findPresets: s.findPresets || [], refOrder: s.refOrder || {},
+  return { savedRules: s.savedRules || [], accentPairs: s.accentPairs || [], mergeCombos: s.mergeCombos || [], findPresets: s.findPresets || [], workflows: s.workflows || [], refOrder: s.refOrder || {},
     theme: theme === "light" || theme === "dark" ? theme : null, accent: T ? T.stored() : null, accent2: T ? T.stored2() : null };
 }
 async function setState(st) {
   applying = true;
   try {
-    const had = (await chrome.storage.local.get("findPresets")).findPresets !== undefined;   // never touched = the starter presets are in use, so don't replace them with an empty list
-    await chrome.storage.local.set({ savedRules: st.savedRules, accentPairs: st.accentPairs, mergeCombos: st.mergeCombos, refOrder: st.refOrder, ...(had || st.findPresets.length ? { findPresets: st.findPresets } : {}) });
+    const had = (await chrome.storage.local.get("findPresets")).findPresets !== undefined, hadWf = (await chrome.storage.local.get("workflows")).workflows !== undefined;   // the same for workflows   // never touched = the starter presets are in use, so don't replace them with an empty list
+    await chrome.storage.local.set({ savedRules: st.savedRules, accentPairs: st.accentPairs, mergeCombos: st.mergeCombos, refOrder: st.refOrder, ...(had || st.findPresets.length ? { findPresets: st.findPresets } : {}), ...(hadWf || st.workflows.length ? { workflows: st.workflows } : {}) });
     const root = document.documentElement;
     if (st.theme) { localStorage.setItem("theme", st.theme); root.setAttribute("data-theme", st.theme); } else { localStorage.removeItem("theme"); root.removeAttribute("data-theme"); }
     const T = window.IAMTheme; if (T) T.setAccent(st.accent || null, st.accent2 || null);

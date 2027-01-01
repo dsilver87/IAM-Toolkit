@@ -704,3 +704,12 @@ button[hidden],.btn[hidden]{display:none!important}
 .chips .pill[disabled]{opacity:.6;cursor:default}
 .chips .othersep{width:64px;height:var(--btn-h-sm);padding:0 8px;font:var(--fs-sm) ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box}
 .optrows .ost{display:flex;flex-direction:column;gap:1px;flex:1 1 200px;min-width:0}.optrows .ost .sub{color:var(--muted);font-size:var(--fs-sm)}.srow2.wrap{row-gap:8px}
+
+.wfstep{border:1px solid var(--border);border-radius:8px;padding:8px 10px;margin-top:8px}
+.wfstep>.line{margin-top:6px}
+.wfnum{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--on-accent);font-size:11px;font-weight:600;margin-right:2px}
+.wfbtn{min-width:28px;padding:0 6px}
+.wfinfo{margin-top:6px}
+.wfstep .chk{margin-top:6px}
+.wfstep textarea{margin-top:6px}
+.othersep{width:64px;height:var(--btn-h-sm);padding:0 8px;font:var(--fs-sm) ui-monospace,Menlo,Consolas,monospace;box-sizing:border-box}
