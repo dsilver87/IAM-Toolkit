@@ -771,3 +771,11 @@ dialog.wsdlg{width:min(560px,94vw);max-width:none;max-height:90vh;overflow:auto;
 /* 2.0 alpha 7: density. Compact shrinks the shared sizes; everything built on the tokens follows. */
 :root[data-density="compact"]{--btn-h:27px;--btn-h-sm:23px;--fs-ui:12px;--fs-sm:11px;--fs-base:12px}
 :root[data-density="compact"] .panel{padding-top:8px;padding-bottom:8px}
+
+/* First-run tour */
+dialog.tourdlg{width:min(460px,94vw);max-width:none;box-sizing:border-box;padding:20px 22px;border-radius:10px}
+.tourh{margin:4px 0 8px;font-size:18px}
+.tourp{margin:0;line-height:1.5;color:var(--text)}
+.tourdots{display:flex;gap:6px;margin-top:14px}
+.tourdots span{width:7px;height:7px;border-radius:50%;background:var(--bd2)}
+.tourdots span.on{background:var(--accent)}

@@ -51,6 +51,7 @@ import {
 import { entraTips } from "./lib/entraTips.js";
 import { installA11y } from "./a11y.js";
 import { installShortcuts } from "./shortcuts.js";
+import { initTour } from "./tour.js";
 import { startAuto as startSyncFolder } from "./syncfolder.js";
 import {
   ENTRA_RULE_LIMIT, ENTRA_BUILDER_EXPR_LIMIT, ENTRA_ATTRIBUTES, DEVICE_ATTRIBUTES, DEVICE_VALUE_HINTS, entraAtomRe, ENTRA_OPERATORS, LIST_OPS,
@@ -249,7 +250,8 @@ document.getElementById("mWorkspaces").addEventListener("click", () => { closeMe
 function go(id) { if (location.hash === "#" + id) show(id); else location.hash = id; }
 window.addEventListener("hashchange", () => show(location.hash.slice(1)));
 // First load: a link wins, then the last tool used (older versions stored a tab name plus a sub-tab).
-migrateStorage(chrome.storage.local, TOOLS).catch(() => null).then(() => chrome.storage.local.get("lastTool")).then((r) => {
+migrateStorage(chrome.storage.local, TOOLS).catch(() => null).then(() => chrome.storage.local.get(["lastTool", "tourDone"])).then((r) => {
+  if (r.tourDone === undefined) { try { chrome.storage.local.set({ tourDone: true }); } catch {} if (r.lastTool === undefined) setTimeout(() => tour.open(), 300); }
   let id = location.hash.slice(1);
   if (!TOOLS.some((t) => t.id === id)) id = TOOLS.some((t) => t.id === r.lastTool) ? r.lastTool : TOOLS[0].id;
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
@@ -341,6 +343,7 @@ const ACTIONS = [
   ["Reference tables", "Endpoints, employee types and your own tables", () => go("reference")],
   ["User guide", "Opens in a new tab", () => chrome.tabs.create({ url: chrome.runtime.getURL("guide.html") })],
   ["What's new", "Opens in a new tab", () => chrome.tabs.create({ url: chrome.runtime.getURL("whatsnew.html") })],
+  ["Take the tour", "A short first-run walkthrough", () => tour.open()],
   ["Keyboard shortcuts", "", () => shortcuts.open()],
 ];
 async function loadExtra() {
@@ -374,4 +377,6 @@ document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e
 installA11y();
 startSyncFolder();
 const shortcuts = installShortcuts({ tools: TOOLS, current: () => nav.querySelector(".tool.on")?.dataset.id, go, openJump });
+const tour = initTour(document.getElementById("tour"), { done: () => { try { chrome.storage.local.set({ tourDone: true }); } catch {} } });
+document.getElementById("mTour").addEventListener("click", () => { closeMenu(); tour.open(); });
 document.getElementById("mKeys").addEventListener("click", () => { closeMenu(); shortcuts.open(); });

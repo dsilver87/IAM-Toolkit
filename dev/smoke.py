@@ -46,7 +46,17 @@ async def main():
         pg = await ctx.new_page(); await pg.set_viewport_size({"width": 900, "height": 1500})
         errs = []; pg.on("pageerror", lambda e: errs.append(str(e))); pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
         url = f"chrome-extension://{eid}/panel.html"
-        await pg.goto(url); await pg.wait_for_timeout(500)
+        await pg.goto(url); await pg.wait_for_timeout(800)
+        check(await pg.locator("#tour").evaluate("d=>d.open") and "Step 1 of 5" in await pg.locator("#tour").inner_text(), "Tour: a fresh install opens the first-run tour")
+        for _ in range(4): await pg.locator("#tour").get_by_role("button", name="Next").click()
+        check("Step 5 of 5" in await pg.locator("#tour").inner_text() and await pg.locator("#tour").get_by_role("button", name="Skip").count() == 0, "Tour: Next reaches the last step, which has no Skip")
+        await pg.locator("#tour").get_by_role("button", name="Done").click(); await pg.wait_for_timeout(200)
+        check(not await pg.locator("#tour").evaluate("d=>d.open"), "Tour: Done closes it")
+        await pg.reload(); await pg.wait_for_timeout(800)
+        check(not await pg.locator("#tour").evaluate("d=>d.open"), "Tour: it does not open again on the next visit")
+        await pg.locator("#cog").click(); await pg.locator("#mTour").click(); await pg.wait_for_timeout(200)
+        check(await pg.locator("#tour").evaluate("d=>d.open"), "Tour: the menu opens it again")
+        await pg.keyboard.press("Escape"); await pg.wait_for_timeout(150)
         # 1. tour: every tab and sub-tab, both themes
         views = 0
         for theme in ("dark", "light"):

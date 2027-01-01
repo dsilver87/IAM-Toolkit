@@ -12,7 +12,7 @@ Sizes: S is under half a day, M about a day, L several days.
 | 4 | One layout: inputs, options, output; same Copy and Download everywhere | L | 5 (Lists, Merge CSV, Workflows done; other tools to follow) | The change people will notice. Lists, Merge CSV and Workflows first |
 | 3 | Command palette | M | 3 (done) | Extend Ctrl K to run actions and find saved items and workspaces |
 | 7 | Web Worker for large files | M | 4 (done, Merge CSV) | Merge CSV stacking runs in a worker. Measured at 500k rows: freeze 3.6 s to 0.6 s. Export (about 0.5 s) and counting stay on the page |
-| 5 | Density setting, first-run tour, shortcut sheet, accessibility pass | M | 7 (density done) | First-run tour, shortcut sheet and accessibility pass to follow |
+| 5 | Density setting, first-run tour, shortcut sheet, accessibility pass | M | 8 (density, tour done) | Shortcut sheet and accessibility pass to follow |
 | 8 | CI running vitest and the smoke test on every push | S | 3 (added, unproven) | `.github/workflows/ci.yml`; not yet run on GitHub |
 
 Chips are restored by workspaces from alpha 2. Other controls that aren't text boxes or chips (for example Merge CSV's loaded files and filters) still need the tools to expose their own state.

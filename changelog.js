@@ -1,6 +1,7 @@
 // Newest first. Add an entry here for each release.
 export const CHANGELOG = [
   { version: "2.0.0", date: "2027-01-02", items: [
+    "2.0.0 alpha 8. A short first-run tour (five steps) opens once on a fresh install. Take the tour is in the bottom-left menu and the Ctrl K palette.",
     "2.0.0 alpha 7. Settings: a Density option (Comfortable or Compact). Compact makes buttons, fields and text smaller so more fits on screen. Cancel in Settings puts the saved density back.",
     "2.0.0 alpha 6. Lists: one Output panel. Edits always go to the Output and never change List A or B; From can be List A, List B or the Output so edits chain; Show switches between the edit result, Compare and either list; Format switches Plain list and SQL list; Use as List A or B carries the Output back. Replaces the SQL list and Result panels and the To menu.",
     "2.0.0 alpha 5. Layout pass: outputs now share one header with Send to, Download and Copy in that order (Copy is the filled button) in Lists (SQL list and Result), Workflows (Result) and Merge CSV (Count by, Matching rows, and the values bar). Lists now shows the lists first, then Edit, then the results, and Find and replace is collapsed until you open it or pick a saved one.",
