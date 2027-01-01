@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests
+        run: |
+          mkdir -p /tmp/vt/ext && cd /tmp/vt && npm init -y >/dev/null && npm i vitest@5 >/dev/null
+          cd "$GITHUB_WORKSPACE" && cp -r lib *.js *.css /tmp/vt/ext/
+          cd /tmp/vt && npx vitest run
+      - name: Changelog loads
+        run: node --input-type=module -e "import('./changelog.js').then(() => console.log('ok'))"
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright and Chromium
+        run: |
+          pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Smoke test
+        run: |
+          export CHROME_PATH="$(python -c 'from playwright.sync_api import sync_playwright as s; p = s().start(); print(p.chromium.executable_path); p.stop()')"
+          xvfb-run -a python dev/smoke.py

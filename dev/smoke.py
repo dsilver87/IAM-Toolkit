@@ -4,7 +4,7 @@ Usage: python3 dev/smoke.py [--shots DIR]   (needs: pip install playwright; a Ch
 import asyncio, json, re, os, shutil, sys, tempfile
 from playwright.async_api import async_playwright
 EXT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-CHROME = next((p for p in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser") if os.path.exists(p)), None)
+CHROME = os.environ.get("CHROME_PATH") or next((p for p in ("/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser") if os.path.exists(p)), None)
 SHOTS = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
 fails = []
 async def drag_manual(pg, src, dst_selector):
@@ -910,6 +910,12 @@ async def main():
         await pg.locator("#cog").click(); await pg.locator("#mWorkspaces").click(); await pg.wait_for_timeout(250)
         await pg.locator("#workspaces .wsrow", has_text="Chips").get_by_role("button", name="Open").click(); await pg.wait_for_timeout(400)
         check("on" in (await chipR.get_attribute("class") or "").split(), "Workspaces: Open turns the saved chip back on")
+        # 2.0 alpha 3: command palette
+        await pg.goto(f"chrome-extension://{eid}/panel.html#tools-lists"); await pg.wait_for_timeout(400)
+        await pg.keyboard.press("Control+k"); await pg.locator("#jumpIn").fill("workspace"); await pg.wait_for_timeout(500)
+        ptxt = (await pg.locator("#jumpList").inner_text()).lower()
+        check("save a workspace" in ptxt and "smoke" in ptxt, "Palette: actions and saved workspaces are searchable")
+        await pg.locator("#jumpIn").fill("csv column"); await pg.wait_for_timeout(300); await pg.keyboard.press("ArrowDown"); await pg.keyboard.press("Escape")
         await ctx.close()
     shutil.rmtree(prof, ignore_errors=True)
     sys.exit(1 if fails else 0)

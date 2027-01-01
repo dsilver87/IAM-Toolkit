@@ -96,5 +96,5 @@ export function initWorkspaces(dlg, api) {
     st.show(`Deleted "${w.name}"`, { kind: "neu", undo: async () => { list = prev; await save(); await draw(); } });
   }
   dlg.replaceChildren(h("h2", { class: "stitle" }, "Workspaces"), body);
-  return { open: async () => { st.clear(); renaming = null; await draw(); dlg.showModal(); } };
+  return { names: async () => { await load(); return list.map((w) => w.name); }, openNamed: async (nm) => { await load(); const w = list.find((x) => x.name === nm); if (w) await openWs(w); }, open: async () => { st.clear(); renaming = null; await draw(); dlg.showModal(); } };
 }

@@ -2,6 +2,7 @@ import { SAVIYNT_SNIPPETS, ENTRA_USER_SNIPPETS, ENTRA_DEVICE_SNIPPETS } from "./
 import { h, createBuilder } from "./builder.js";
 import { migrateStorage } from "./lib/schema.js";
 import { initWorkspaces } from "./workspaces.js";
+import { cleanWorkflows, STARTER_WORKFLOWS } from "./lib/workflows.js";
 import { setSendHook } from "./sendto.js";
 import { BUILD_DATE } from "./buildinfo.js";
 import { createGraphQueryView, createGraphBatchView } from "./graph.view.js";
@@ -330,15 +331,37 @@ document.getElementById("sver").textContent = chrome.runtime.getManifest().versi
   if (kbd) kbd.textContent = mac ? "⌘ K" : "Ctrl K"; if (btn) btn.title = "Find a tool (" + (mac ? "⌘K" : "Ctrl+K") + ")"; }
 const jump = document.getElementById("jump"), jumpIn = document.getElementById("jumpIn"), jumpList = document.getElementById("jumpList");
 let jumpSel = 0, jumpItems = [];
+// Command palette (Ctrl K): tools, actions, and your saved workspaces and workflows.
+let paletteExtra = [];
+const theme = () => { const r = document.documentElement, cur = r.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"), n = cur === "dark" ? "light" : "dark"; localStorage.setItem("theme", n); r.setAttribute("data-theme", n); };
+const ACTIONS = [
+  ["Open Settings", "Appearance, save and backup, sync folder", () => openSettings()],
+  ["Save a workspace", "Keep what is typed into the tools you have opened", () => workspaces.open()],
+  ["Switch between light and dark", "Theme", theme],
+  ["Reference tables", "Endpoints, employee types and your own tables", () => go("reference")],
+  ["User guide", "Opens in a new tab", () => chrome.tabs.create({ url: chrome.runtime.getURL("guide.html") })],
+  ["What's new", "Opens in a new tab", () => chrome.tabs.create({ url: chrome.runtime.getURL("whatsnew.html") })],
+  ["Keyboard shortcuts", "", () => shortcuts.open()],
+];
+async function loadExtra() {
+  const out = [];
+  try { for (const n of await workspaces.names()) out.push({ kind: "Workspace", label: n, sub: "Open this workspace", run: () => workspaces.openNamed(n) }); } catch {}
+  try {
+    const cur = (await chrome.storage.local.get("workflows")).workflows;
+    for (const w of cleanWorkflows(cur === undefined ? STARTER_WORKFLOWS : cur)) out.push({ kind: "Workflow", label: w.name, sub: w.description || "Open in Workflows", run: () => { const v = made["tools-workflows"] ||= TOOLS.find((t) => t.id === "tools-workflows").make(); go("tools-workflows"); const sel = v.querySelector("select[aria-label='Saved workflow']"); if (sel) { sel.value = w.name; sel.dispatchEvent(new Event("change", { bubbles: true })); } } });
+  } catch {}
+  paletteExtra = out;
+}
+const paletteItems = () => [...TOOLS.map((t) => ({ kind: t.sec, label: t.name, sub: t.desc, run: () => go(t.id) })), ...ACTIONS.map(([label, sub, run]) => ({ kind: "Action", label, sub, run })), ...paletteExtra];
 function drawJump() {
-  const q = jumpIn.value.trim().toLowerCase();
-  jumpItems = TOOLS.filter((t) => !q || (t.name + " " + t.sec + " " + t.desc).toLowerCase().includes(q));
+  const words = jumpIn.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  jumpItems = paletteItems().filter((it) => { const hay = (it.label + " " + it.kind + " " + it.sub).toLowerCase(); return words.every((w) => hay.includes(w)); });
   jumpSel = Math.min(jumpSel, Math.max(0, jumpItems.length - 1));
   jumpList.replaceChildren(...(jumpItems.length ? jumpItems.map((t, i) => h("li", { role: "option", class: i === jumpSel ? "on" : "", onclick: () => pick(t), onmousemove: () => { jumpSel = i; [...jumpList.children].forEach((x, k) => x.classList.toggle("on", k === i)); } },
-    h("span", { class: "jsec" }, t.sec), h("span", {}, t.name), h("span", { class: "jdesc" }, t.desc))) : [h("li", { class: "jdesc" }, "No tool matches")]));
+    h("span", { class: "jsec" }, t.kind), h("span", {}, t.label), h("span", { class: "jdesc" }, t.sub))) : [h("li", { class: "jdesc" }, "Nothing matches")]));
 }
-function pick(t) { jump.close(); go(t.id); }
-function openJump() { jumpIn.value = ""; jumpSel = 0; drawJump(); if (!jump.open) jump.showModal(); jumpIn.focus(); }
+function pick(t) { jump.close(); t.run(); }
+function openJump() { jumpIn.value = ""; jumpSel = 0; drawJump(); if (!jump.open) jump.showModal(); jumpIn.focus(); loadExtra().then(() => { if (jump.open) drawJump(); }); }
 jumpIn.addEventListener("input", () => { jumpSel = 0; drawJump(); });
 jumpIn.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); jumpSel = (jumpSel + (e.key === "ArrowDown" ? 1 : -1) + jumpItems.length) % Math.max(1, jumpItems.length); drawJump(); jumpList.children[jumpSel]?.scrollIntoView({ block: "nearest" }); }
