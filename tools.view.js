@@ -21,52 +21,67 @@ const pills = (items, cur, cb) => h("div", { class: "seg", style: "margin:8px 0 
 
 // ---------------- Lists ----------------
 export function createListsView() {
-  let a = "", b = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", show = "both", target = "A", dest = "same", undo = null;
-  let sq = { src: "A", quote: true, brackets: true, multiline: false, chunk: 0 };
-  let curList = [];
+  let a = "", b = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", show = "both", undo = null;
+  // The Output shows one of: the last edit's result ("edit"), the comparison ("compare"), or a list as it is now ("A", "B").
+  let view = "A", fmt = "plain", from = "A", editText = null, editDesc = "";
+  let sq = { quote: true, brackets: true, multiline: false, chunk: 0 };
+  let outText = "", outPlain = "";   // outText is what Copy, Download and Send to use; outPlain is the list before formatting
   const status = createStatus();
-  const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), frEl = h("div", { class: "panel" }), sqlEl = h("div", { class: "panel" });
-  const sqlOut = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The SQL list appears here" });
-  const sqlNote = h("span", { class: "hint" });
-  let sqlText = "", sqlHasR = false;
+  const root = h("div"), inputsEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" }), frEl = h("div", { class: "panel" });
+  const outArea = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The output appears here" });
+  const outNote = h("span", { class: "hint" }), outMsg = h("div", { class: "hint", style: "margin-top:6px" });
   const statsA = h("div", { class: "hint" }), statsB = h("div", { class: "hint" });
   const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; update(); });
   const taB = area("One item per line. Add a second list here to compare it with List A", 6, (v) => { b = v; update(); });
   const stat = (t) => { const s = listStats(t, { ignoreCase, splitOn: splitList() }); return s.total ? `${s.total} item${s.total === 1 ? "" : "s"}, ${s.unique} unique${s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
   const KINDS = [["onlyA", "A only", "In A but not in B"], ["onlyB", "B only", "In B but not in A"], ["both", "Both", "In both A and B"], ["union", "All", "Everything in A or B, without duplicates"], ["either", "Not in both", "In A or B but not in both"]];
+  const plural = (n, w) => `${n.toLocaleString("en-AU")} ${w}${n === 1 ? "" : "s"}`;
+  const snapshot = () => { undo = { a, b, ta: taA.value, tb: taB.value, editText, editDesc, view, from }; };
 
-  function drawResult() {
+  // The text the Output is showing, before any formatting.
+  function plainOf(r) {
+    if (view === "edit") return editText || "";
+    if (view === "compare") return r[show].join("\n");
+    return splitItems(view === "A" ? a : b, { splitOn: splitList() }).join("\n");
+  }
+  function drawOut() {
     const r = compareLists(a, b, { ignoreCase, splitOn: splitList() });
-    const [, , desc] = KINDS.find((k) => k[0] === show);
-    const list = r[show]; curList = list;
-    resultEl.hidden = !b.trim();
-    put(resultEl, 
-      outputBar({ label: "Result", get: () => curList.join("\n"), filename: "list-result.txt", self: "tools-lists", status, what: "the result list", copyTitle: "Copy the result list" }),
-      h("div", { class: "seg", style: "margin:6px 0 0;flex-wrap:wrap" }, KINDS.map(([id, label]) => h("button", { class: "pill" + (show === id ? " on" : ""), onclick: () => { show = id; drawResult(); } }, `${label} (${r[id].length})`))),
-      h("div", { class: "hint", style: "margin-top:6px" }, `${desc} — ${list.length} item${list.length === 1 ? "" : "s"}`),
-      h("textarea", { rows: Math.min(10, Math.max(3, list.length)), readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false" }, list.join("\n")),
-      h("div", { class: "line", style: "margin-top:6px" },
-        h("span", { class: "hint" }, r.dupesA.length || r.dupesB.length ? `Duplicates ignored: ${r.dupesA.length} in A, ${r.dupesB.length} in B` : "")));
+    outPlain = plainOf(r);
+    let note, msg;
+    if (fmt === "sql") { const q = sqlList(outPlain, { quote: sq.quote, brackets: sq.brackets, multiline: sq.multiline, chunk: sq.chunk, ignoreCase }); outText = q.text; note = q.count ? `${plural(q.count, "value")}${q.lists > 1 ? ` in ${q.lists} lists` : ""}, duplicates removed` : ""; }
+    else { outText = outPlain; const n = outPlain.split("\n").filter((x) => x.trim()).length; note = n ? plural(n, "item") : ""; }
+    if (view === "edit") msg = `${editDesc}. Your lists are unchanged.${from === "O" ? " The next edit continues from the Output." : ""}`;
+    else if (view === "compare") msg = `${KINDS.find((k) => k[0] === show)[2]}${r.dupesA.length || r.dupesB.length ? `. Duplicates ignored: ${r.dupesA.length} in A, ${r.dupesB.length} in B` : ""}`;
+    else msg = `List ${view} as it is now. It updates as you type.`;
+    outArea.value = outText; outArea.rows = Math.min(10, Math.max(3, outText.split("\n").length));
+    outNote.textContent = note; outMsg.textContent = msg;
+    return r;
   }
-  // SQL list: the values of A, B or the result shown above, formatted for an IN (...) clause.
-  const sqlSource = () => (sq.src === "R" ? curList.join("\n") : splitItems(sq.src === "A" ? a : b, { splitOn: splitList() }).join("\n"));
-  function drawSql() {
-    const r = sqlList(sqlSource(), { quote: sq.quote, brackets: sq.brackets, multiline: sq.multiline, chunk: sq.chunk, ignoreCase });
-    sqlText = r.text; sqlOut.value = r.text; sqlOut.rows = Math.min(10, Math.max(3, r.text.split("\n").length));
-    sqlNote.textContent = r.count ? `${r.count} value${r.count === 1 ? "" : "s"}${r.lists > 1 ? ` in ${r.lists} lists` : ""}, duplicates removed` : "";
+  // The controls above and below the Output text. Redrawn when something they show changes.
+  function drawOutCtl() {
+    const hasB = !!b.trim();
+    if (view === "compare" && !hasB) view = "A";
+    if (view === "edit" && editText == null) view = "A";
+    const r = drawOut();
+    const showSel = h("select", { "aria-label": "Show", onchange: (e) => { view = e.target.value; drawOutCtl(); } },
+      [["edit", "Edit result", editText == null], ["compare", "Compare", !hasB], ["A", "List A", false], ["B", "List B", false]].map(([v, l, off]) => { const o = h("option", { value: v, disabled: off }, l); if (v === view) o.selected = true; return o; }));
+    const useAs = (which) => h("button", { class: "btn", title: `Put the output into List ${which} (Undo last brings the old list back)`, onclick: () => {
+      if (!outPlain) { status.show("The output is empty", { kind: "neu", ttl: 2500 }); return; }
+      snapshot(); if (which === "A") { taA.value = outPlain; a = outPlain; } else { taB.value = outPlain; b = outPlain; }
+      status.show(`✓ Output put in List ${which}`, { ttl: 3000 }); update(); drawTools();
+    } }, `Use as List ${which}`);
+    const seg = (id, label) => h("button", { type: "button", class: "pill" + (fmt === id ? " on" : ""), "aria-pressed": String(fmt === id), onclick: () => { fmt = id; drawOutCtl(); } }, label);
+    put(outEl,
+      outputBar({ label: "Output", note: outNote, get: () => outText, filename: "list-output.txt", self: "tools-lists", status, what: "the output", copyTitle: "Copy the output" }),
+      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Show"), showSel, h("span", { class: "spacer" }), useAs("A"), useAs("B")),
+      ...(view === "compare" ? [h("div", { class: "seg", style: "margin:6px 0 0;flex-wrap:wrap" }, KINDS.map(([id, label]) => h("button", { class: "pill" + (show === id ? " on" : ""), onclick: () => { show = id; drawOutCtl(); } }, `${label} (${r[id].length})`)))] : []),
+      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Format"), seg("plain", "Plain list"), seg("sql", "SQL list")),
+      ...(fmt === "sql" ? [h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
+        chip("Quote values", sq.quote, (v) => { sq.quote = v; drawOut(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawOut(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawOut(); }),
+        h("span", { class: "hint" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawOut(); }), h("span", { class: "hint" }, "values"))] : []),
+      outMsg, outArea);
   }
-  function drawSqlCtl() {
-    sqlHasR = !!b.trim();
-    put(sqlEl,
-      outputBar({ label: "SQL list", note: sqlNote, lead: [h("span", { class: "hint" }, "From"), sel([["A", "List A"], ["B", "List B"], ...(b.trim() ? [["R", "Result below"]] : [])], sq.src, (v) => { sq.src = v; drawSql(); })], get: () => sqlText, filename: "sql-list.txt", self: "tools-lists", status, what: "the SQL list", copyTitle: "Copy the SQL list" }),
-      h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
-        chip("Quote values", sq.quote, (v) => { sq.quote = v; drawSql(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawSql(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawSql(); })),
-      h("div", { class: "line", style: "margin-top:6px" },
-        h("span", { class: "hint" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawSql(); }), h("span", { class: "hint" }, "values")),
-      sqlOut);
-    drawSql();
-  }
-  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); if (typeof drawFrInfo === "function" && frGo) drawFrInfo(); if (!sqlEl.firstChild) return; const wantR = !!b.trim(); if (!wantR && sq.src === "R") sq.src = "A"; if (wantR !== sqlHasR) drawSqlCtl(); else drawSql(); }
+  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); if (typeof drawFrInfo === "function" && frGo) drawFrInfo(); if (outEl.firstChild || true) drawOutCtl(); }
 
   const SEPS = [["comma", "Comma", ","], ["semi", "Semicolon", ";"], ["tab", "Tab", "\t"], ["space", "Space", " "]];
   const splitList = () => [...SEPS.filter(([k]) => splitOn[k]).map(([, , c]) => c), ...(splitOn.other && splitOther ? [splitOther] : [])];
@@ -90,23 +105,18 @@ export function createListsView() {
     h("div", { class: "label", style: "margin-top:8px" }, "List B"), taB, statsB,
     optsEl);
 
-  const apply = (fn) => () => {
-    undo = { a, b, ta: taA.value, tb: taB.value };
-    if (target !== "AB" && dest === "other") {   // the result goes to the other list and the source stays as it is
-      const v = fn(target === "A" ? taA.value : taB.value);
-      if (target === "A") { taB.value = v; b = v; } else { taA.value = v; a = v; }
-      status.show(`✓ Result put in List ${target === "A" ? "B" : "A"}`, { kind: "ok", ttl: 3000 });
-    } else {
-      if (target !== "B") { const v = fn(taA.value); taA.value = v; a = v; }
-      if (target !== "A") { const v = fn(taB.value); taB.value = v; b = v; }
-    }
+  // Edits read from the chosen source and put the result in the Output. The lists are never changed by an edit.
+  const srcText = () => (from === "O" ? outPlain : from === "B" ? taB.value : taA.value);
+  const apply = (fn, desc) => () => {
+    snapshot();
+    const res = fn(srcText()); editText = res; editDesc = desc; view = "edit"; from = "O";
     update(); drawTools();
   };
-  const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
+  const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b, editText, editDesc, view, from } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,
-    h("button", { class: "btn", onclick: () => { undo = { a, b, ta: taA.value, tb: taB.value }; a = b = ""; taA.value = taB.value = ""; update(); drawTools(); } }, "Clear both"),
+    h("button", { class: "btn", onclick: () => { snapshot(); a = b = ""; taA.value = taB.value = ""; editText = null; editDesc = ""; view = "A"; from = "A"; update(); drawTools(); } }, "Clear both"),
     status.el);
-  function drawTools() { undoBtn.disabled = !undo; drawFrInfo(); }
+  function drawTools() { undoBtn.disabled = !undo; drawFrom(); drawFrInfo(); }
 
   // ---- menu buttons (Sort, Case, Clean up) ----
   const openMenus = new Set();
@@ -128,31 +138,26 @@ export function createListsView() {
     groups.forEach((g, gi) => {
       if (gi && !g.head) menu.append(h("div", { class: "sep" }));
       if (g.head) menu.append(h("div", { class: "mhd" }, g.head));
-      for (const [l, ex, fn] of g.items) menu.append(h("button", { type: "button", role: "menuitem", onclick: () => { close(); btn.focus(); apply(fn)(); } }, h("span", {}, l), ex ? h("span", { class: "ex" }, ex) : null));
+      for (const [l, ex, fn] of g.items) menu.append(h("button", { type: "button", role: "menuitem", onclick: () => { close(); btn.focus(); apply(fn, `${label}: ${l}`)(); } }, h("span", {}, l), ex ? h("span", { class: "ex" }, ex) : null));
     });
     return wrap;
   }
   const T_ = LINE_TOOLS;
-  // Where the result of an Edit action goes: back into the list it came from, or into the other one.
-  const destWrap = h("span", { class: "destwrap" });
-  function drawDest() {
-    if (target === "AB") dest = "same";
-    const other = target === "A" ? "List B" : "List A";
-    destWrap.replaceChildren(h("select", { "aria-label": "Put result in", disabled: target === "AB", title: target === "AB" ? "With both lists chosen, each result stays in its own list" : "Keep the original and send the result to the other list", onchange: (e) => { dest = e.target.value; drawFrInfo(); } },
-      h("option", { value: "same", selected: dest === "same" }, target === "AB" ? "Each list" : "Same list"), target === "AB" ? null : h("option", { value: "other", selected: dest === "other" }, `${other} (replaces it)`)));
+  // Where an edit reads from: a list, or the Output (so edits chain: sort, then change case, then remove duplicates).
+  const fromSel = h("select", { "aria-label": "Apply to", onchange: (e) => { from = e.target.value; drawFrInfo(); drawOut(); } });
+  function drawFrom() {
+    fromSel.replaceChildren(...[["A", "List A", false], ["B", "List B", false], ["O", "Output", false]].map(([v, l, off]) => { const o = h("option", { value: v, disabled: off }, l); if (v === from) o.selected = true; return o; }));
   }
-  drawDest();
-  const fromSel = h("select", { "aria-label": "Apply to", onchange: (e) => { target = e.target.value; drawDest(); drawFrInfo(); } },
-    [["A", "List A"], ["B", "List B"], ["AB", "Both lists"]].map(([v, l]) => h("option", { value: v, selected: target === v }, l)));
-  const routeRow = h("div", { class: "line", title: "Works on every line of the list you choose" },
-    h("span", { class: "hint" }, "From"), fromSel, h("span", { class: "hint" }, "→"), h("span", { class: "hint" }, "To"), destWrap);
+  drawFrom();
+  const routeRow = h("div", { class: "line", title: "Works on every line of the source. The result goes to the Output and your lists stay as they are." },
+    h("span", { class: "hint" }, "From"), fromSel, h("span", { class: "hint" }, "→ Output"));
   const editRow = h("div", { class: "line" },
     menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { items: [["Low → High", "2 10 100", T_.sortNum], ["High → Low", "100 10 2", T_.sortNumDesc]] }, { items: [["By length", "a bb ccc", T_.sortLen]] }]),
     menuBtn("Case", [
       { head: "Text", items: [["lowercase", "alicia turner", T_.lower], ["UPPERCASE", "ALICIA TURNER", T_.upper], ["Title Case", "Alicia Turner", T_.title], ["Sentence case", "Alicia turner", T_.sentence]] },
       { head: "Identifiers", items: [["snake_case", "alicia_turner", T_.snake], ["kebab-case", "alicia-turner", T_.kebab], ["camelCase", "aliciaTurner", T_.camel], ["PascalCase", "AliciaTurner", T_.pascal], ["UPPER_SNAKE", "ALICIA_TURNER", T_.upperSnake]] }]),
     menuBtn("Clean up", [{ items: [["Trim spaces", "", T_.trim], ["Remove blank lines", "", T_.removeBlank]] }]),
-    h("button", { class: "btn", onclick: apply((t) => LINE_TOOLS.dedupe(t, { ignoreCase })) }, "Remove duplicates"));
+    h("button", { class: "btn", onclick: apply((t) => LINE_TOOLS.dedupe(t, { ignoreCase }), "Removed duplicates") }, "Remove duplicates"));
 
   // ---- find and replace, with saved presets ----
   let fr = { find: "", repl: "", regex: false, ic: false }, presets = cleanFindPresets(STARTER_PRESETS), presetPick = "", frForm = null;
@@ -162,15 +167,14 @@ export function createListsView() {
   const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
   const frRe = chip("Regex", false, (v) => { fr.regex = v; drawFrInfo(); }, { title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }), frIc = chip("Ignore case", false, (v) => { fr.ic = v; drawFrInfo(); }, { title: "Applies to Find only. Comparing lists has its own Ignore case switch." });
   const frOpts = () => ({ find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic });
-  const frRuns = (src) => (target === "A" ? [src.a] : target === "B" ? [src.b] : [src.a, src.b]).map((t) => replaceLines(t, frOpts()));
-  const tgtName = () => (target === "AB" ? "both lists" : `List ${target}`);
-  const frGo = h("button", { class: "btn pri", onclick: () => { const rs = frRuns({ a: taA.value, b: taB.value }); const n = rs.reduce((s, r) => s + (r.lines || 0), 0); if (rs.some((r) => r.error) || !n) return; apply((t) => replaceLines(t, frOpts()).text)(); status.show(`✓ Changed ${n.toLocaleString("en-AU")} line${n === 1 ? "" : "s"} in ${tgtName()}`, { ttl: 3500 }); } }, "Replace all");
+  const frRun = () => replaceLines(srcText(), frOpts());
+  const frGo = h("button", { class: "btn pri", onclick: () => { const r = frRun(); const n = r.lines || 0; if (r.error || !n) return; apply((t) => replaceLines(t, frOpts()).text, `Replaced ${plural(n, "line")}`)(); } }, "Replace all → Output");
   const frPresetEl = h("div");
   function drawFrInfo() {
-    const rs = frRuns({ a, b }), err = rs.find((x) => x.error)?.error, n = rs.reduce((s, x) => s + (x.lines || 0), 0), first = rs.find((x) => x.lines);
+    const r = frRun(), err = r.error, n = r.lines || 0;
     frErr.hidden = !err; frErr.textContent = err || "";
-    frGo.disabled = !!err || !n; frGo.textContent = dest === "other" && target !== "AB" ? `Replace all → List ${target === "A" ? "B" : "A"}` : `Replace all in ${tgtName()}`;
-    frInfo.textContent = !fr.find ? "" : err ? "" : n ? `${n.toLocaleString("en-AU")} line${n === 1 ? "" : "s"} will ${dest === "other" && target !== "AB" ? `go to List ${target === "A" ? "B" : "A"}` : "change"}. Example: ${clip(first.sample[0])}  →  ${clip(first.sample[1]) || "(empty)"}` : "No lines match.";
+    frGo.disabled = !!err || !n;
+    frInfo.textContent = !fr.find ? "" : err ? "" : n ? `${plural(n, "line")} will change in the Output. Example: ${clip(r.sample[0])}  →  ${clip(r.sample[1]) || "(empty)"}` : "No lines match.";
   }
   const clip = (t) => (t.length > 40 ? t.slice(0, 40) + "…" : t);
   const loadPresets = () => { try { chrome.storage.local.get("findPresets").then((r) => { if (r.findPresets !== undefined) { presets = cleanFindPresets(r.findPresets); drawPresets(); } }).catch(() => {}); } catch {} };
@@ -216,10 +220,10 @@ export function createListsView() {
       h("div", { class: "line" }, frRe, frIc, h("span", { class: "hint" }, "Leave Replace with empty to delete the match."), h("span", { class: "spacer" }), frGo),
       frInfo, frErr, frPresetEl));
   drawPresets(); loadPresets();
-  root.append(inputsEl, frEl, sqlEl, resultEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));
-  drawSqlCtl(); update(); drawTools();
+  root.append(inputsEl, frEl, outEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));
+  update(); drawTools();
   // Values sent from another tool (Merge CSV) go into List A; Undo last puts the old lists back.
-  receive("lists-a", (text) => { undo = { a, b, ta: taA.value, tb: taB.value }; a = text; taA.value = text; sq.src = "A"; drawSqlCtl(); update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });
+  receive("lists-a", (text) => { snapshot(); a = text; taA.value = text; view = "A"; update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });
   return root;
 }
 
