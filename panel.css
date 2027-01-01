@@ -682,3 +682,4 @@ button[hidden],.btn[hidden]{display:none!important}
 .colpop{position:absolute;right:0;top:calc(100% + 4px);z-index:20;min-width:220px;max-width:320px;padding:10px;background:var(--panel);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 .colscroll{max-height:240px;overflow:auto}
 .colopt{display:flex;align-items:center;gap:4px;padding:3px 2px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ctll{display:inline-block;min-width:84px}

@@ -132,7 +132,7 @@ export function createMergeCsvView() {
     const cur = combos.find((c) => c.name === comboPick);
     const pickSel = h("select", { "aria-label": "Saved setups", onchange: (e) => { comboPick = e.target.value; form = null; const c = combos.find((x) => x.name === comboPick); if (c) applyCombo(c); else drawCombos(); } },
       [h("option", { value: "" }, combos.length ? "Choose a saved setup…" : "No saved setups yet"), ...combos.map((c) => { const o = h("option", { value: c.name }, c.name); if (c.name === comboPick) o.selected = true; return o; })]);
-    const line = h("div", { class: "line" }, h("span", { class: "hint" }, "Saved"), pickSel,
+    const line = h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Saved"), pickSel,
       h("button", { class: "btn", disabled: !cols.length, onclick: () => { form = { mode: "save", replace: false }; drawCombos(); comboEl.querySelector("input[type=text]")?.focus(); } }, "Save current…"),
       cur ? h("button", { class: "btn", onclick: () => { form = { mode: "rename", replace: false }; drawCombos(); comboEl.querySelector("input[type=text]")?.focus(); } }, "Rename") : null,
       cur ? h("button", { class: "btn", onclick: async () => { combos = combos.filter((c) => c !== cur); comboPick = ""; form = null; drawCombos(); await storeCombos(); status.show(`Deleted "${cur.name}"`, { kind: "neu", ttl: 3000 }); } }, "Delete") : null);
@@ -168,10 +168,9 @@ export function createMergeCsvView() {
     const sortSel = h("select", { "aria-label": "Sort order", onchange: (e) => { const v = e.target.value; sort = v[0] === "n" ? { by: "n", dir: +v.slice(1) } : { by: sort.by === "n" ? 0 : sort.by, dir: +v.slice(1) }; resort(); } },
       SORTS.map(([v, l]) => { const o = h("option", { value: v }, l); if (v === cur) o.selected = true; return o; }));
     const several = cols.length >= 2;
-    totalsLbl.hidden = !several; totalsBox.checked = totalsCol; totalsTxt.textContent = ` Include ${several ? colName(cols[0]) : ""} total`;
     ctlEl.replaceChildren(
-      h("div", { class: "line" }, h("span", { class: "hint" }, "Count rows by"), sels[0], h("span", { class: "hint" }, "and"), sels[1], h("span", { class: "hint" }, "and"), sels[2]),
-      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Sort"), sortSel,
+      h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Count rows by"), sels[0], h("span", { class: "hint" }, "and"), sels[1], h("span", { class: "hint" }, "and"), sels[2]),
+      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint ctll" }, "Sort"), sortSel,
         several ? h("div", { class: "segmented", role: "group", "aria-label": "View", style: "margin-left:8px" }, [["grouped", "Grouped"], ["flat", "Flat"]].map(([v, l]) => h("button", { class: view === v ? "on" : "", "aria-pressed": String(view === v), onclick: () => { view = v; drawCtl(); drawCount(); } }, l))) : null,
         isGrouped() ? h("button", { class: "btn", onclick: () => { collapsed = new Set(); drawCount(); } }, "Expand all") : null,
         isGrouped() ? h("button", { class: "btn", onclick: () => { collapsed = new Set(parentKeys(tree)); drawCount(); } }, "Collapse all") : null,
@@ -218,8 +217,7 @@ export function createMergeCsvView() {
     drawSelBar();
   }
   // Copy and Download follow the order on screen and stay flat, so they sort and filter properly in a sheet.
-  const countsOf = (tab) => countsTable(merged.columns, cols, isGrouped() ? flattenTree(tree).filter((x) => !x.children.length).map((x) => ({ values: x.values, n: x.n })) : groups, { tab, totals: totalsCol && cols.length >= 2 });
-  const totalsBox = h("input", { type: "checkbox", onchange: (e) => { totalsCol = e.target.checked; } }), totalsTxt = h("span"), totalsLbl = h("label", { class: "hint", title: "Add a column with each heading's total when you copy or download the counts", hidden: true }, totalsBox, totalsTxt);
+  const countsOf = (tab) => countsTable(merged.columns, cols, isGrouped() ? flattenTree(tree).filter((x) => !x.children.length).map((x) => ({ values: x.values, n: x.n })) : groups, { tab });
   const copyCounts = h("button", { class: "btn", onclick: async () => { await navigator.clipboard.writeText(countsOf(true)); countStatus.show(`✓ Copied ${plural(groups.length, "row")}`, { ttl: 2500 }); } }, "Copy counts");
   const dlCounts = h("button", { class: "btn", onclick: () => { const t = countsOf(false); download(`${base()}-counts.csv`, buildCsv(t.head, t.body, { eol: merged.eol, bom: merged.bom })); countStatus.show("✓ Downloaded", { ttl: 2500 }); } }, "Download counts");
 
@@ -298,7 +296,7 @@ export function createMergeCsvView() {
   const fileInput = h("input", { type: "file", multiple: true, accept: ".csv,.txt,.tsv,text/csv,text/plain", style: "display:none", onchange: async (e) => { await addFiles([...e.target.files]); e.target.value = ""; } });
   const dropZone = h("div", { class: "dropzone" }, h("div", { class: "big" }, "Drop the files here"), h("div", { class: "hint" }, "They are added to the list and stacked"));
   const filesPanel = h("div", { class: "panel dropwrap" }, h("div", { class: "head" }, h("span", { class: "label" }, "Files")), filesEl, dropZone);
-  const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, totalsLbl, copyCounts, dlCounts), comboEl, ctlEl, h("div", { style: "margin-top:8px" }, countEl), selBar);
+  const countPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Count by"), h("span", { class: "spacer" }), countStatus.el, copyCounts, dlCounts), comboEl, ctlEl, h("div", { style: "margin-top:8px" }, countEl), selBar);
   const filterPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Filter"), filterNote, h("span", { class: "spacer" }),
     h("button", { class: "btn", onclick: () => { filters.push({ col: cols[0] ?? 0, op: "is", value: "" }); drawFilters(); filterEl.querySelector("input")?.focus(); } }, "+ Add filter")), filterEl);
   const rowsPanel = h("div", { class: "panel" }, h("div", { class: "head" }, h("span", { class: "label" }, "Matching rows"), rowsNote, h("span", { class: "spacer" }), rowsStatus.el, clearSel, copyRows, dlRows), viewBar, colBar, rowsEl);
