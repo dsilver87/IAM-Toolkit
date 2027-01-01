@@ -113,6 +113,14 @@ export function createAnalyticsView() {
   addInp.addEventListener("keydown", (e) => { if (e.key === "Enter" && colInfo(addInp.value.trim())) { e.preventDefault(); addCol(addInp.value.trim()); } });
   const moveColTo = (from, to) => { if (from === to || to < 0 || to >= s.cols.length) return; snap(); s.cols = moveIndex(s.cols, from, to); draw(); };
   const tcOf = (k) => " tc-" + String(k).split(".")[0];
+  function countLine() {
+    const byVal = !!s.countOf, inp = h("input", { class: "mono", style: "width:220px", value: s.countOf, placeholder: "column, such as u.username", spellcheck: "false", "aria-label": "Count distinct values of" });
+    attachSuggest(showAllOptions(inp), () => allColumns(s), { hint: colHint, max: 80, onPick: (v) => { inp.value = v; snap("countof"); s.countOf = v; drawOut(); } });
+    inp.addEventListener("change", () => { const v = inp.value.trim(), ci = colInfo(v); snap("countof"); s.countOf = ci ? ci.alias + "." + ci.n : v; drawOut(); });
+    return h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Count"),
+      segmented([["rows", "Rows"], ["values", "Distinct values of"]], byVal ? "values" : "rows", (v) => { snap(); s.countOf = v === "values" ? (s.cols[0] || "u.username") : ""; draw(); }, "What to count"),
+      byVal ? inp : h("span", { class: "hint" }, "every joined row in each group"));
+  }
   function drawCols() {
     const acc = hasAccounts(s), act = s.actionable && acc;
     colsEl.replaceChildren(
@@ -126,7 +134,8 @@ export function createAnalyticsView() {
         act ? [h("span", { class: "hint" }, "adds a.accountkey AS acctKey and the action; the username and name stay first"), sel(ACTIONS, s.action, (v) => { snap(); s.action = v; draw(); }, "Default action")] : h("span", { class: "hint" }, acc ? "off: pick any columns, in any order" : "needs the accounts table"),
         h("span", { class: "spacer" }),
         toggleChip("Count rows", s.count || false, (v) => { snap(); s = setCount(s, v); draw(); }, { title: act ? "Not with Actionable analytics" : "Group by the selected columns and count the rows in each group", disabled: act }),
-        toggleChip("Distinct", s.distinct && !s.count || false, (v) => { snap(); s.distinct = v; draw(); }, { title: s.count ? "Not with Count rows" : "", disabled: s.count })));
+        toggleChip("Distinct", s.distinct && !s.count || false, (v) => { snap(); s.distinct = v; draw(); }, { title: s.count ? "Not with Count rows" : "", disabled: s.count })),
+      ...(s.count ? [countLine()] : []));
   }
 
   // ---- conditions ----

@@ -727,6 +727,8 @@ async def main():
         await pg.locator("main button.pill", has_text="Count rows").click(); await pg.wait_for_timeout(200)
         _s = await sqlo(); check("COUNT(*) AS total" in _s and "GROUP BY u.username" in _s, "SQL builder: Count rows groups by the selected columns")
         check(await pg.locator("main button.pill", has_text="Distinct").is_disabled() and await pg.locator("main button.pill", has_text="Actionable analytics").is_disabled(), "SQL builder: Count rows switches off Distinct and Actionable")
+        await pg.locator('main .segmented[aria-label="What to count"] button', has_text="Distinct values of").click(); await pg.wait_for_timeout(200)
+        check("COUNT(DISTINCT u.username) AS total" in await sqlo(), "SQL builder: Count can be distinct values of a column")
         await pg.locator("main button.pill", has_text="Count rows").click(); await pg.wait_for_timeout(150)
         await pg.locator("main button", has_text="+ Add condition").click(); await pg.wait_for_timeout(150)
         _ci = pg.locator('main input[aria-label="Column"]').last; await _ci.fill("u.email"); await _ci.press("Tab"); await pg.wait_for_timeout(150)
