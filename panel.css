@@ -686,3 +686,4 @@ button[hidden],.btn[hidden]{display:none!important}
 .ctlbox{margin-top:8px}
 .ctlbox>.line{margin-top:8px}
 .ctlbox>.line:first-child{margin-top:0}
+.btn.pri:disabled{opacity:.45}

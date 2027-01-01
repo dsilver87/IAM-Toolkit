@@ -3,6 +3,7 @@ import { receive } from "./handoff.js";
 import { h, exampleChips } from "./builder.js";
 import { highlightJson } from "./highlight.js";
 import { compareLists, LINE_TOOLS, listStats, sqlList } from "./lib/lists.js";
+import { replaceLines, cleanFindPresets, cleanPresetName, STARTER_PRESETS, MAX_FIND_PRESETS } from "./lib/findreplace.js";
 import { b64Encode, b64Decode, urlEncode, urlDecode } from "./lib/encode.js";
 import { diffLines, collapseContext } from "./lib/diff.js";
 import { formatJson, minifyJson, parseJson, jsonStats } from "./lib/jsonfmt.js";
@@ -21,7 +22,7 @@ export function createListsView() {
   let sq = { src: "A", quote: true, brackets: true, multiline: false, chunk: 0 };
   let curList = [];
   const status = createStatus();
-  const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), toolsEl = h("div", { class: "panel" }), sqlEl = h("div", { class: "panel" });
+  const root = h("div"), inputsEl = h("div", { class: "panel" }), resultEl = h("div", { class: "panel" }), toolsEl = h("div", { class: "panel" }), frEl = h("div", { class: "panel" }), sqlEl = h("div", { class: "panel" });
   const sqlOut = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The SQL list appears here" });
   const sqlNote = h("span", { class: "hint" });
   let sqlText = "", sqlHasR = false;
@@ -62,7 +63,7 @@ export function createListsView() {
       sqlOut);
     drawSql();
   }
-  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); if (!sqlEl.firstChild) return; const wantR = !!b.trim(); if (!wantR && sq.src === "R") sq.src = "A"; if (wantR !== sqlHasR) drawSqlCtl(); else drawSql(); }
+  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); drawResult(); if (typeof drawFrInfo === "function" && frGo) drawFrInfo(); if (!sqlEl.firstChild) return; const wantR = !!b.trim(); if (!wantR && sq.src === "R") sq.src = "A"; if (wantR !== sqlHasR) drawSqlCtl(); else drawSql(); }
 
   inputsEl.append(
     h("div", { class: "label" }, "List A"), taA, statsA,
@@ -82,7 +83,7 @@ export function createListsView() {
     status.el);
   function drawTools() {
     put(toolsEl, 
-      h("div", { class: "head" }, h("span", { class: "label" }, "Clean up"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Apply to"), sel([["A", "List A"], ["B", "List B"]], target, (v) => { target = v; })),
+      h("div", { class: "head" }, h("span", { class: "label" }, "Clean up"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Apply to"), sel([["A", "List A"], ["B", "List B"]], target, (v) => { target = v; drawFrInfo(); })),
       h("div", { class: "tg" },
         h("button", { onclick: apply(LINE_TOOLS.sortAsc) }, "Sort A→Z"), h("button", { onclick: apply(LINE_TOOLS.sortDesc) }, "Sort Z→A"),
         h("button", { onclick: apply((t) => LINE_TOOLS.dedupe(t, { ignoreCase })) }, "Remove duplicates"), h("button", { onclick: apply(LINE_TOOLS.trim) }, "Trim spaces"),
@@ -90,8 +91,65 @@ export function createListsView() {
         h("button", { onclick: apply(LINE_TOOLS.upper) }, "UPPERCASE"), h("button", { onclick: apply(LINE_TOOLS.reverse) }, "Reverse")),
       null);
     undoBtn.disabled = !undo;
+    drawFrInfo();
   }
-  root.append(inputsEl, sqlEl, resultEl, toolsEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Everything stays in this window — nothing is stored or sent anywhere."));
+
+  // ---- find and replace, with saved presets ----
+  let fr = { find: "", repl: "", regex: false, ic: false }, presets = cleanFindPresets(STARTER_PRESETS), presetPick = "", frForm = null;
+  const frInfo = h("span", { class: "hint" }), frErr = h("div", { class: "err", hidden: true });
+  const frFind = h("input", { type: "text", class: "grow mono", placeholder: "Find", "aria-label": "Find", spellcheck: "false", oninput: (e) => { fr.find = e.target.value; drawFrInfo(); } });
+  const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with (empty removes the match)", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
+  const frRe = h("input", { type: "checkbox", onchange: (e) => { fr.regex = e.target.checked; drawFrInfo(); } }), frIc = h("input", { type: "checkbox", onchange: (e) => { fr.ic = e.target.checked; drawFrInfo(); } });
+  const frGo = h("button", { class: "btn pri", onclick: () => { const r = replaceLines(target === "A" ? taA.value : taB.value, { find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic }); if (r.error || !r.lines) return; apply(() => r.text)(); status.show(`✓ Changed ${r.lines.toLocaleString("en-AU")} line${r.lines === 1 ? "" : "s"} in List ${target}`, { ttl: 3500 }); } }, "Replace all");
+  const frPresetEl = h("div");
+  function drawFrInfo() {
+    const r = replaceLines(target === "A" ? a : b, { find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic });
+    frErr.hidden = !r.error; frErr.textContent = r.error || "";
+    frGo.disabled = !!r.error || !r.lines; frGo.textContent = `Replace all in List ${target}`;
+    frInfo.textContent = !fr.find ? "" : r.error ? "" : r.lines ? `${r.lines.toLocaleString("en-AU")} line${r.lines === 1 ? "" : "s"} will change. Example: ${clip(r.sample[0])}  →  ${clip(r.sample[1]) || "(empty)"}` : "No lines match.";
+  }
+  const clip = (t) => (t.length > 40 ? t.slice(0, 40) + "…" : t);
+  const loadPresets = () => { try { chrome.storage.local.get("findPresets").then((r) => { if (r.findPresets !== undefined) { presets = cleanFindPresets(r.findPresets); drawPresets(); } }).catch(() => {}); } catch {} };
+  const storePresets = async () => { try { await chrome.storage.local.set({ findPresets: presets }); } catch {} };
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.findPresets) { presets = cleanFindPresets(ch.findPresets.newValue); if (!presets.some((p) => p.name === presetPick)) presetPick = ""; drawPresets(); } }); } catch {}
+  const setFr = (p) => { fr = { find: p.find, repl: p.repl, regex: p.regex, ic: p.ic }; frFind.value = p.find; frRepl.value = p.repl; frRe.checked = p.regex; frIc.checked = p.ic; drawFrInfo(); };
+  function drawPresets() {
+    const cur = presets.find((p) => p.name === presetPick);
+    const pickSel = h("select", { "aria-label": "Saved find and replace", onchange: (e) => { presetPick = e.target.value; frForm = null; const p = presets.find((x) => x.name === presetPick); if (p) setFr(p); drawPresets(); } },
+      [h("option", { value: "" }, presets.length ? "Choose a saved one…" : "None saved yet"), ...presets.map((p) => { const o = h("option", { value: p.name }, p.name); if (p.name === presetPick) o.selected = true; return o; })]);
+    const canSave = !!fr.find;
+    const line = h("div", { class: "line" }, h("span", { class: "hint ctll" }, "Saved"), pickSel,
+      h("button", { class: "btn", disabled: !canSave, onclick: () => { frForm = { mode: "save", replace: false }; drawPresets(); frPresetEl.querySelector("input[type=text]")?.focus(); } }, "Save as…"),
+      cur ? h("button", { class: "btn", disabled: !canSave, title: "Overwrite this saved one with what is in the boxes now", onclick: async () => { presets[presets.indexOf(cur)] = { name: cur.name, find: fr.find, repl: fr.repl, regex: fr.regex, ic: fr.ic }; await storePresets(); drawPresets(); status.show(`✓ Updated "${cur.name}"`, { ttl: 3000 }); } }, "Update") : null,
+      cur ? h("button", { class: "btn", onclick: () => { frForm = { mode: "rename", replace: false }; drawPresets(); frPresetEl.querySelector("input[type=text]")?.focus(); } }, "Rename") : null,
+      cur ? h("button", { class: "btn", onclick: async () => { presets = presets.filter((p) => p !== cur); presetPick = ""; frForm = null; await storePresets(); drawPresets(); status.show(`Deleted "${cur.name}"`, { ttl: 3000 }); } }, "Delete") : null);
+    put(frPresetEl, line, frForm ? presetForm(cur) : null);
+  }
+  function presetForm(cur) {
+    const rename = frForm.mode === "rename";
+    const name = h("input", { type: "text", maxlength: 40, "aria-label": "Name", placeholder: "Name, e.g. Text inside ( )", value: rename ? cur.name : "", style: "min-width:220px" });
+    const note = h("span", { class: "hint" }), go = h("button", { class: "btn pri" }, rename ? "Rename" : "Save");
+    const done = async () => {
+      const nm = cleanPresetName(name.value); if (!nm) { note.textContent = "Give it a name."; return; }
+      const clash = presets.find((p) => p.name.toLowerCase() === nm.toLowerCase() && p !== (rename ? cur : null));
+      if (clash && !frForm.replace) { frForm.replace = true; go.textContent = `Replace "${clash.name}"`; note.textContent = "That name is already used."; return; }
+      if (!clash && !rename && presets.length >= MAX_FIND_PRESETS) { note.textContent = `You can keep up to ${MAX_FIND_PRESETS}. Delete one first.`; return; }
+      if (rename) { presets = presets.filter((p) => p !== clash); presets[presets.indexOf(cur)] = { ...cur, name: nm }; }
+      else { presets = presets.filter((p) => p !== clash); presets.push({ name: nm, find: fr.find, repl: fr.repl, regex: fr.regex, ic: fr.ic }); }
+      presetPick = nm; frForm = null; await storePresets(); drawPresets(); status.show(`✓ Saved "${nm}"`, { ttl: 3000 });
+    };
+    go.onclick = done; name.onkeydown = (e) => { if (e.key === "Enter") done(); else if (e.key === "Escape") { frForm = null; drawPresets(); } };
+    name.oninput = () => { if (frForm.replace) { frForm.replace = false; go.textContent = rename ? "Rename" : "Save"; note.textContent = ""; } };
+    return h("div", { class: "line" }, name, go, h("button", { class: "btn", onclick: () => { frForm = null; drawPresets(); } }, "Cancel"), note);
+  }
+  put(frEl,
+    h("div", { class: "head" }, h("span", { class: "label" }, "Find and replace"), h("span", { class: "spacer" }), h("span", { class: "hint" }, "Works on every line")),
+    frPresetEl,
+    h("div", { class: "line" }, frFind, h("span", { class: "hint" }, "→"), frRepl),
+    h("div", { class: "line" }, h("label", { class: "hint", title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }, frRe, " Regex"), h("label", { class: "hint" }, frIc, " Ignore case"), frGo, frInfo),
+    frErr);
+  drawPresets(); loadPresets();
+  root.append(inputsEl, sqlEl, resultEl, toolsEl, frEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this window and are never stored or sent anywhere. Only saved find and replace entries are kept in this browser."));
   drawSqlCtl(); update(); drawTools();
   // Values sent from another tool (Merge CSV) go into List A; Undo last puts the old lists back.
   receive("lists-a", (text) => { undo = { a, b, ta: taA.value, tb: taB.value }; a = text; taA.value = text; sq.src = "A"; drawSqlCtl(); update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });

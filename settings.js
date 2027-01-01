@@ -8,7 +8,8 @@ const SAVED_GROUPS = [
 ];
 import { openPicker } from "./colorpicker.js";
 import * as sync from "./syncfolder.js";
-import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName, MAX_PAIRS, cleanCombos, mergeCombos } from "./lib/backup.js";
+import { STARTER_PRESETS as STARTERS } from "./lib/findreplace.js";
+import { buildBackup, parseBackup, mergeSaved, mergePairs, cleanPairs, cleanName, MAX_PAIRS, cleanCombos, mergeCombos, cleanFindPresets, mergeFindPresets } from "./lib/backup.js";
 const load = async () => (await chrome.storage.local.get("savedRules")).savedRules || [];
 
 const TEMPLATE = `
@@ -209,7 +210,7 @@ export async function renderSettings(root, { onDone } = {}) {
   });
   const msg = (t) => { $("[data-bkmsg]").textContent = t; };
   $("[data-export]").addEventListener("click", async () => {
-    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), accent: T ? T.stored() : null, accent2: T ? T.stored2() : null, accentPairs: cleanPairs((await chrome.storage.local.get("accentPairs")).accentPairs), mergeCombos: cleanCombos((await chrome.storage.local.get("mergeCombos")).mergeCombos), refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
+    const text = buildBackup({ savedRules: await load(), theme: localStorage.getItem("theme"), accent: T ? T.stored() : null, accent2: T ? T.stored2() : null, accentPairs: cleanPairs((await chrome.storage.local.get("accentPairs")).accentPairs), mergeCombos: cleanCombos((await chrome.storage.local.get("mergeCombos")).mergeCombos), findPresets: cleanFindPresets((await chrome.storage.local.get("findPresets")).findPresets), refOrder: (await chrome.storage.local.get("refOrder")).refOrder || null }, chrome.runtime.getManifest().version);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" }));
     a.download = `iam-toolkit-backup-${new Date().toISOString().slice(0, 10)}.json`; document.body.append(a); a.click(); a.remove(); msg("Backup downloaded.");
   });
@@ -227,8 +228,10 @@ export async function renderSettings(root, { onDone } = {}) {
     if (T && r.settings.accentPairs) { const mp = mergePairs(savedPairs, r.settings.accentPairs); savedPairs = mp.list; pairsAdded = mp.added; pairsLoaded = true; await chrome.storage.local.set({ accentPairs: savedPairs }); }
     let combosAdded = 0;
     if (r.settings.mergeCombos) { try { const mc = mergeCombos((await chrome.storage.local.get("mergeCombos")).mergeCombos, r.settings.mergeCombos); combosAdded = mc.added; await chrome.storage.local.set({ mergeCombos: mc.list }); } catch {} }
+    let fpAdded = 0;
+    if (r.settings.findPresets) { try { const cur = (await chrome.storage.local.get("findPresets")).findPresets; const mp = mergeFindPresets(cur === undefined ? STARTERS : cur, r.settings.findPresets); fpAdded = mp.added; await chrome.storage.local.set({ findPresets: mp.list }); } catch {} }
     if (T) { selPair = pairIndex(); drawSwatches(); syncAccPanel(); }
-    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (combosAdded ? `, ${combosAdded} Merge CSV setup${combosAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
+    msg(`Imported ${m.added} saved item${m.added === 1 ? "" : "s"}` + (m.duplicates ? `, ${m.duplicates} already there` : "") + (pairsAdded ? `, ${pairsAdded} colour pair${pairsAdded === 1 ? "" : "s"}` : "") + (combosAdded ? `, ${combosAdded} Merge CSV setup${combosAdded === 1 ? "" : "s"}` : "") + (fpAdded ? `, ${fpAdded} find and replace preset${fpAdded === 1 ? "" : "s"}` : "") + (r.skipped ? `, ${r.skipped} skipped (not recognised)` : "") + ".");
     refreshSaved();
   });
   $("[data-cancel]").addEventListener("click", () => { if (T && !(same(accentPick, accentSaved) && same(secPick, secSaved))) T.applyAccent(accentSaved, secSaved); return onDone ? onDone(false) : renderSettings(root); });
