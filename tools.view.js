@@ -22,9 +22,9 @@ const checks = (...chips) => h("div", { class: "line", style: "margin-top:8px" }
 
 // ---------------- List editor ----------------
 export function createListsView() {
-  let a = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", undo = null;
-  // The Output shows one of: the last edit's result ("edit"), or the list as it is now ("A").
-  let view = "A", fmt = "plain", from = "A", editText = null, editDesc = "";
+  let a = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", history = [];
+  // Edit: "list" changes the list itself; "output" leaves the list alone and chains each edit from the Output (editText, with the steps so far in steps).
+  let target = "list", original = "", fmt = "plain", editText = null, steps = [];
   let sq = { quote: true, brackets: true, multiline: false, chunk: 0 };
   let outText = "", outPlain = "";   // outText is what Copy, Download and Send to use; outPlain is the list before formatting
   const status = createStatus();
@@ -32,14 +32,16 @@ export function createListsView() {
   const outArea = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The output appears here" });
   const outNote = h("span", { class: "hint" }), outMsg = h("div", { class: "hint", style: "margin-top:6px" });
   const statsA = h("div", { class: "hint" });
-  const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; update(); });
+  const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; original = v; editText = null; steps = []; update(); drawTools(); });
   const stat = (t) => { const s = listStats(t, { ignoreCase, splitOn: splitList() }); return s.total ? `${s.total} item${s.total === 1 ? "" : "s"}, ${s.unique} unique${s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
   const plural = (n, w) => `${n.toLocaleString("en-AU")} ${w}${n === 1 ? "" : "s"}`;
-  const snapshot = () => { undo = { a, ta: taA.value, editText, editDesc, view, from }; };
+  const MAX_UNDO = 10, snapshot = () => { history.push({ a, ta: taA.value, editText, steps: [...steps], original }); if (history.length > MAX_UNDO) history.shift(); };
+  const showsEdit = () => target === "output" && editText != null;
+  const srcText = () => (showsEdit() ? editText : taA.value);
 
   // The text the Output is showing, before any formatting.
   function plainOf() {
-    if (view === "edit") return editText || "";
+    if (showsEdit()) return editText || "";
     return splitItems(a, { splitOn: splitList() }).join("\n");
   }
   function drawOut() {
@@ -47,26 +49,22 @@ export function createListsView() {
     let note, msg;
     if (fmt === "sql") { const q = sqlList(outPlain, { quote: sq.quote, brackets: sq.brackets, multiline: sq.multiline, chunk: sq.chunk, ignoreCase }); outText = q.text; note = q.count ? `${plural(q.count, "value")}${q.lists > 1 ? ` in ${q.lists} lists` : ""}, duplicates removed` : ""; }
     else { outText = outPlain; const n = outPlain.split("\n").filter((x) => x.trim()).length; note = n ? plural(n, "item") : ""; }
-    if (view === "edit") msg = `${editDesc}. Your list is unchanged.${from === "O" ? " The next edit continues from the Output." : ""}`;
+    if (showsEdit()) msg = `${steps.join(", then ")}. Your list is unchanged, and the next edit continues from this result.`;
     else msg = "The list as it is now. It updates as you type.";
     outArea.value = outText; outArea.rows = Math.min(10, Math.max(3, outText.split("\n").length));
     outNote.textContent = note; outMsg.textContent = msg;
   }
   // The controls above and below the Output text. Redrawn when something they show changes.
   function drawOutCtl() {
-    if (view === "edit" && editText == null) view = "A";
     drawOut();
-    const showSel = h("select", { "aria-label": "Show", onchange: (e) => { view = e.target.value; drawOutCtl(); } },
-      [["edit", "Edit result", editText == null], ["A", "List", false]].map(([v, l, off]) => { const o = h("option", { value: v, disabled: off }, l); if (v === view) o.selected = true; return o; }));
-    const useAs = h("button", { class: "btn", title: "Put the output into the list (Undo last brings the old list back)", onclick: () => {
-      if (!outPlain) { status.show("The output is empty", { kind: "neu", ttl: 2500 }); return; }
-      snapshot(); taA.value = outPlain; a = outPlain;
-      status.show("✓ Output put in the list", { ttl: 3000 }); update(); drawTools();
+    const useAs = h("button", { class: "btn", title: "Put this result into the list (Undo last brings the old list back)", onclick: () => {
+      if (editText == null) return;
+      snapshot(); taA.value = editText; a = editText; editText = null; steps = [];
+      status.show("✓ Result put in the list", { ttl: 3000 }); update(); drawTools();
     } }, "Use as list");
     const fmtSeg = segmented([["plain", "Plain list"], ["sql", "SQL list"]], fmt, (id) => { fmt = id; drawOutCtl(); }, "Format");
     put(outEl,
-      outputBar({ label: "Output", note: outNote, lead: [useAs], get: () => outText, filename: "list-output.txt", self: "tools-list-editor", status, what: "the output", copyTitle: "Copy the output" }),
-      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Show"), showSel),
+      outputBar({ label: "Output", note: outNote, lead: showsEdit() ? [useAs] : [], get: () => outText, filename: "list-output.txt", self: "tools-list-editor", status, what: "the output", copyTitle: "Copy the output" }),
       h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Format"), fmtSeg),
       ...(fmt === "sql" ? [h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
         chip("Quote values", sq.quote, (v) => { sq.quote = v; drawOut(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawOut(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawOut(); }),
@@ -95,20 +93,29 @@ export function createListsView() {
     h("div", { class: "label" }, "List"), taA, statsA,
     optsEl);
 
-  // Edits read from the chosen source and put the result in the Output. The lists are never changed by an edit.
-  const srcText = () => (from === "O" ? outPlain : taA.value);
+  // An edit goes straight into the list (Edit: List) or into the Output, chained from the last result (Edit: Output).
   const apply = (fn, desc) => () => {
     snapshot();
-    const res = fn(srcText()); editText = res; editDesc = desc; view = "edit"; from = "O";
+    if (target === "list") { a = fn(taA.value); taA.value = a; editText = null; steps = []; }
+    else { editText = fn(srcText()); steps = [...steps, desc]; }
     update(); drawTools();
-    // The Output sits below the lists: bring it into view so the result is seen.
-    try { outEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch {}
+    if (target === "output") { try { outEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch {} }
   };
-  const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, editText, editDesc, view, from } = undo); taA.value = undo.ta; undo = null; update(); drawTools(); } }, "Undo last");
+  const restore = (h0) => { a = h0.a; taA.value = h0.ta; editText = h0.editText; steps = h0.steps; original = h0.original; update(); drawTools(); };
+  const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { const h0 = history.pop(); if (h0) restore(h0); } }, "Undo last");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,
-    h("button", { class: "btn", onclick: () => { snapshot(); a = ""; taA.value = ""; editText = null; editDesc = ""; view = "A"; from = "A"; update(); drawTools(); } }, "Clear"),
+    h("button", { class: "btn", onclick: () => { snapshot(); a = ""; original = ""; taA.value = ""; editText = null; steps = []; update(); drawTools(); } }, "Clear"),
     status.el);
-  function drawTools() { undoBtn.disabled = !undo; drawFrom(); drawFrInfo(); }
+  const resetBtn = h("button", { class: "btn", title: "Put back what you last typed or pasted", onclick: () => { snapshot(); a = original; taA.value = original; update(); drawTools(); } }, "Reset");
+  const againBtn = h("button", { class: "btn", title: "Clear the Output so the next edit starts from the list again", onclick: () => { snapshot(); editText = null; steps = []; update(); drawTools(); } }, "Start again");
+  function drawTools() {
+    undoBtn.disabled = !history.length;
+    resetBtn.hidden = target !== "list"; resetBtn.disabled = taA.value === original;
+    againBtn.hidden = target !== "output"; againBtn.disabled = editText == null;
+    editHint.textContent = target === "list" ? "edits change the list above" : "the list stays as it is; each edit continues from the Output";
+    frGo.textContent = target === "list" ? "Replace all → list" : "Replace all → Output";
+    drawFrInfo();
+  }
 
   // ---- menu buttons (Sort, Case, Clean up) ----
   const openMenus = new Set();
@@ -136,13 +143,11 @@ export function createListsView() {
   }
   const T_ = LINE_TOOLS;
   // Where an edit reads from: a list, or the Output (so edits chain: sort, then change case, then remove duplicates).
-  const fromSel = h("select", { "aria-label": "Apply to", onchange: (e) => { from = e.target.value; drawFrInfo(); drawOut(); } });
-  function drawFrom() {
-    fromSel.replaceChildren(...[["A", "List", false], ["O", "Output", false]].map(([v, l, off]) => { const o = h("option", { value: v, disabled: off }, l); if (v === from) o.selected = true; return o; }));
-  }
-  drawFrom();
-  const routeRow = h("div", { class: "line", title: "Works on every line of the source. The result goes to the Output and your list stays as it is." },
-    h("span", { class: "hint" }, "From"), fromSel, h("span", { class: "hint" }, "→ Output"));
+  const editHint = h("span", { class: "hint" });
+  const routeRow = h("div", { class: "line", title: "Works on every line. In List mode the list itself changes (Reset and Undo last bring it back). In Output mode your list is left alone." },
+    h("span", { class: "hint" }, "Edit"),
+    segmented([["list", "List", "Change the list itself"], ["output", "Output", "Leave the list alone and show the result in the Output"]], target, (v) => { target = v; update(); drawTools(); }, "Edit"),
+    editHint, h("span", { class: "spacer" }), resetBtn, againBtn);
   const editRow = h("div", { class: "line" },
     menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { items: [["Low → High", "2 10 100", T_.sortNum], ["High → Low", "100 10 2", T_.sortNumDesc]] }, { items: [["By length", "a bb ccc", T_.sortLen]] }]),
     menuBtn("Case", [
@@ -160,13 +165,13 @@ export function createListsView() {
   const frRe = chip("Regex", false, (v) => { fr.regex = v; drawFrInfo(); }, { title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }), frIc = chip("Ignore case", false, (v) => { fr.ic = v; drawFrInfo(); }, { title: "Applies to Find only. Comparing lists has its own Ignore case switch." });
   const frOpts = () => ({ find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic });
   const frRun = () => replaceLines(srcText(), frOpts());
-  const frGo = h("button", { class: "btn pri", onclick: () => { const r = frRun(); const n = r.lines || 0; if (r.error || !n) return; apply((t) => replaceLines(t, frOpts()).text, `Replaced ${plural(n, "line")}`)(); } }, "Replace all → Output");
+  const frGo = h("button", { class: "btn pri", onclick: () => { const r = frRun(); const n = r.lines || 0; if (r.error || !n) return; apply((t) => replaceLines(t, frOpts()).text, `Replaced ${plural(n, "line")}`)(); } }, "Replace all → list");
   const frPresetEl = h("div");
   function drawFrInfo() {
     const r = frRun(), err = r.error, n = r.lines || 0;
     frErr.hidden = !err; frErr.textContent = err || "";
     frGo.disabled = !!err || !n;
-    frInfo.textContent = !fr.find ? "" : err ? "" : n ? `${plural(n, "line")} will change in the Output. Example: ${clip(r.sample[0])}  →  ${clip(r.sample[1]) || "(empty)"}` : "No lines match.";
+    frInfo.textContent = !fr.find ? "" : err ? "" : n ? `${plural(n, "line")} will change in ${target === "list" ? "the list" : "the Output"}. Example: ${clip(r.sample[0])}  →  ${clip(r.sample[1]) || "(empty)"}` : "No lines match.";
   }
   const clip = (t) => (t.length > 40 ? t.slice(0, 40) + "…" : t);
   const loadPresets = () => { try { chrome.storage.local.get("findPresets").then((r) => { if (r.findPresets !== undefined) { presets = cleanFindPresets(r.findPresets); drawPresets(); } }).catch(() => {}); } catch {} };
@@ -215,7 +220,7 @@ export function createListsView() {
   root.append(inputsEl, frEl, outEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your list stays in this browser and is never sent anywhere. It is kept only if you save a workspace. Saved find and replace entries are also kept in this browser."));
   update(); drawTools();
   // Values sent from another tool (Merge CSV) go into the list; Undo last puts the old list back.
-  receive("list-editor-input", (text) => { snapshot(); a = text; taA.value = text; view = "A"; update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in the list`, { undo: () => undoBtn.click(), ttl: 8000 }); });
+  receive("list-editor-input", (text) => { snapshot(); a = text; original = text; taA.value = text; editText = null; steps = []; update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in the list`, { undo: () => undoBtn.click(), ttl: 8000 }); });
   return root;
 }
 

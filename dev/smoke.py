@@ -843,7 +843,7 @@ async def main():
         check(await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Output$"))).locator("textarea").input_value() == "123456\n234908\n123456", "Lists: the Output starts as List A, one value per line")
         await pg.locator("main").get_by_role("button", name="SQL list", exact=True).click(); await pg.wait_for_timeout(150)
         check(await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Output$"))).locator("textarea").input_value() == "('123456','234908')", "Lists: the SQL list format formats the values for an IN clause")
-        check(await pg.locator("main select[aria-label='Show'] option").count() == 2 and await pg.locator("main textarea:not([readonly])").count() == 1, "List editor: one list, and Show offers the edit result or the list")
+        check(await pg.locator("main select[aria-label='Show']").count() == 0 and await pg.locator("main .segmented[aria-label='Edit'] button").count() == 2 and await pg.locator("main textarea:not([readonly])").count() == 1, "List editor: one list, and an Edit toggle (List or Output)")
         await pg.locator("main").get_by_role("button", name="Plain list", exact=True).click(); await pg.wait_for_timeout(100)
         check(await pg.locator("#acts").get_by_role("button", name="Copy").count() == 0, "Lists: Copy belongs to each panel, not the toolbar")
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-merge-csv"); await pg.wait_for_timeout(500)
@@ -887,14 +887,16 @@ async def main():
         await pg.evaluate("()=>document.querySelectorAll('details.fdet').forEach((d)=>{d.open=true})")
         await FRP.locator("select[aria-label='Saved find and replace']").select_option("Text inside ( )"); await pg.wait_for_timeout(150)
         check("2 lines will change" in await FRP.inner_text(), "Lists: find and replace previews the starter preset")
-        await FRP.get_by_role("button", name="Replace all → Output").click(); await pg.wait_for_timeout(150)
-        check(await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Output$"))).locator("textarea").input_value() == "S00452974\nS1" and await pg.locator("main textarea").first.input_value() == "Alicia Turner(S00452974)\nBob Lee(S1)", "Lists: Replace all extracts the text inside the brackets into the Output and leaves List A alone")
+        await FRP.get_by_role("button", name="Replace all → list").click(); await pg.wait_for_timeout(150)
+        check(await pg.locator("main textarea").first.input_value() == "S00452974\nS1", "List editor: Replace all (Edit: List) extracts the text inside the brackets into the list")
+        await pg.get_by_role("button", name="Reset").click(); await pg.wait_for_timeout(120)
+        check(await pg.locator("main textarea").first.input_value() == "Alicia Turner(S00452974)\nBob Lee(S1)", "List editor: Reset puts back what was pasted")
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-list-editor"); await pg.wait_for_timeout(400)
         EP = pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Edit$"))).first
         await pg.locator("main textarea").first.fill("ALICIA TURNER"); await pg.wait_for_timeout(100)
-        await pg.locator("select[aria-label='Apply to']").select_option("A"); await pg.wait_for_timeout(100)
+        await pg.wait_for_timeout(50)
         await EP.get_by_role("button", name="Case ▾").click(); await EP.get_by_role("menuitem", name="snake_case").click(); await pg.wait_for_timeout(120)
-        check(await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Output$"))).locator("textarea").input_value() == "alicia_turner" and await EP.locator(".emenu:visible").count() == 0, "Lists: Edit bar Case menu applies snake_case and closes")
+        check(await pg.locator("main textarea").first.input_value() == "alicia_turner" and await EP.locator(".emenu:visible").count() == 0, "List editor: Edit bar Case menu applies snake_case to the list and closes")
         # Workflows
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-workflows"); await pg.wait_for_timeout(600)
         WM = pg.locator("main")
@@ -943,14 +945,18 @@ async def main():
         await pg.evaluate("()=>document.querySelectorAll('details.fdet').forEach((d)=>{d.open=true})"); 
         await pg.locator("input[aria-label=Find]").fill("^.*\\((.*)\\)\\s*$"); await pg.locator("input[aria-label='Replace with']").fill("$1"); _rx = pg.locator("main").get_by_role("button", name="Regex", exact=True)   # the view is kept between visits, so the chip may already be on
         if "on" not in (await _rx.get_attribute("class") or "").split(): await _rx.click()
-        await pg.locator("select[aria-label='Apply to']").select_option("A"); await pg.wait_for_timeout(100)
+        await pg.get_by_role("button", name="Replace all → list").click(); await pg.wait_for_timeout(250)
+        check(await _A.input_value() == "128719\n131774", "List editor: Replace all changes the list in place")
+        await pg.get_by_role("button", name="Undo last").click(); await pg.wait_for_timeout(150)
+        check(await _A.input_value() == "Alicia Walker(128719)\nSamantha Jeyakumar(131774)", "List editor: Undo last puts the list back")
+        await pg.locator("main .segmented[aria-label='Edit'] button", has_text="Output").click(); await pg.wait_for_timeout(100)
         await pg.get_by_role("button", name="Replace all → Output").click(); await pg.wait_for_timeout(250)
-        check(await _A.input_value() == "Alicia Walker(128719)\nSamantha Jeyakumar(131774)" and await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Output$"))).locator("textarea").input_value() == "128719\n131774", "Lists: the result goes to the Output and the source is kept")
+        check(await _A.input_value() == "Alicia Walker(128719)\nSamantha Jeyakumar(131774)" and await pg.locator("main .panel", has=pg.locator(".label", has_text=re.compile(r"^Output$"))).locator("textarea").input_value() == "128719\n131774", "List editor: Edit: Output leaves the list alone and shows the result")
         await pg.get_by_role("button", name="Use as list").click(); await pg.wait_for_timeout(150)
-        check(await _A.input_value() == "128719\n131774", "List editor: Use as list carries the Output back into the list")
+        check(await _A.input_value() == "128719\n131774", "List editor: Use as list carries the result back into the list")
         await pg.get_by_role("button", name="Undo last").click(); await pg.wait_for_timeout(150)
         check(await _A.input_value() == "Alicia Walker(128719)\nSamantha Jeyakumar(131774)", "List editor: Undo puts the old list back")
-        check(await pg.locator("select[aria-label='Apply to']").input_value() == "O", "Lists: after an edit, From continues from the Output")
+        await pg.locator("main .segmented[aria-label='Edit'] button", has_text="List").click(); await pg.wait_for_timeout(100)
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-workflows"); await pg.wait_for_timeout(500)
         # unsaved-changes prompt when switching workflows
         await WM.locator("select[aria-label='Saved workflow']").select_option("Task user column → IDs for SQL"); await pg.wait_for_timeout(150)
@@ -979,7 +985,6 @@ async def main():
         # 2.0 alpha 2: Send to, chips in workspaces
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-list-editor"); await pg.wait_for_timeout(500)
         await pg.locator("main textarea").nth(0).fill("x\ny\nx"); await pg.wait_for_timeout(200)
-        await pg.locator("select[aria-label='Show']").select_option("A"); await pg.wait_for_timeout(100)
         await pg.locator("main").get_by_role("button", name="SQL list", exact=True).click(); await pg.wait_for_timeout(100)
         await pg.locator("main").get_by_role("button", name="Send to ▾").click(); await pg.get_by_role("menuitem", name="Compare text · Changed").click(); await pg.wait_for_timeout(500)
         check(pg.url.endswith("#tools-compare") and await pg.locator("main textarea").nth(1).input_value() == "('x','y')", "Send to: a List editor SQL list lands in the Compare Changed box")
@@ -1076,7 +1081,7 @@ async def main():
         # beta 4: Lists output bar buttons are one size, Format is a toggle
         await pg.goto(f"chrome-extension://{eid}/panel.html#tools-list-editor"); await pg.wait_for_timeout(400)
         _hs = await pg.evaluate("()=>{const bar=[...document.querySelectorAll('main .head')].find(h=>h.querySelector('.label')&&h.querySelector('.label').textContent==='Output');return [...bar.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().height>0).map(b=>Math.round(b.getBoundingClientRect().height))}")
-        check(len(_hs) >= 4 and len(set(_hs)) == 1, f"List editor: every button in the Output bar is the same height ({_hs})")
+        check(len(_hs) >= 3 and len(set(_hs)) == 1, f"List editor: every button in the Output bar is the same height ({_hs})")
         check(await pg.locator('main .segmented[aria-label="Format"]').count() == 1, "Lists: Format is a toggle")
         # beta 5: pick-one groups are toggles, not pills
         for _t, _labs in [("decoders-base64-url", ["Kind", "Direction"]), ("tools-json", ["Mode"]), ("microsoft-graph-query-builder", ["API version", "Order direction"])]:
