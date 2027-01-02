@@ -838,3 +838,6 @@ main .head .segmented button{height:calc(var(--btn-h-sm) - 2px);padding:0 8px;fo
 main .head select,main .head input:not([type=checkbox]):not([type=radio]){height:var(--btn-h-sm);padding:0 8px;font-size:var(--fs-sm)}
 main .line:has(>.pill) select,main .line:has(>.pill) input:not([type=checkbox]):not([type=radio]),main .line:has(>.pill) .btn,main .line:has(>.pill) .segmented button{height:var(--btn-h-sm);padding:0 8px;font-size:var(--fs-sm)}
 main .line:has(>.pill) .segmented button{height:calc(var(--btn-h-sm) - 2px)}
+.tchip .chipas{width:74px;height:22px;padding:0 6px;margin:0 2px 0 6px;font-size:var(--fs-sm);background:transparent;border:1px dashed var(--bd);border-radius:6px;color:inherit}
+.tchip .chipas:not(:placeholder-shown){border-style:solid;width:96px}
+

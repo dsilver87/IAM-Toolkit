@@ -11,7 +11,7 @@ import { createStatus, copyButton } from "./status.js";
 import { createSavedList } from "./saved.js";
 import { sortable } from "./reorder.js";
 import { moveIndex } from "./lib/reorder.js";
-import { SCHEMA, rootOf, joinsOf, orderOf, fixedCols, hasAccounts, treeOf, FROMS, setFrom, setTable, setActionable, setCount, TABLE_LABELS, ENUMS, ACTIONS, OPS, DATE_MODES, newState, newCond, tablesOn, colInfo, allColumns, buildSql, parseSql, defaultOp, EXAMPLES } from "./lib/analytics.js";
+import { countName, SCHEMA, rootOf, joinsOf, orderOf, fixedCols, hasAccounts, treeOf, FROMS, setFrom, setTable, setActionable, setCount, TABLE_LABELS, ENUMS, ACTIONS, OPS, DATE_MODES, newState, newCond, tablesOn, colInfo, allColumns, buildSql, parseSql, defaultOp, EXAMPLES } from "./lib/analytics.js";
 
 const TYPE_WORD = { t: "text", n: "number", d: "date", b: "true / false" };
 const sel = (opts, value, onchange, label, cls = "") => h("select", { class: cls, "aria-label": label, onchange: (e) => onchange(e.target.value) },
@@ -58,7 +58,7 @@ export function createAnalyticsView() {
 
   // ---- tables ----
   const GROUP_NOTE = { t: "the task that created the account", te: "the task that granted the entitlement", ua: "links users to accounts", u: "the account's user (none for orphan accounts)", a: "", e: "", ae: "an account's entitlements", ev: "the entitlement values", et: "the entitlement types", ss: "the endpoint's security system", m: "the user's manager" };
-  const FROM_NOTE = { users: "one row per user; accounts hang off the user", accounts: "one row per account; users are optional", endpoints: "one row per endpoint; accounts and users hang off it" };
+  const FROM_NOTE = { users: "one row per user; accounts hang off the user", accounts: "one row per account; users are optional", endpoints: "one row per endpoint; accounts and users hang off it", tasks: "one row per Saviynt task; its user and account are optional" };
   const seg = (opts, value, onpick, label) => h("div", { class: "segmented", role: "group", "aria-label": label }, opts.map(([v, l]) => h("button", { type: "button", class: v === value ? "on" : "", "aria-pressed": String(v === value), onclick: () => { if (v !== value) onpick(v); } }, l)));
   function toggleTable(a, on, join) {
     snap(); const r = setTable(s, a, on, join), before = structuredClone(s); s = r.state;
@@ -101,7 +101,7 @@ export function createAnalyticsView() {
     const addTo = ready[0] || free[0];
     const addBtn = h("button", { type: "button", class: "btn sm", disabled: !addTo, onclick: () => change(() => setTable(s, addTo, true, J[addTo] && J[addTo].def || (s.from === "users" ? "INNER" : "LEFT")), (added) => `Also joined ${added.filter((a) => a !== addTo).map((a) => SCHEMA[a].table).join(", ")}, because ${SCHEMA[addTo].table} needs ${added.length > 2 ? "them" : "it"}`) }, "+ Add join");
     tablesEl.replaceChildren(
-      h("div", { class: "jfrom" }, h("span", { class: "hint" }, "Start from"), sel(FROMS, s.from, changeFrom, "Start from", "fromsel"), h("span", { class: "hint" }, `${TABLE_LABELS[root]}: ${FROM_NOTE[s.from]}`)),
+      h("div", { class: "jfrom" }, h("span", { class: "hint" }, "Start from"), sel(FROMS, s.from, changeFrom, "Start from", "fromsel"), h("span", { class: "hint" }, `${SCHEMA[root].table} ${root}: ${FROM_NOTE[s.from]}`)),
       h("div", { class: "jrows" }, ...rows), h("div", { class: "line", style: "margin-top:8px" }, addBtn, h("span", { class: "hint" }, free.length ? "" : "Every table is joined")),
       h("div", { class: "hint", style: "margin-top:6px" }, "Joins are written for you. INNER keeps only matches, LEFT keeps every row from the table before it. Adding a table also joins the tables it needs."));
   }
@@ -119,7 +119,10 @@ export function createAnalyticsView() {
     inp.addEventListener("change", () => { const v = inp.value.trim(), ci = colInfo(v); snap("countof"); s.countOf = ci ? ci.alias + "." + ci.n : v; drawOut(); });
     return h("div", { class: "line", style: "margin-top:8px" }, h("span", { class: "hint" }, "Count"),
       segmented([["rows", "Rows"], ["values", "Distinct values of"]], byVal ? "values" : "rows", (v) => { snap(); s.countOf = v === "values" ? (s.cols[0] || "u.username") : ""; draw(); }, "What to count"),
-      byVal ? inp : h("span", { class: "hint" }, "every joined row in each group"));
+      byVal ? inp : h("span", { class: "hint" }, "every joined row in each group"),
+      h("span", { class: "hint" }, "named"), h("input", { class: "mono", style: "width:110px", value: s.countAs || "", placeholder: "total", "aria-label": "Name of the count (AS)", spellcheck: "false", oninput: (e) => { snap("countas"); s.countAs = e.target.value.trim(); drawSort(); drawOut(); } }),
+      h("span", { class: "hint" }, "position"),
+      segmented([["last", "Last"], ["first", "First"]], s.countFirst ? "first" : "last", (v) => { snap(); s.countFirst = v === "first"; drawOut(); draw(); }, "Where the count goes in the select"));
   }
   function drawCols() {
     const acc = hasAccounts(s), act = s.actionable && acc;
@@ -127,7 +130,9 @@ export function createAnalyticsView() {
       h("div", { class: "line" }, ...fixedCols(s).map((k) => h("span", { class: "tchip lock" + tcOf(k), title: k === "u.username" ? "Saviynt needs the username first" : "Actionable analytics keeps the name of what it acts on" }, k)),
         ...s.cols.map((k, i) => { const chip = h("span", { class: "tchip" + tcOf(k), title: colHint(k), "data-rid": String(i), tabindex: "0",
             onkeydown: (e) => { if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); const j = i + (e.key === "ArrowLeft" ? -1 : 1); moveColTo(i, j); colsEl.querySelector(`[data-rid="${Math.max(0, Math.min(s.cols.length - 1, j))}"]`)?.focus(); } } }, k,
-          h("button", { class: "btn ic mini", "aria-label": `Remove ${k}`, onclick: () => { snap(); s.cols = s.cols.filter((x) => x !== k); draw(); } }, "✕"));
+          h("input", { class: "chipas mono", value: (s.aliases || {})[k] || "", placeholder: "AS name", "aria-label": `Name for ${k} (AS)`, title: "Optional name for this column in the result (AS name)", spellcheck: "false",
+            oninput: (e) => { snap("as:" + k); s.aliases = { ...(s.aliases || {}) }; const v = e.target.value.trim(); if (v) s.aliases[k] = v; else delete s.aliases[k]; drawOut(); } }),
+          h("button", { class: "btn ic mini", "aria-label": `Remove ${k}`, onclick: () => { snap(); s.cols = s.cols.filter((x) => x !== k); if (s.aliases) { s.aliases = { ...s.aliases }; delete s.aliases[k]; } draw(); } }, "✕"));
           chip.prepend(sortable(chip, { scope: "acols", axis: "x", getIndex: () => i, onMove: (from, to) => moveColTo(from, to), handleClass: "tgrip", title: "Drag to reorder (or Alt+← / Alt+→)" })); return chip; }), addInp),
       h("div", { class: "line", style: "margin-top:10px" },
         toggleChip("Actionable analytics", act || false, (v) => { snap(); s = setActionable(s, v); draw(); }, { title: s.count ? "Not with Count rows" : acc ? "" : "Needs the accounts table", disabled: !acc || s.count }),
@@ -181,14 +186,14 @@ export function createAnalyticsView() {
   // ---- sort and limit ----
   const sortEl = h("div"), addSortBtn = h("button", { class: "btn sm", onclick: () => { snap(); s.order = [...s.order, { col: "", dir: "ASC" }]; drawSort(); drawOut(); } }, "+ Add sort");
   const limitInp = h("input", { id: "sqlLimit", class: "mono", style: "width:90px", inputmode: "numeric", placeholder: "no limit", "aria-label": "Limit", spellcheck: "false", oninput: (e) => { snap("limit"); s.limit = e.target.value; drawOut(); } });
-  const sortCols = () => (s.count ? [...s.cols, "total"] : allColumns(s));
+  const sortCols = () => (s.count ? [...s.cols, countName(s)] : allColumns(s));
   function setSort(i, p) { snap("o:" + i); s.order = s.order.map((o, k) => (k === i ? { ...o, ...p } : o)); drawOut(); }
   function drawSort() {
     addSortBtn.disabled = s.order.length >= 3; limitInp.value = s.limit || "";
     sortEl.replaceChildren(...(s.order.length ? s.order.map((o, i) => {
-      const inp = h("input", { class: "grow mono", value: o.col, placeholder: s.count ? "a selected column, or total" : "column, such as u.enddate", spellcheck: "false", "aria-label": `Sort ${i + 1} column` });
-      attachSuggest(showAllOptions(inp), sortCols, { hint: (k) => (k === "total" ? "the number of rows in each group" : colHint(k)), max: 80, onPick: (v) => { inp.value = v; setSort(i, { col: v }); } });
-      inp.addEventListener("change", () => { const v = inp.value.trim(), c = colInfo(v); setSort(i, { col: c ? c.alias + "." + c.n : v }); });
+      const inp = h("input", { class: "grow mono", value: o.col === "total" ? countName(s) : o.col, placeholder: s.count ? `a selected column, or ${countName(s)}` : "column, such as u.enddate", spellcheck: "false", "aria-label": `Sort ${i + 1} column` });
+      attachSuggest(showAllOptions(inp), sortCols, { hint: (k) => (k === countName(s) ? "the number of rows in each group" : colHint(k)), max: 80, onPick: (v) => { inp.value = v; setSort(i, { col: s.count && v === countName(s) ? "total" : v }); } });
+      inp.addEventListener("change", () => { const v = inp.value.trim(), c = colInfo(v); setSort(i, { col: s.count && v.toLowerCase() === countName(s).toLowerCase() ? "total" : c ? c.alias + "." + c.n : v }); });
       return h("div", { class: "arow" }, h("div", { class: "line" }, h("span", { class: "where" }, i === 0 ? "SORT BY" : "THEN BY"), clearable(inp),
         segmented([["ASC", "Ascending"], ["DESC", "Descending"]], o.dir === "DESC" ? "DESC" : "ASC", (v) => setSort(i, { dir: v }), `Sort ${i + 1} direction`),
         h("button", { class: "btn ic", "aria-label": `Remove sort ${i + 1}`, onclick: () => { snap(); s.order = s.order.filter((_, k) => k !== i); draw(); } }, "✕")));
