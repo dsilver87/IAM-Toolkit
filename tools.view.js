@@ -24,7 +24,7 @@ const checks = (...chips) => h("div", { class: "line", style: "margin-top:8px" }
 export function createListsView() {
   let a = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", history = [];
   // Edit: "list" changes the list itself; "output" leaves the list alone and chains each edit from the Output (editText, with the steps so far in steps).
-  let target = "list", original = "", fmt = "plain", editText = null, steps = [];
+  let target = "list", original = "", fmt = "plain", editText = null, steps = [], chain = true, last = "";
   let sq = { quote: true, brackets: true, multiline: false, chunk: 0 };
   let outText = "", outPlain = "";   // outText is what Copy, Download and Send to use; outPlain is the list before formatting
   const status = createStatus();
@@ -32,12 +32,12 @@ export function createListsView() {
   const outArea = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The output appears here" });
   const outNote = h("span", { class: "hint" }), outMsg = h("div", { class: "hint", style: "margin-top:6px" });
   const statsA = h("div", { class: "hint" });
-  const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; original = v; editText = null; steps = []; update(); drawTools(); });
+  const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; original = v; editText = null; steps = []; last = ""; update(); drawTools(); });
   const stat = (t) => { const s = listStats(t, { ignoreCase, splitOn: splitList() }); return s.total ? `${s.total} item${s.total === 1 ? "" : "s"}, ${s.unique} unique${s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
   const plural = (n, w) => `${n.toLocaleString("en-AU")} ${w}${n === 1 ? "" : "s"}`;
-  const MAX_UNDO = 10, snapshot = () => { history.push({ a, ta: taA.value, editText, steps: [...steps], original }); if (history.length > MAX_UNDO) history.shift(); };
+  const MAX_UNDO = 10, snapshot = () => { history.push({ a, ta: taA.value, editText, steps: [...steps], original, last }); if (history.length > MAX_UNDO) history.shift(); };
   const showsEdit = () => target === "output" && editText != null;
-  const srcText = () => (showsEdit() ? editText : taA.value);
+  const srcText = () => (showsEdit() && chain ? editText : taA.value);
 
   // The text the Output is showing, before any formatting.
   function plainOf() {
@@ -49,7 +49,7 @@ export function createListsView() {
     let note, msg;
     if (fmt === "sql") { const q = sqlList(outPlain, { quote: sq.quote, brackets: sq.brackets, multiline: sq.multiline, chunk: sq.chunk, ignoreCase }); outText = q.text; note = q.count ? `${plural(q.count, "value")}${q.lists > 1 ? ` in ${q.lists} lists` : ""}, duplicates removed` : ""; }
     else { outText = outPlain; const n = outPlain.split("\n").filter((x) => x.trim()).length; note = n ? plural(n, "item") : ""; }
-    if (showsEdit()) msg = `${steps.join(", then ")}. Your list is unchanged, and the next edit continues from this result.`;
+    if (showsEdit()) msg = `${steps.join(", then ")}. Your list is unchanged.${chain ? " The next edit continues from this result." : ""}`;
     else msg = "The list as it is now. It updates as you type.";
     outArea.value = outText; outArea.rows = Math.min(10, Math.max(3, outText.split("\n").length));
     outNote.textContent = note; outMsg.textContent = msg;
@@ -59,7 +59,7 @@ export function createListsView() {
     drawOut();
     const useAs = h("button", { class: "btn", title: "Put this result into the list (Undo last brings the old list back)", onclick: () => {
       if (editText == null) return;
-      snapshot(); taA.value = editText; a = editText; editText = null; steps = [];
+      snapshot(); taA.value = editText; a = editText; editText = null; steps = []; last = "";
       status.show("✓ Result put in the list", { ttl: 3000 }); update(); drawTools();
     } }, "Use as list");
     const fmtSeg = segmented([["plain", "Plain list"], ["sql", "SQL list"]], fmt, (id) => { fmt = id; drawOutCtl(); }, "Format");
@@ -96,23 +96,24 @@ export function createListsView() {
   // An edit goes straight into the list (Edit: List) or into the Output, chained from the last result (Edit: Output).
   const apply = (fn, desc) => () => {
     snapshot();
-    if (target === "list") { a = fn(taA.value); taA.value = a; editText = null; steps = []; }
-    else { editText = fn(srcText()); steps = [...steps, desc]; }
+    if (target === "list") { a = fn(taA.value); taA.value = a; editText = null; steps = []; last = desc; }
+    else { editText = fn(srcText()); steps = chain ? [...steps, desc] : [desc]; }
     update(); drawTools();
     if (target === "output") { try { outEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch {} }
   };
-  const restore = (h0) => { a = h0.a; taA.value = h0.ta; editText = h0.editText; steps = h0.steps; original = h0.original; update(); drawTools(); };
+  const restore = (h0) => { a = h0.a; taA.value = h0.ta; editText = h0.editText; steps = h0.steps; original = h0.original; last = h0.last; update(); drawTools(); };
   const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { const h0 = history.pop(); if (h0) restore(h0); } }, "Undo last");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,
-    h("button", { class: "btn", onclick: () => { snapshot(); a = ""; original = ""; taA.value = ""; editText = null; steps = []; update(); drawTools(); } }, "Clear"),
+    h("button", { class: "btn", onclick: () => { snapshot(); a = ""; original = ""; taA.value = ""; editText = null; steps = []; last = ""; update(); drawTools(); } }, "Clear"),
     status.el);
-  const resetBtn = h("button", { class: "btn", title: "Put back what you last typed or pasted", onclick: () => { snapshot(); a = original; taA.value = original; update(); drawTools(); } }, "Reset");
+  const resetBtn = h("button", { class: "btn", title: "Put back what you last typed or pasted", onclick: () => { snapshot(); a = original; taA.value = original; last = ""; update(); drawTools(); } }, "Reset");
   const againBtn = h("button", { class: "btn", title: "Clear the Output so the next edit starts from the list again", onclick: () => { snapshot(); editText = null; steps = []; update(); drawTools(); } }, "Start again");
   function drawTools() {
     undoBtn.disabled = !history.length;
     resetBtn.hidden = target !== "list"; resetBtn.disabled = taA.value === original;
-    againBtn.hidden = target !== "output"; againBtn.disabled = editText == null;
-    editHint.textContent = target === "list" ? "edits change the list above" : "the list stays as it is; each edit continues from the Output";
+    againBtn.hidden = target !== "output" || !chain; againBtn.disabled = editText == null;
+    chainChip.hidden = target !== "output";
+    drawChain();
     frGo.textContent = target === "list" ? "Replace all → list" : "Replace all → Output";
     drawFrInfo();
   }
@@ -143,11 +144,20 @@ export function createListsView() {
   }
   const T_ = LINE_TOOLS;
   // Where an edit reads from: a list, or the Output (so edits chain: sort, then change case, then remove duplicates).
-  const editHint = h("span", { class: "hint" });
-  const routeRow = h("div", { class: "line", title: "Works on every line. In List mode the list itself changes (Reset and Undo last bring it back). In Output mode your list is left alone." },
+  const chainChip = chip("Chain edits", true, (v) => { chain = v; update(); drawTools(); }, { title: "On: each edit continues from the Output. Off: each edit starts from the list and replaces the Output." });
+  chainChip.hidden = true;
+  const routeRow = h("div", { class: "line", title: "Works on every line. Change the list: the list itself changes (Reset and Undo last bring it back). Keep the list: your list is left alone and the result shows in the Output." },
     h("span", { class: "hint" }, "Edit"),
-    segmented([["list", "List", "Change the list itself"], ["output", "Output", "Leave the list alone and show the result in the Output"]], target, (v) => { target = v; update(); drawTools(); }, "Edit"),
-    editHint, h("span", { class: "spacer" }), resetBtn, againBtn);
+    segmented([["list", "Change the list", "The edit changes the list box itself"], ["output", "Keep the list, show result below", "Leave the list alone and put the result in the Output"]], target, (v) => { target = v; update(); drawTools(); }, "Edit"),
+    chainChip, h("span", { class: "spacer" }), resetBtn);
+  // A line that says what the Output is made of: List → step → step → Output.
+  const chainEl = h("div", { class: "line chainline", "aria-live": "polite" });
+  function drawChain() {
+    const tag = (t, cls = "") => h("span", { class: "stag " + cls }, t), arrow = () => h("span", { class: "hint" }, "→");
+    const list = target === "list" ? (last ? [tag("List"), arrow(), tag(last, "on"), arrow(), tag("List")] : []) : [tag("List"), arrow(), ...(steps.length ? steps.flatMap((t) => [tag(t, "on"), arrow()]) : []), tag("Output")];
+    chainEl.hidden = !list.length;
+    chainEl.replaceChildren(...list, ...(target === "output" && chain ? [h("span", { class: "spacer" }), againBtn] : []));
+  }
   const editRow = h("div", { class: "line" },
     menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { items: [["Low → High", "2 10 100", T_.sortNum], ["High → Low", "100 10 2", T_.sortNumDesc]] }, { items: [["By length", "a bb ccc", T_.sortLen]] }]),
     menuBtn("Case", [
@@ -159,9 +169,8 @@ export function createListsView() {
   // ---- find and replace, with saved presets ----
   let fr = { find: "", repl: "", regex: false, ic: false }, presets = cleanFindPresets(STARTER_PRESETS), presetPick = "", frForm = null;
   const frInfo = h("div", { class: "hint", style: "min-height:0;margin:2px 0" }), frErr = h("div", { class: "err", hidden: true });
-  let frDet = null;
-  const frFind = h("input", { type: "text", class: "grow mono", placeholder: "Find", "aria-label": "Find", spellcheck: "false", oninput: (e) => { fr.find = e.target.value; drawFrInfo(); } });
-  const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
+    const frFind = h("input", { type: "text", class: "grow mono", placeholder: "Find", "aria-label": "Find", spellcheck: "false", oninput: (e) => { fr.find = e.target.value; drawFrInfo(); } });
+  const frRepl = h("input", { type: "text", class: "grow mono", placeholder: "Replace with", title: "Leave this empty to delete the match", "aria-label": "Replace with", spellcheck: "false", oninput: (e) => { fr.repl = e.target.value; drawFrInfo(); } });
   const frRe = chip("Regex", false, (v) => { fr.regex = v; drawFrInfo(); }, { title: "Use a pattern, with (…) groups you can put back as $1, $2 and so on" }), frIc = chip("Ignore case", false, (v) => { fr.ic = v; drawFrInfo(); }, { title: "Applies to Find only. Comparing lists has its own Ignore case switch." });
   const frOpts = () => ({ find: fr.find, repl: fr.repl, regex: fr.regex, ignoreCase: fr.ic });
   const frRun = () => replaceLines(srcText(), frOpts());
@@ -177,7 +186,7 @@ export function createListsView() {
   const loadPresets = () => { try { chrome.storage.local.get("findPresets").then((r) => { if (r.findPresets !== undefined) { presets = cleanFindPresets(r.findPresets); drawPresets(); } }).catch(() => {}); } catch {} };
   const storePresets = async () => { try { await chrome.storage.local.set({ findPresets: presets }); } catch {} };
   try { chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch.findPresets) { presets = cleanFindPresets(ch.findPresets.newValue); if (!presets.some((p) => p.name === presetPick)) presetPick = ""; drawPresets(); } }); } catch {}
-  const setFr = (p) => { if (frDet) frDet.open = true; fr = { find: p.find, repl: p.repl, regex: p.regex, ic: p.ic }; frFind.value = p.find; frRepl.value = p.repl; frRe.setOn(p.regex); frIc.setOn(p.ic); drawFrInfo(); };
+  const setFr = (p) => { fr = { find: p.find, repl: p.repl, regex: p.regex, ic: p.ic }; frFind.value = p.find; frRepl.value = p.repl; frRe.setOn(p.regex); frIc.setOn(p.ic); drawFrInfo(); };
   function drawPresets() {
     const cur = presets.find((p) => p.name === presetPick);
     const pickSel = h("select", { "aria-label": "Saved find and replace", onchange: (e) => { presetPick = e.target.value; frForm = null; const p = presets.find((x) => x.name === presetPick); if (p) setFr(p); drawPresets(); } },
@@ -210,11 +219,10 @@ export function createListsView() {
   }
   put(frEl,
     h("div", { class: "head" }, h("span", { class: "label" }, "Edit"), h("span", { class: "spacer" })),
-    routeRow,
+    routeRow, chainEl,
     h("div", { class: "eblk" }, h("div", { class: "esub" }, "Quick edits"), editRow),
-    frDet = h("details", { class: "eblk fdet" }, h("summary", { class: "esub" }, "Find and replace"),
-      h("div", { class: "line" }, frFind, h("span", { class: "hint" }, "→"), frRepl),
-      h("div", { class: "line" }, frRe, frIc, h("span", { class: "hint" }, "Leave Replace with empty to delete the match."), h("span", { class: "spacer" }), frGo),
+    h("div", { class: "eblk" }, h("div", { class: "esub" }, "Find and replace"),
+      h("div", { class: "line" }, frFind, h("span", { class: "hint" }, "→"), frRepl, frRe, frIc, frGo),
       frInfo, frErr, frPresetEl));
   drawPresets(); loadPresets();
   root.append(inputsEl, frEl, outEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your list stays in this browser and is never sent anywhere. It is kept only if you save a workspace. Saved find and replace entries are also kept in this browser."));
