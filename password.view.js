@@ -34,8 +34,8 @@ export function createPasswordView() {
     oninput: (e) => { on(e.target.value); save(); generate(); } });
   const check = (key, text, extra) => h("div", { class: "line" },
     h("span", { class: "grow" }, toggleChip(text, o[key], (v) => { o[key] = v; save(); drawOpts(); generate(); })),
-    o[key] ? h("span", { class: "hint" }, "min") : null,
-    o[key] ? small(o.min[key], (v) => (o.min[key] = v === "" ? 0 : Number(v))) : null,
+    o[key] && o.min && key in o.min ? h("span", { class: "hint" }, "min") : null,
+    o[key] && o.min && key in o.min ? small(o.min[key], (v) => (o.min[key] = v === "" ? 0 : Number(v))) : null,
     o[key] ? extra : null);
   const number = (key, lo, hi) => h("input", { type: "number", min: lo, max: hi, value: o[key], style: "width:80px",
     oninput: (e) => { o[key] = e.target.value; save(); drawEntropy(); generate(); } });
