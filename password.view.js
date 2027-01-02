@@ -1,5 +1,7 @@
 import { createStatus } from "./status.js";
+import { chip as toggleChip } from "./chips.js";
 import { h } from "./builder.js";
+import { outputBar } from "./outputbar.js";
 import { generatePassword, estimateEntropyBits, entropyLabel, buildCharset } from "./lib/password.js";
 
 const LS = "pwOptions";
@@ -28,13 +30,12 @@ export function createPasswordView() {
     drawOut();
   }
 
-  const small = (value, on, ph = "") => h("input", { type: "number", min: 0, max: 128, value, placeholder: ph, style: "width:52px",
+  const small = (value, on, ph = "") => h("input", { type: "number", min: 0, max: 128, value, placeholder: ph, style: `width:${ph ? 66 : 52}px`,
     oninput: (e) => { on(e.target.value); save(); generate(); } });
   const check = (key, text, extra) => h("div", { class: "line" },
-    h("label", { class: "opt grow", style: "margin-top:0" },
-      h("input", { type: "checkbox", checked: o[key], onchange: (e) => { o[key] = e.target.checked; save(); drawOpts(); generate(); } }), h("span", {}, text)),
-    o[key] ? h("span", { class: "hint" }, "min") : null,
-    o[key] ? small(o.min[key], (v) => (o.min[key] = v === "" ? 0 : Number(v))) : null,
+    h("span", { class: "grow" }, toggleChip(text, o[key], (v) => { o[key] = v; save(); drawOpts(); generate(); })),
+    o[key] && o.min && key in o.min ? h("span", { class: "hint" }, "min") : null,
+    o[key] && o.min && key in o.min ? small(o.min[key], (v) => (o.min[key] = v === "" ? 0 : Number(v))) : null,
     o[key] ? extra : null);
   const number = (key, lo, hi) => h("input", { type: "number", min: lo, max: hi, value: o[key], style: "width:80px",
     oninput: (e) => { o[key] = e.target.value; save(); drawEntropy(); generate(); } });
@@ -62,13 +63,12 @@ export function createPasswordView() {
   function drawOut() {
     outEl.replaceChildren(...(error ? [h("div", { class: "err" }, error)] : [
       h("div", { class: "panel" },
-        h("div", { class: "head" }, h("span", { class: "label" }, `${list.length} generated`), ),
-        ...list.map((pw) => h("div", { class: "line" }, h("input", { class: "mono val grow", value: pw, readonly: true, spellcheck: "false", onfocus: (e) => e.target.select() }), copyBtn(pw))))]));
+        outputBar({ label: `${list.length} generated`, get: () => list.join("\n"), send: false, status, what: `${list.length} password${list.length === 1 ? "" : "s"}`, copyTitle: "Copy all passwords, one per line" }),
+        ...list.map((pw) => h("div", { class: "line" }, h("input", { class: "mono val grow", value: pw, readonly: true, spellcheck: "false", onfocus: (e) => e.target.select() }), ...(list.length > 1 ? [copyBtn(pw)] : []))))]));
   }
 
   const status = createStatus();
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: generate }, "Regenerate"), status.el,
-    h("span", { class: "spacer" }), h("button", { class: "btn primary", title: "Copy all passwords, one per line", onclick: () => { navigator.clipboard.writeText(list.join("\n")); status.show(`✓ Copied ${list.length} password${list.length === 1 ? "" : "s"}`, { kind: "neu", ttl: 2000 }); } }, "Copy"));
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: generate }, "Regenerate"), status.el);
   root.append(optsEl, outEl);
   drawOpts(); generate();
   return root;

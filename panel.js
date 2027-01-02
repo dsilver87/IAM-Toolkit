@@ -1,5 +1,10 @@
 import { SAVIYNT_SNIPPETS, ENTRA_USER_SNIPPETS, ENTRA_DEVICE_SNIPPETS } from "./lib/snippets.js";
 import { h, createBuilder } from "./builder.js";
+import { migrateStorage } from "./lib/schema.js";
+import { initWorkspaces } from "./workspaces.js";
+import { ID_ALIASES } from "./lib/workspaces.js";
+import { cleanWorkflows, STARTER_WORKFLOWS } from "./lib/workflows.js";
+import { setSendHook } from "./sendto.js";
 import { BUILD_DATE } from "./buildinfo.js";
 import { createGraphQueryView, createGraphBatchView } from "./graph.view.js";
 import { createGuidView, createSidView, createUacView } from "./identity.view.js";
@@ -9,7 +14,9 @@ import { createJwtView } from "./jwt.view.js";
 import { createPasswordView } from "./password.view.js";
 import { createSaviyntCsvView } from "./csv.view.js";
 import { createGroupCsvView } from "./groupcsv.view.js";
+import { createMergeCsvView } from "./mergecsv.view.js";
 import { createAccountCsvView } from "./accountcsv.view.js";
+import { createWorkflowsView } from "./workflows.view.js";
 import { createListsView, createEncodeView, createDiffView, createJsonView } from "./tools.view.js";
 import { renderSettings } from "./settings.js";
 import { createReferenceView } from "./reference.view.js";
@@ -44,6 +51,9 @@ import {
 } from "./lib/saviyntRule.js";
 import { entraTips } from "./lib/entraTips.js";
 import { installA11y } from "./a11y.js";
+import { installShortcuts } from "./shortcuts.js";
+import { initTour } from "./tour.js";
+import { startAuto as startSyncFolder } from "./syncfolder.js";
 import {
   ENTRA_RULE_LIMIT, ENTRA_BUILDER_EXPR_LIMIT, ENTRA_ATTRIBUTES, DEVICE_ATTRIBUTES, DEVICE_VALUE_HINTS, entraAtomRe, ENTRA_OPERATORS, LIST_OPS,
   entraAttrType, operatorsForEntraAttr, formatEntraValue, newEntraRow, parseEntraAtom, ENTRA_ATOM_RE,
@@ -118,8 +128,7 @@ const entraBuilder = (obj) => { const dev = obj === "device"; return createBuild
   // NOT, any/all and the type tag sit beside the attribute name so each condition is two lines, like Saviynt.
   rowExtras(row, ctx, h, select) {
     const type = entraAttrType(row.attr), list = LIST_OPS.has(row.op);
-    const not = h("label", { class: "opt", style: "margin:0", title: "Wrap this condition in -not ( )" },
-      h("input", { type: "checkbox", checked: !!row.negate, onchange: (e) => ctx.update({ negate: e.target.checked }) }), h("span", {}, "NOT"));
+    const not = h("button", { type: "button", class: "pill" + (row.negate ? " on" : ""), "aria-pressed": String(!!row.negate), title: "Wrap this condition in -not ( )", onclick: (e) => { const v = !row.negate; e.currentTarget.classList.toggle("on", v); e.currentTarget.setAttribute("aria-pressed", String(v)); ctx.update({ negate: v }); } }, "NOT");
     const quant = select([["any", "any item"], ["all", "all items"]], row.quant || "any", (v) => ctx.update({ quant: v }));
     const kinds = ["eq", "ne"].includes(row.op) ? ["string", "number", "null"] : ["string", "number"];
     if (type === "plans") return [quant, not];
@@ -161,6 +170,7 @@ const I = {   // 24x24 outline icons, drawn inline (the extension can't load an 
   group: "M7 9a2.5 2.5 0 105 0 2.5 2.5 0 00-5 0 M3 19a5.5 5.5 0 0111 0 M15 6.5a2.5 2.5 0 010 5 M17 14a5 5 0 014 5", hash: "M5 9h14 M5 15h14 M10 4L8 20 M16 4l-2 16",
   id: "M4 6h16v12H4z M8 11a1.5 1.5 0 103 0 1.5 1.5 0 00-3 0 M7 15a3 3 0 015 0 M14 10h4 M14 14h3", shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z M9 12l2 2 4-4",
   key: "M5 17a3 3 0 106 0 3 3 0 10-6 0 M10 14l10-10 M17 7l3 3 M14 10l2 2", code: "M9 7l-5 5 5 5 M15 7l5 5-5 5", cal: "M5 6h14v14H5z M5 10h14 M9 3v4 M15 3v4",
+  flow: "M4 4h6v6H4z M14 14h6v6h-6z M10 7h4a2 2 0 012 2v5",
   clock: "M12 3a9 9 0 100 18 9 9 0 000-18z M12 7v5l3 2", list: "M9 7h11 M9 12h11 M9 17h11 M4.5 7h.01 M4.5 12h.01 M4.5 17h.01", diff: "M6 8h8 M10 4v8 M6 18h8",
   db: "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6 M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6",
   json: "M8 4c-2 0-3 1-3 3v2c0 1-1 2-2 3 1 1 2 2 2 3v2c0 2 1 3 3 3 M16 4c2 0 3 1 3 3v2c0 1 1 2 2 3-1 1-2 2-2 3v2c0 2-1 3-3 3", lock: "M6 11h12v9H6z M8 11V8a4 4 0 018 0v3",
@@ -169,7 +179,7 @@ const icon = (k) => { const s = document.createElementNS("http://www.w3.org/2000
 const SECTIONS = [
   ["Saviynt", [
     ["Saviynt rule builder", "filter", "Build Advance Config conditions with AND / OR and groups", saviynt],
-    ["Analytics builder", "db", "Build the SQL for Saviynt's Analytics Data Analyzer from users, accounts and endpoints", createAnalyticsView],
+    ["SQL query builder", "db", "Build the SQL for Saviynt's Analytics Data Analyzer from users, accounts and endpoints", createAnalyticsView],
     ["User import CSV", "table", "Edit and generate Saviynt user import files, with dates sorted out", createSaviyntCsvView, true],
     ["Account import CSV", "list", "Build the file for Saviynt's Upload Account, with endpoint, status and owners checked", createAccountCsvView]]],
   ["Microsoft", [
@@ -188,8 +198,10 @@ const SECTIONS = [
     ["Cron", "cal", "Read and build cron schedules", createCronView],
     ["Time converter", "clock", "Convert a time between time zones", createTimeView]]],
   ["Tools", [
-    ["Lists", "list", "Clean up, compare and combine lists", createListsView],
-    ["Diff", "diff", "Compare two versions of some text", createDiffView],
+    ["Merge CSV", "stack", "Stack the parts of a Saviynt export into one file, count rows by endpoint and task type, and export the rows behind a count", createMergeCsvView, true],
+    ["List editor", "list", "Clean up, edit and combine a list (sort, change case, remove duplicates, find and replace), and format values as a SQL IN list", createListsView],
+    ["Workflows", "flow", "Run pasted text through a saved chain of steps, for example a CSV column to a SQL IN list", createWorkflowsView],
+    ["Compare", "diff", "Compare two texts line by line to see what changed, or two lists to see what is only in one and what is in both", createDiffView],
     ["JSON", "json", "Format, minify and validate JSON", createJsonView],
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],
 ];
@@ -220,13 +232,11 @@ function toggleSec(sec) {
   applyFold();
 }
 chrome.storage.local.get("foldedSections").then((r) => { if (Array.isArray(r.foldedSections)) { folded = new Set(r.foldedSections); applyFold(); } }).catch(() => {});
-const ID_ALIAS = { "saviynt-csv": "saviynt-user-import-csv", "tools-password": "tools-password-generator", "saviynt-rule-builder": "saviynt-saviynt-rule-builder", "microsoft-group-members-csv": "microsoft-entra-group-members-csv" }; // links and saved state from before the rename
 function show(id) {
-  id = ID_ALIAS[id] || id;
   const t = TOOLS.find((x) => x.id === id) || TOOLS[0];
   [...nav.querySelectorAll(".tool")].forEach((b) => b.classList.toggle("on", b.dataset.id === t.id));
   curSec = t.sec; applyFold();
-  document.getElementById("tTitle").textContent = t.name; document.getElementById("tDesc").textContent = t.desc; document.title = t.name + " · IAM Toolkit";
+  document.getElementById("tTitle").textContent = t.name; document.getElementById("tDesc").textContent = t.desc; document.getElementById("tDesc").title = t.desc; document.title = t.name + " · IAM Toolkit";
   const v = (made[t.id] ||= t.make());
   main.replaceChildren(h("div", { class: "content" + (t.wide ? " wide" : "") }, v));
   setRail(v.rail); watchGutter();
@@ -234,20 +244,16 @@ function show(id) {
   main.scrollTop = 0;
   try { chrome.storage.local.set({ lastTool: t.id }); } catch {}
 }
+const workspaces = initWorkspaces(document.getElementById("workspaces"), { tools: TOOLS, made, current: () => location.hash.slice(1), ensure: (id) => (made[id] ||= TOOLS.find((t) => t.id === id).make()), open: (id) => { if (id) go(id); } });
+setSendHook({ ensure: (id) => (made[id] ||= TOOLS.find((t) => t.id === id).make()), go: (id) => go(id) });
+document.getElementById("mWorkspaces").addEventListener("click", () => { closeMenu(); workspaces.open(); });
 function go(id) { if (location.hash === "#" + id) show(id); else location.hash = id; }
-window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+window.addEventListener("hashchange", () => { const raw = location.hash.slice(1), id = ID_ALIASES[raw] || raw; if (id !== raw) history.replaceState(null, "", "#" + id); show(id); });
 // First load: a link wins, then the last tool used (older versions stored a tab name plus a sub-tab).
-chrome.storage.local.get(null).then((r) => {
-  let id = ID_ALIAS[location.hash.slice(1)] || location.hash.slice(1);
-  if (!TOOLS.some((t) => t.id === id)) {
-    id = ID_ALIAS[r.lastTool] || r.lastTool;
-    if (!TOOLS.some((t) => t.id === id)) {
-      const legacy = { "Rule builders": r["sub:rules"] === "Entra" ? "Microsoft" : "Saviynt", "MS Graph": "Microsoft", Graph: "Microsoft", Cron: "Time", JWT: "Decoders", Identity: "Decoders", Password: "Tools" };
-      const secName = legacy[r.lastTabName] || r.lastTabName, key = { Saviynt: "saviynt", Microsoft: "microsoft", Decoders: "identity", Time: "time", Tools: "tools" }[secName];
-      const sub = key && r["sub:" + key];
-      id = (TOOLS.find((t) => t.sec === secName && t.name === sub) || TOOLS.find((t) => t.sec === secName) || TOOLS[0]).id;
-    }
-  }
+migrateStorage(chrome.storage.local, TOOLS).catch(() => null).then(() => chrome.storage.local.get(["lastTool", "tourDone"])).then((r) => {
+  if (r.tourDone === undefined) { try { chrome.storage.local.set({ tourDone: true }); } catch {} if (r.lastTool === undefined) setTimeout(() => tour.open(), 300); }
+  let id = location.hash.slice(1); id = ID_ALIASES[id] || id;
+  if (!TOOLS.some((t) => t.id === id)) id = TOOLS.some((t) => t.id === (ID_ALIASES[r.lastTool] || r.lastTool)) ? (ID_ALIASES[r.lastTool] || r.lastTool) : TOOLS[0].id;
   if (location.hash.slice(1) !== id) history.replaceState(null, "", "#" + id);
   show(id);
 }).catch(() => show(TOOLS[0].id));
@@ -327,15 +333,46 @@ document.getElementById("sver").textContent = chrome.runtime.getManifest().versi
   if (kbd) kbd.textContent = mac ? "⌘ K" : "Ctrl K"; if (btn) btn.title = "Find a tool (" + (mac ? "⌘K" : "Ctrl+K") + ")"; }
 const jump = document.getElementById("jump"), jumpIn = document.getElementById("jumpIn"), jumpList = document.getElementById("jumpList");
 let jumpSel = 0, jumpItems = [];
+// Command palette (Ctrl K): tools, actions, and your saved workspaces, workflows and SQL queries.
+let paletteExtra = [];
+const theme = () => { const r = document.documentElement, cur = r.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"), n = cur === "dark" ? "light" : "dark"; localStorage.setItem("theme", n); r.setAttribute("data-theme", n); };
+const ACTIONS = [
+  ["Open Settings", "Appearance, save and backup, sync folder", () => openSettings()],
+  ["Save a workspace", "Keep what is typed into the tools you have opened", () => workspaces.open()],
+  ["Switch between light and dark", "Theme", theme],
+  ["Reference tables", "Endpoints, employee types and your own tables", () => go("reference")],
+  ["User guide", "Opens in a new tab", () => chrome.tabs.create({ url: chrome.runtime.getURL("guide.html") })],
+  ["What's new", "Opens in a new tab", () => chrome.tabs.create({ url: chrome.runtime.getURL("whatsnew.html") })],
+  ["Take the tour", "A short first-run walkthrough", () => tour.open()],
+  ["Keyboard shortcuts", "", () => shortcuts.open()],
+];
+async function loadExtra() {
+  const out = [];
+  try { for (const n of await workspaces.names()) out.push({ kind: "Workspace", label: n, sub: "Open this workspace", run: () => workspaces.openNamed(n) }); } catch {}
+  try {
+    const cur = (await chrome.storage.local.get("workflows")).workflows;
+    for (const w of cleanWorkflows(cur === undefined ? STARTER_WORKFLOWS : cur)) out.push({ kind: "Workflow", label: w.name, sub: w.description || "Open in Workflows", run: () => { const v = made["tools-workflows"] ||= TOOLS.find((t) => t.id === "tools-workflows").make(); go("tools-workflows"); const sel = v.querySelector("select[aria-label='Saved workflow']"); if (sel) { sel.value = w.name; sel.dispatchEvent(new Event("change", { bubbles: true })); } } });
+  } catch {}
+  try {
+    const sid = "saviynt-sql-query-builder";
+    for (const q of ((await chrome.storage.local.get("savedRules")).savedRules || []).filter((x) => x.kind === "analytics" && x.text))
+      out.push({ kind: "SQL query", label: q.name || "Unnamed query", sub: q.text.replace(/\s+/g, " ").slice(0, 90), run: () => { const v = made[sid] ||= TOOLS.find((t) => t.id === sid).make(); go(sid); v.loadText && v.loadText(q.text); } });
+  } catch {}
+  paletteExtra = out;
+}
+const paletteItems = () => [...TOOLS.map((t) => ({ kind: t.sec, label: t.name, sub: t.desc, id: t.id, run: () => go(t.id) })), ...ACTIONS.map(([label, sub, run]) => ({ kind: "Action", label, sub, run })), ...paletteExtra];
 function drawJump() {
-  const q = jumpIn.value.trim().toLowerCase();
-  jumpItems = TOOLS.filter((t) => !q || (t.name + " " + t.sec + " " + t.desc).toLowerCase().includes(q));
+  const words = jumpIn.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  jumpItems = paletteItems().filter((it) => { const hay = (it.label + " " + it.kind + " " + it.sub).toLowerCase(); return words.every((w) => hay.includes(w)); });
+  // With nothing typed, the tools you used last come first.
+  if (!words.length) { const rec = recentTools(); const rank = (it) => { const k = it.id ? rec.indexOf(it.id) : -1; return k < 0 ? 99 : k; }; jumpItems = jumpItems.map((it, i) => [it, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map((x) => x[0]).map((it) => (rank(it) < 99 ? { ...it, kind: "Recent" } : it)); }
   jumpSel = Math.min(jumpSel, Math.max(0, jumpItems.length - 1));
   jumpList.replaceChildren(...(jumpItems.length ? jumpItems.map((t, i) => h("li", { role: "option", class: i === jumpSel ? "on" : "", onclick: () => pick(t), onmousemove: () => { jumpSel = i; [...jumpList.children].forEach((x, k) => x.classList.toggle("on", k === i)); } },
-    h("span", { class: "jsec" }, t.sec), h("span", {}, t.name), h("span", { class: "jdesc" }, t.desc))) : [h("li", { class: "jdesc" }, "No tool matches")]));
+    h("span", { class: "jsec" }, t.kind), h("span", {}, t.label), h("span", { class: "jdesc" }, t.sub))) : [h("li", { class: "jdesc" }, "Nothing matches")]));
 }
-function pick(t) { jump.close(); go(t.id); }
-function openJump() { jumpIn.value = ""; jumpSel = 0; drawJump(); if (!jump.open) jump.showModal(); jumpIn.focus(); }
+const recentTools = () => { try { return JSON.parse(localStorage.getItem("recentTools") || "[]").slice(0, 5); } catch { return []; } };
+function pick(t) { jump.close(); if (t.id) { try { localStorage.setItem("recentTools", JSON.stringify([t.id, ...recentTools().filter((x) => x !== t.id)].slice(0, 5))); } catch {} } t.run(); }
+function openJump() { jumpIn.value = ""; jumpSel = 0; drawJump(); if (!jump.open) jump.showModal(); jumpIn.focus(); loadExtra().then(() => { if (jump.open) drawJump(); }); }
 jumpIn.addEventListener("input", () => { jumpSel = 0; drawJump(); });
 jumpIn.addEventListener("keydown", (e) => {
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); jumpSel = (jumpSel + (e.key === "ArrowDown" ? 1 : -1) + jumpItems.length) % Math.max(1, jumpItems.length); drawJump(); jumpList.children[jumpSel]?.scrollIntoView({ block: "nearest" }); }
@@ -346,3 +383,8 @@ document.getElementById("jumpBtn").addEventListener("click", openJump);
 document.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") { e.preventDefault(); jump.open ? jump.close() : openJump(); } });
 
 installA11y();
+startSyncFolder();
+const shortcuts = installShortcuts({ tools: TOOLS, current: () => nav.querySelector(".tool.on")?.dataset.id, go, openJump });
+const tour = initTour(document.getElementById("tour"), { done: () => { try { chrome.storage.local.set({ tourDone: true }); } catch {} } });
+document.getElementById("mTour").addEventListener("click", () => { closeMenu(); tour.open(); });
+document.getElementById("mKeys").addEventListener("click", () => { closeMenu(); shortcuts.open(); });

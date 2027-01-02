@@ -1,5 +1,6 @@
 import { createStatus } from "./status.js";
 import { h, exampleChips } from "./builder.js";
+import { outputBar } from "./outputbar.js";
 import {
   bytesToGuid, bytesToBase64, bytesToHex, bytesToLdap, parseGuidInput, parseSidInput, sidParts,
   UAC_FLAGS, UAC_COMMON, parseUac, uacUnknownBits,
@@ -47,6 +48,7 @@ export const createSidView = () => converter({
 
 export function createUacView() {
   let n = 512;
+  const status = createStatus();
   const input = h("input", { class: "mono val", style: "width:100%;margin-top:6px", value: "512", spellcheck: "false", oninput: (e) => { fromText(e.target.value); } });
   const err = h("div", { class: "err" }), info = h("div", { class: "hint", style: "margin-top:6px" }), grid = h("div", { class: "panel" });
   const chips = h("div", { class: "chips" }, UAC_COMMON.map(([v, l]) => h("button", { onclick: () => { n = v; input.value = String(n); err.textContent = ""; drawGrid(); } }, `${v} · ${l}`)));
@@ -62,10 +64,8 @@ export function createUacView() {
     }));
   }
   drawGrid();
-  const root = h("div", {}, h("div", { class: "panel" }, h("span", { class: "label" }, "userAccountControl"), input, err, info, chips,
+  const root = h("div", {}, h("div", { class: "panel" }, outputBar({ label: "userAccountControl", get: () => String(n), send: false, status, what: () => String(n), copyTitle: "Copy the decimal value" }), input, err, info, chips,
     h("div", { class: "hint", style: "margin-top:8px" }, "Type a value (decimal or 0x hex) to decode it, or tick flags to build one.")), grid);
-  const status = createStatus();
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: () => { n = 0; input.value = "0"; err.textContent = ""; drawGrid(); } }, "Clear flags"), status.el,
-    h("span", { class: "spacer" }), h("button", { class: "btn primary", title: "Copy the decimal value", onclick: () => { navigator.clipboard.writeText(String(n)); status.show(`✓ Copied ${n}`, { kind: "neu", ttl: 2000 }); } }, "Copy"));
+  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, h("button", { class: "btn", onclick: () => { n = 0; input.value = "0"; err.textContent = ""; drawGrid(); } }, "Clear flags"), status.el);
   return root;
 }

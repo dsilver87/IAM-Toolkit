@@ -1,4 +1,6 @@
 import { createStatus } from "./status.js";
+import { chip as toggleChip } from "./chips.js";
+import { sendMenu } from "./sendto.js";
 import { h } from "./builder.js";
 import { highlightCsv } from "./highlight.js";
 import { createSavedList, replaceSaved } from "./saved.js";
@@ -6,6 +8,7 @@ import { CSV_SNIPPETS } from "./lib/snippets.js";
 import { moveIndex } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
 import { SAVIYNT_ATTRIBUTES } from "./lib/saviyntRule.js";
+import { DEFAULT_QUICK } from "./lib/extras.js";
 import { parseSet, serializeSet, templateVars, expandDefaults } from "./lib/template.js";
 import { insertMenu } from "./insertmenu.js";
 import { createItemsList } from "./fillitemsui.js";
@@ -18,7 +21,6 @@ import { safeName, resolveFileName } from "./lib/filename.js";
 import { parseColumnList, parseCsv, toCsv, gridToTable, dateReport, mergeTables, checkTable, addUsernames, matchHeader, looksLikeHeaderRow, tidyHeaders } from "./lib/csv.js";
 
 const put = (el, ...k) => el.replaceChildren(...k.flat().filter((x) => x != null && x !== false));
-const DEFAULT_QUICK = [["Identity", ["username", "firstname", "lastname", "email"]], ["Dates", ["startdate", "enddate"]], ["Job", ["employeeType", "title", "departmentname", "manager"]]].map(([n, c]) => ({ name: n, cols: c.join(",") }));
 const QKEY = "csvQuickAdds";
 
 
@@ -180,6 +182,8 @@ export function createSaviyntCsvView() {
   altArrowMove(quickEdit, (rid, d) => { const [g, i] = rid.split(":").map(Number), l = quickCols(quick[g]), to = i + d; if (to < 0 || to >= l.length) return;
     quick[g].cols = moveIndex(l, i, to).join(","); saveQuick(); drawQuickEdit(); quickEdit.querySelector(`[data-rid="${g}:${to}"] .mv`)?.focus(); }, ["ArrowLeft", "ArrowRight"]);
   try { chrome.storage.local.get(QKEY).then((r) => { if (Array.isArray(r[QKEY])) { quick = r[QKEY]; drawQuickEdit(); } }); } catch {}
+  // A sync or an import changed them from outside: pick them up, unless they are what this window just saved.
+  try { chrome.storage.onChanged.addListener((ch, area) => { if (area === "local" && ch[QKEY] && Array.isArray(ch[QKEY].newValue) && JSON.stringify(ch[QKEY].newValue) !== JSON.stringify(quick) && !quickOpen) { quick = ch[QKEY].newValue; drawQuickEdit(); } }); } catch {}
   drawQuickEdit();
 
   function drawCols() {
@@ -192,7 +196,7 @@ export function createSaviyntCsvView() {
       saveOpen ? h("div", { class: "line", style: "margin:6px 0" },
         h("input", { class: "grow", id: "csv-setname", value: saveName, placeholder: "Name it, e.g. New Starter", maxlength: "60", spellcheck: "false", oninput: (e) => { saveName = e.target.value; },
           onkeydown: (e) => { if (e.key === "Enter") doSaveSet(); else if (e.key === "Escape") { saveOpen = false; keepNote = true; drawAll(); } } }),
-        hasDefaults() ? h("label", { class: "opt", style: "margin:0", title: "Save the fill values with the columns as a template" }, h("input", { type: "checkbox", checked: saveFill, onchange: (e) => { saveFill = e.target.checked; } }), h("span", {}, "Include fill values (template)")) : null,
+        hasDefaults() ? toggleChip("Include fill values", saveFill, (v) => { saveFill = v; }, { title: "Save the fill values with the columns as a template" }) : null,
         h("button", { class: "btn primary", onclick: doSaveSet }, "Save"),
         h("button", { class: "btn", onclick: () => { saveOpen = false; keepNote = true; drawAll(); } }, "Cancel")) : null,
       h("div", { class: "tg" }, columns.map((c, k) => { const chip = h("span", { class: "chip", "data-rid": String(k) },
@@ -234,7 +238,7 @@ export function createSaviyntCsvView() {
       else put(leftEl, n ? h("button", { type: "button", class: "linkbtn", "aria-expanded": String(previewOpen), onclick: () => { previewOpen = !previewOpen; drawFoot(); } }, (previewOpen ? "▾ " : "▸ ") + "Preview") : h("span", { class: "hint" }, "Give a column a value and new rows start with it."));
       prevBox.hidden = !(previewOpen && n && !r.emptyRefs.length);
       put(prevBox, ...columns.flatMap((c, k) => (r.values[k] !== "" && r.values[k] != null ? [h("span", { class: "k" }, c), h("span", {}, r.values[k])] : [])));
-      put(actsEl, n ? h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: applyEmpty, onchange: (e) => { applyEmpty = e.target.checked; } }), h("span", {}, "only empty cells")) : null,
+      put(actsEl, n ? toggleChip("Only empty cells", applyEmpty, (v) => { applyEmpty = v; }) : null,
         n ? h("button", { class: "btn", title: "Write these values into the rows already in the table", onclick: applyDefaults }, "Apply to rows") : null);
     }
     drawHead(); drawOnce(); drawFoot();
@@ -375,12 +379,12 @@ export function createSaviyntCsvView() {
     const csv = toCsv(columns, rows, { eol, bom }), lines = csv.split(/\r?\n/);
     const preview = lines.length > 40 ? lines.slice(0, 40).join("\n") + `\n… (${rows.length} data rows in total)` : csv;
     put(outEl,
-      h("div", { class: "head" }, h("span", { class: "label" }, "CSV output"), h("span", { class: "spacer" }), copyBtn),
+      h("div", { class: "head" }, h("span", { class: "label" }, "CSV output"), h("span", { class: "spacer" }), sendMenu(() => (rows.some((r) => r.some(Boolean)) ? toCsv(columns, rows, { eol: "\n", bom: false }) : ""), { self: "saviynt-user-import-csv", status }), copyBtn),
       h("pre", { style: "max-height:240px;overflow:auto;word-break:normal;white-space:pre" }, ...highlightCsv(preview)),
       h("details", { class: "fopts", open: optsOpen ? "" : null, ontoggle: (e) => { optsOpen = e.target.open; } }, h("summary", {}, "File options"),
         h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Line endings"),
           h("select", { onchange: (e) => { eol = e.target.value; drawOut(); } }, [["\r\n", "Windows (CRLF)"], ["\n", "Unix (LF)"]].map(([v, l]) => { const o = h("option", { value: v }, l); if (v === eol) o.selected = true; return o; })),
-          h("label", { class: "opt", style: "margin:0" }, h("input", { type: "checkbox", checked: bom, onchange: (e) => { bom = e.target.checked; drawOut(); } }), h("span", {}, "UTF-8 BOM (for Excel)")))),
+          toggleChip("UTF-8 BOM", bom, (v) => { bom = v; drawOut(); }, { title: "Add a byte order mark so Excel reads the file as UTF-8" }))),
       h("div", { class: "hint", style: "margin-top:4px" }, "Copy uses LF line endings. Nothing leaves this window."));
   }
   // Rows holding nothing but the column fill values are still waiting for usernames, so the "no row has a username" warning stays quiet for them.

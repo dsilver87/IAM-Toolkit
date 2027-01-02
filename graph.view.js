@@ -1,4 +1,6 @@
 import { createDraft } from "./lib/drafts.js";
+import { chip as toggleChip, segmented } from "./chips.js";
+import { outputBar } from "./outputbar.js";
 import { reorderBy, remapDepends } from "./lib/reorder.js";
 import { sortable, altArrowMove, focusRow } from "./reorder.js";
 import { undoBar } from "./undo.js";
@@ -99,7 +101,7 @@ export function createGraphQueryView() {
   function drawTop() {
     topEl.replaceChildren(...[h("div", { class: "label" }, "Endpoint"),
       h("div", { class: "line" },
-        ...["v1.0", "beta"].map((v) => h("button", { class: "pill" + (apiVersion === v ? " on" : ""), onclick: () => { apiVersion = v; drawTop(); drawOut(); } }, v)),
+        segmented([["v1.0", "v1.0"], ["beta", "beta"]], apiVersion, (v) => { apiVersion = v; drawTop(); drawOut(); }, "API version"),
         sel(GRAPH_ENDPOINTS.map((e) => [e.id, e.id === "custom" ? "Custom path…" : e.path]), endpointId, (v) => { endpointId = v; selected.clear(); drawTop(); drawSelect(); drawProps(); drawOut(); }, "grow")),
       ep().id === "custom" ? h("div", { class: "line" }, txt(customPath, "/me/messages", (v) => { customPath = v; drawOut(); })) : null,
       apiVersion === "beta" ? h("div", { class: "warn" }, "⚠ beta endpoints can change or be removed without notice — don't rely on them in production automation.") : null].filter(Boolean));
@@ -115,10 +117,10 @@ export function createGraphQueryView() {
     h("div", { class: "label", style: "margin-top:8px" }, "$search"), h("div", { class: "line" }, txt(search, "displayName:Doe", (v) => { search = v; drawOut(); })),
     h("div", { class: "hint", style: "margin-top:4px" }, "$search is quoted automatically if you don't add quotes yourself."),
     h("div", { class: "label", style: "margin-top:8px" }, "$orderby"),
-    h("div", { class: "line" }, txt(orderBy, "property", (v) => { orderBy = v; drawOut(); }), sel(["asc", "desc"], orderDir, (v) => { orderDir = v; drawOut(); })),
+    h("div", { class: "line" }, txt(orderBy, "property", (v) => { orderBy = v; drawOut(); }), segmented([["asc", "Ascending"], ["desc", "Descending"]], orderDir, (v) => { orderDir = v; drawOut(); }, "Order direction")),
     h("div", { class: "label", style: "margin-top:8px" }, "$top"),
     h("div", { class: "line" }, txt(top, "e.g. 50", (v) => { top = v; drawOut(); }, "mono val grow", { type: "number", min: "1" })),
-    h("label", { class: "opt" }, h("input", { type: "checkbox", checked: count, onchange: (e) => { count = e.target.checked; drawOut(); } }), h("span", {}, "Include $count=true")));
+    h("div", { class: "line", style: "margin-top:8px" }, toggleChip("Include $count=true", count, (v) => { count = v; drawOut(); })));
   drawOpts();
   const encSw = h("div", { class: "segmented", role: "group", "aria-label": "Show URL as" },
     ...[["Readable", false], ["Encoded", true]].map(([l, v]) => h("button", { class: encoded === v ? "on" : "", "aria-pressed": String(encoded === v),
@@ -136,7 +138,7 @@ export function createGraphQueryView() {
   const savedQ = createSavedList("graph-query", "Saved queries", loadQuery);
   const statusQ = createStatus(), copyStatQ = createStatus();
   const saveBtn = h("button", { class: "btn", onclick: () => { savedQ.save(buildUrl(encoded)); statusQ.show("Saved", { kind: "neu", ttl: 2000 }); } }, "Save");
-  outEl.append(h("div", { class: "head" }, h("span", { class: "label" }, "Generated request URL"), h("span", { class: "spacer" }), h("span", { class: "hint", style: "margin:0" }, "Show as"), encSw, copyStatQ.el, copyButton(copyStatQ, () => buildUrl(encoded), { title: "Copy the request URL" })), urlPre, hdrEl, noteEl);
+  outEl.append(outputBar({ label: "Generated request URL", lead: [h("span", { class: "hint", style: "margin:0" }, "Show as"), encSw], get: () => buildUrl(encoded), send: false, status: statusQ, what: "the request URL", copyTitle: "Copy the request URL" }), urlPre, hdrEl, noteEl);
   drawTop(); drawSelect(); drawProps(); ready = true; drawOut();
   const rootQ = h("div", {}, propsEl, topEl, selEl, filt, optsEl, outEl);
   rootQ.rail = { label: "Saved items", saved: [savedQ.el], saveCopy: (t, n) => savedQ.save(t, n), snippets: GRAPH_SNIPPETS.map((s) => ({ name: s.name, text: assembleWithGroups(s.rows.map((r) => newGraphFilterRow(r)), buildGraphCondition),

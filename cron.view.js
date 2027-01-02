@@ -1,3 +1,4 @@
+import { outputBar } from "./outputbar.js";
 import { createStatus } from "./status.js";
 import { h } from "./builder.js";
 import { tzState, loadTz, setZone, onTzChange, zonePicker } from "./tzsettings.js";
@@ -157,7 +158,7 @@ export function createCronView() {
         ...(r2.resolvedFields || []).map((f) => h("div", { class: "kv r" }, h("span", { class: "a" }, f.label), h("span", { class: "amber", style: "color:var(--acc-t)" }, f.token), h("span", { class: "b", style: "cursor:default" }, f.display))));
     }
     const exprPanel = h("div", { class: "panel" },
-      h("div", { class: "head" }, h("span", { class: "label" }, D().head)),
+      outputBar({ label: D().head, get: () => expr(), send: false, status, what: "the cron expression", copyTitle: "Copy the cron expression" }),
       input,
       h("div", { class: "hint", style: "margin-top:6px" }, D().hint),
       mode === "text" ? h("div", { class: "chips" }, D().chips.map((x) => h("button", { onclick: () => { manual = x; input.value = x; drawResult(); } }, x))) : null);
@@ -186,9 +187,8 @@ export function createCronView() {
       r.next.length ? h("div", { class: "hint" }, zoneTag(r.next[0].getTime(), tzState.zone) + " at the first run. Daylight saving is applied per run. Other zones: this computer, UTC and anything pinned in Time converter.") : null];
   }
   const status = createStatus();
-  root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, status.el, h("span", { class: "spacer" }),
-    h("button", { class: "btn primary", title: "Copy the cron expression", onclick: () => { navigator.clipboard.writeText(expr()); status.show("✓ Copied", { kind: "neu", ttl: 2000 }); } }, "Copy"));
-  const top = h("div", { class: "line croncfg" }, fmtEl, segEl); root.append(top, loadEl, exprHolder, rowsEl, outEl);
+  root.toolbar = h("div", { class: "line croncfg", style: "margin:0;width:100%" }, fmtEl, segEl, status.el);   // format and mode are the tool's button row
+  root.append(loadEl, exprHolder, rowsEl, outEl);
   seg();
   const origDraw = drawRows; // keep seg in sync on mode change
   function draw() { seg(); origDraw(); }

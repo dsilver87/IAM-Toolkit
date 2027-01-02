@@ -5,7 +5,7 @@ import { fmtInZone, zoneTag, parseInZone, systemZone } from "./lib/tz.js";
 import { fileTimeToDate, dateToFileTime } from "./lib/filetime.js";
 
 const kv = (a, b) => h("div", { class: "kv" }, h("span", { class: "a" }, a),
-  h("span", { class: "b", title: "Click to copy", onclick: () => navigator.clipboard.writeText(String(b)) }, String(b)));
+  h("span", { class: "b", role: "button", tabindex: "0", title: "Click to copy", onclick: (e) => { navigator.clipboard.writeText(String(b)); const el = e.currentTarget; el.classList.add("copied"); setTimeout(() => el.classList.remove("copied"), 900); }, onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } } }, String(b)));
 const zline = (d, z) => kv(z === tzState.zone ? "Selected" : "Pinned", `${fmtInZone(d.getTime(), z)}  ${zoneTag(d.getTime(), z)}  ${z}`);
 const fmt = (d) => [zline(d, tzState.zone), ...tzState.pins.filter((z) => z !== tzState.zone).map((z) => zline(d, z)), kv("UTC", fmtUtc(d)), kv("ISO 8601", d.toISOString())];
 const input = (v, on, extra = {}) => h("input", { class: "mono val", style: "width:100%;margin-top:6px", value: v, spellcheck: "false", oninput: (e) => on(e.target.value), ...extra });
@@ -16,8 +16,8 @@ export function createTimeView() {
   let human = fmtInZone(Date.now(), tzState.zone);
   const root = h("div");
   const o1 = h("div"), o2 = h("div"), o3 = h("div");
-  const i1 = input(epoch, (v) => { epoch = v; r1(); }), i2 = input(ft, (v) => { ft = v; r2(); });
-  const i3 = input(human, (v) => { human = v; r3(); }, { placeholder: "yyyy-mm-dd hh:mm:ss" });
+  const i1 = input(epoch, (v) => { epoch = v; r1(); }, { "aria-label": "Unix time" }), i2 = input(ft, (v) => { ft = v; r2(); }, { "aria-label": "Windows file time" });
+  const i3 = input(human, (v) => { human = v; r3(); }, { placeholder: "yyyy-mm-dd hh:mm:ss", "aria-label": "Date and time" });
   const unitSel = h("select", { onchange: (e) => { unit = e.target.value; r1(); } }, h("option", { value: "seconds" }, "seconds"), h("option", { value: "ms" }, "milliseconds"));
   function r1() { const n = Number(epoch); const d = new Date(unit === "seconds" ? n * 1000 : n);
     o1.replaceChildren(...(epoch.trim() !== "" && Number.isFinite(n) && !isNaN(d) ? fmt(d) : [h("div", { class: "err" }, "Not a valid number.")])); }
@@ -32,7 +32,7 @@ export function createTimeView() {
       kv("Seconds", Math.floor(d.getTime() / 1000)), kv("Milliseconds", d.getTime()), kv("Windows FileTime", dateToFileTime(d).toString()), kv("UTC", fmtUtc(d))); }
   const pinsEl = h("div", { class: "line", style: "flex-wrap:wrap;gap:6px" });
   const picker = zonePicker({ value: tzState.zone, onPick: (z) => { setZone(z); } });
-  const pinBtn = h("button", { class: "btn", onclick: () => togglePin(tzState.zone) });
+  const pinBtn = h("button", { class: "btn", title: "Keep this time zone in the list below so you can switch to it quickly", onclick: () => togglePin(tzState.zone) });
   const resetBtn = h("button", { class: "btn", title: "Use this computer's time zone", onclick: () => setZone(systemZone()) }, "This computer");
   const zoneHint = h("div", { class: "hint", style: "margin-top:4px" });
   function drawZone() {
