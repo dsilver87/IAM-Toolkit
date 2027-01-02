@@ -20,10 +20,10 @@ const area = (ph, rows, cb, extra = {}) => h("textarea", { rows, style: "width:1
 const check = (text, on, cb, title = "") => toggleChip(text, on, cb, title ? { title } : {});
 const checks = (...chips) => h("div", { class: "line", style: "margin-top:8px" }, ...chips);
 
-// ---------------- Lists ----------------
+// ---------------- List editor ----------------
 export function createListsView() {
-  let a = "", b = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", show = "both", undo = null;
-  // The Output shows one of: the last edit's result ("edit"), the comparison ("compare"), or a list as it is now ("A", "B").
+  let a = "", ignoreCase = true, splitOn = { comma: false, semi: false, tab: false, space: false, other: false }, splitOther = "", undo = null;
+  // The Output shows one of: the last edit's result ("edit"), or the list as it is now ("A").
   let view = "A", fmt = "plain", from = "A", editText = null, editDesc = "";
   let sq = { quote: true, brackets: true, multiline: false, chunk: 0 };
   let outText = "", outPlain = "";   // outText is what Copy, Download and Send to use; outPlain is the list before formatting
@@ -31,58 +31,49 @@ export function createListsView() {
   const root = h("div"), inputsEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" }), frEl = h("div", { class: "panel" });
   const outArea = h("textarea", { rows: 4, readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The output appears here" });
   const outNote = h("span", { class: "hint" }), outMsg = h("div", { class: "hint", style: "margin-top:6px" });
-  const statsA = h("div", { class: "hint" }), statsB = h("div", { class: "hint" });
+  const statsA = h("div", { class: "hint" });
   const taA = area("One item per line (e.g. UPNs, group names, IDs)", 6, (v) => { a = v; update(); });
-  const taB = area("One item per line. Add a second list here to compare it with List A", 6, (v) => { b = v; update(); });
   const stat = (t) => { const s = listStats(t, { ignoreCase, splitOn: splitList() }); return s.total ? `${s.total} item${s.total === 1 ? "" : "s"}, ${s.unique} unique${s.duplicates ? `, ${s.duplicates} duplicate${s.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
-  const KINDS = [["onlyA", "A only", "In A but not in B"], ["onlyB", "B only", "In B but not in A"], ["both", "Both", "In both A and B"], ["union", "All", "Everything in A or B, without duplicates"], ["either", "Not in both", "In A or B but not in both"]];
   const plural = (n, w) => `${n.toLocaleString("en-AU")} ${w}${n === 1 ? "" : "s"}`;
-  const snapshot = () => { undo = { a, b, ta: taA.value, tb: taB.value, editText, editDesc, view, from }; };
+  const snapshot = () => { undo = { a, ta: taA.value, editText, editDesc, view, from }; };
 
   // The text the Output is showing, before any formatting.
-  function plainOf(r) {
+  function plainOf() {
     if (view === "edit") return editText || "";
-    if (view === "compare") return r[show].join("\n");
-    return splitItems(view === "A" ? a : b, { splitOn: splitList() }).join("\n");
+    return splitItems(a, { splitOn: splitList() }).join("\n");
   }
   function drawOut() {
-    const r = compareLists(a, b, { ignoreCase, splitOn: splitList() });
-    outPlain = plainOf(r);
+    outPlain = plainOf();
     let note, msg;
     if (fmt === "sql") { const q = sqlList(outPlain, { quote: sq.quote, brackets: sq.brackets, multiline: sq.multiline, chunk: sq.chunk, ignoreCase }); outText = q.text; note = q.count ? `${plural(q.count, "value")}${q.lists > 1 ? ` in ${q.lists} lists` : ""}, duplicates removed` : ""; }
     else { outText = outPlain; const n = outPlain.split("\n").filter((x) => x.trim()).length; note = n ? plural(n, "item") : ""; }
-    if (view === "edit") msg = `${editDesc}. Your lists are unchanged.${from === "O" ? " The next edit continues from the Output." : ""}`;
-    else if (view === "compare") msg = `${KINDS.find((k) => k[0] === show)[2]}${r.dupesA.length || r.dupesB.length ? `. Duplicates ignored: ${r.dupesA.length} in A, ${r.dupesB.length} in B` : ""}`;
-    else msg = `List ${view} as it is now. It updates as you type.`;
+    if (view === "edit") msg = `${editDesc}. Your list is unchanged.${from === "O" ? " The next edit continues from the Output." : ""}`;
+    else msg = "The list as it is now. It updates as you type.";
     outArea.value = outText; outArea.rows = Math.min(10, Math.max(3, outText.split("\n").length));
     outNote.textContent = note; outMsg.textContent = msg;
-    return r;
   }
   // The controls above and below the Output text. Redrawn when something they show changes.
   function drawOutCtl() {
-    const hasB = !!b.trim();
-    if (view === "compare" && !hasB) view = "A";
     if (view === "edit" && editText == null) view = "A";
-    const r = drawOut();
+    drawOut();
     const showSel = h("select", { "aria-label": "Show", onchange: (e) => { view = e.target.value; drawOutCtl(); } },
-      [["edit", "Edit result", editText == null], ["compare", "Compare", !hasB], ["A", "List A", false], ["B", "List B", false]].map(([v, l, off]) => { const o = h("option", { value: v, disabled: off }, l); if (v === view) o.selected = true; return o; }));
-    const useAs = (which) => h("button", { class: "btn", title: `Put the output into List ${which} (Undo last brings the old list back)`, onclick: () => {
+      [["edit", "Edit result", editText == null], ["A", "List", false]].map(([v, l, off]) => { const o = h("option", { value: v, disabled: off }, l); if (v === view) o.selected = true; return o; }));
+    const useAs = h("button", { class: "btn", title: "Put the output into the list (Undo last brings the old list back)", onclick: () => {
       if (!outPlain) { status.show("The output is empty", { kind: "neu", ttl: 2500 }); return; }
-      snapshot(); if (which === "A") { taA.value = outPlain; a = outPlain; } else { taB.value = outPlain; b = outPlain; }
-      status.show(`✓ Output put in List ${which}`, { ttl: 3000 }); update(); drawTools();
-    } }, `Use as List ${which}`);
+      snapshot(); taA.value = outPlain; a = outPlain;
+      status.show("✓ Output put in the list", { ttl: 3000 }); update(); drawTools();
+    } }, "Use as list");
     const fmtSeg = segmented([["plain", "Plain list"], ["sql", "SQL list"]], fmt, (id) => { fmt = id; drawOutCtl(); }, "Format");
     put(outEl,
-      outputBar({ label: "Output", note: outNote, lead: [useAs("A"), useAs("B")], get: () => outText, filename: "list-output.txt", self: "tools-lists", status, what: "the output", copyTitle: "Copy the output" }),
+      outputBar({ label: "Output", note: outNote, lead: [useAs], get: () => outText, filename: "list-output.txt", self: "tools-list-editor", status, what: "the output", copyTitle: "Copy the output" }),
       h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Show"), showSel),
-      ...(view === "compare" ? [h("div", { class: "line", style: "margin-top:6px" }, segmented(KINDS.map(([id, label]) => [id, `${label} (${r[id].length})`]), show, (id) => { show = id; drawOutCtl(); }, "Show the result for"))] : []),
       h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Format"), fmtSeg),
       ...(fmt === "sql" ? [h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
         chip("Quote values", sq.quote, (v) => { sq.quote = v; drawOut(); }), chip("Brackets", sq.brackets, (v) => { sq.brackets = v; drawOut(); }), chip("One per line", sq.multiline, (v) => { sq.multiline = v; drawOut(); }),
         h("span", { class: "hint" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], sq.chunk, (v) => { sq.chunk = +v; drawOut(); }), h("span", { class: "hint" }, "values"))] : []),
       outMsg, outArea);
   }
-  function update() { statsA.textContent = stat(a); statsB.textContent = stat(b); if (typeof drawFrInfo === "function" && frGo) drawFrInfo(); if (outEl.firstChild || true) drawOutCtl(); }
+  function update() { statsA.textContent = stat(a); if (typeof drawFrInfo === "function" && frGo) drawFrInfo(); if (outEl.firstChild || true) drawOutCtl(); }
 
   const SEPS = [["comma", "Comma", ","], ["semi", "Semicolon", ";"], ["tab", "Tab", "\t"], ["space", "Space", " "]];
   const splitList = () => [...SEPS.filter(([k]) => splitOn[k]).map(([, , c]) => c), ...(splitOn.other && splitOther ? [splitOther] : [])];
@@ -91,7 +82,7 @@ export function createListsView() {
     const chip = (label, on, cb, extra = {}) => h("button", { type: "button", class: "pill" + (on ? " on" : ""), "aria-pressed": String(on), onclick: cb, ...extra }, label);
     const other = h("input", { type: "text", class: "othersep", value: splitOther, placeholder: "e.g. |", maxlength: 5, spellcheck: "false", "aria-label": "Other separator", oninput: (e) => { splitOther = e.target.value; update(); } });
     put(optsEl,
-      h("div", { class: "srow2" }, h("div", { class: "ost inl", title: "UPNs and emails aren't case-sensitive. Find and replace has its own Ignore case switch." }, h("b", {}, "Comparing"), h("span", { class: "sub" }, "How lists are matched")), h("div", { class: "chiprow" }, chip("Ignore case", ignoreCase, () => { ignoreCase = !ignoreCase; update(); drawOpts(); }))),
+      h("div", { class: "srow2" }, h("div", { class: "ost inl", title: "UPNs and emails aren't case-sensitive. Find and replace has its own Ignore case switch." }, h("b", {}, "Matching"), h("span", { class: "sub" }, "How duplicates are matched")), h("div", { class: "chiprow" }, chip("Ignore case", ignoreCase, () => { ignoreCase = !ignoreCase; update(); drawOpts(); }))),
       h("div", { class: "srow2 splitrow" }, h("div", { class: "ost inl", title: "Lines are always split on new lines. These add other separators, for pasted text." }, h("b", {}, "Also split on")),
         h("div", { class: "chiprow" },
           SEPS.map(([k, l]) => chip(l, splitOn[k], () => { splitOn[k] = !splitOn[k]; update(); drawOpts(); })),
@@ -101,12 +92,11 @@ export function createListsView() {
   drawOpts();
 
   inputsEl.append(
-    h("div", { class: "label" }, "List A"), taA, statsA,
-    h("div", { class: "label", style: "margin-top:8px" }, "List B"), taB, statsB,
+    h("div", { class: "label" }, "List"), taA, statsA,
     optsEl);
 
   // Edits read from the chosen source and put the result in the Output. The lists are never changed by an edit.
-  const srcText = () => (from === "O" ? outPlain : from === "B" ? taB.value : taA.value);
+  const srcText = () => (from === "O" ? outPlain : taA.value);
   const apply = (fn, desc) => () => {
     snapshot();
     const res = fn(srcText()); editText = res; editDesc = desc; view = "edit"; from = "O";
@@ -114,9 +104,9 @@ export function createListsView() {
     // The Output sits below the lists: bring it into view so the result is seen.
     try { outEl.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch {}
   };
-  const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, b, editText, editDesc, view, from } = undo); taA.value = undo.ta; taB.value = undo.tb; undo = null; update(); drawTools(); } }, "Undo last");
+  const undoBtn = h("button", { class: "btn", disabled: true, onclick: () => { if (!undo) return; ({ a, editText, editDesc, view, from } = undo); taA.value = undo.ta; undo = null; update(); drawTools(); } }, "Undo last");
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" }, undoBtn,
-    h("button", { class: "btn", onclick: () => { snapshot(); a = b = ""; taA.value = taB.value = ""; editText = null; editDesc = ""; view = "A"; from = "A"; update(); drawTools(); } }, "Clear both"),
+    h("button", { class: "btn", onclick: () => { snapshot(); a = ""; taA.value = ""; editText = null; editDesc = ""; view = "A"; from = "A"; update(); drawTools(); } }, "Clear"),
     status.el);
   function drawTools() { undoBtn.disabled = !undo; drawFrom(); drawFrInfo(); }
 
@@ -148,10 +138,10 @@ export function createListsView() {
   // Where an edit reads from: a list, or the Output (so edits chain: sort, then change case, then remove duplicates).
   const fromSel = h("select", { "aria-label": "Apply to", onchange: (e) => { from = e.target.value; drawFrInfo(); drawOut(); } });
   function drawFrom() {
-    fromSel.replaceChildren(...[["A", "List A", false], ["B", "List B", false], ["O", "Output", false]].map(([v, l, off]) => { const o = h("option", { value: v, disabled: off }, l); if (v === from) o.selected = true; return o; }));
+    fromSel.replaceChildren(...[["A", "List", false], ["O", "Output", false]].map(([v, l, off]) => { const o = h("option", { value: v, disabled: off }, l); if (v === from) o.selected = true; return o; }));
   }
   drawFrom();
-  const routeRow = h("div", { class: "line", title: "Works on every line of the source. The result goes to the Output and your lists stay as they are." },
+  const routeRow = h("div", { class: "line", title: "Works on every line of the source. The result goes to the Output and your list stays as it is." },
     h("span", { class: "hint" }, "From"), fromSel, h("span", { class: "hint" }, "→ Output"));
   const editRow = h("div", { class: "line" },
     menuBtn("Sort", [{ items: [["A → Z", "a b c", T_.sortAsc], ["Z → A", "c b a", T_.sortDesc], ["Reverse order", "", T_.reverse]] }, { items: [["Low → High", "2 10 100", T_.sortNum], ["High → Low", "100 10 2", T_.sortNumDesc]] }, { items: [["By length", "a bb ccc", T_.sortLen]] }]),
@@ -222,10 +212,10 @@ export function createListsView() {
       h("div", { class: "line" }, frRe, frIc, h("span", { class: "hint" }, "Leave Replace with empty to delete the match."), h("span", { class: "spacer" }), frGo),
       frInfo, frErr, frPresetEl));
   drawPresets(); loadPresets();
-  root.append(inputsEl, frEl, outEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your lists stay in this browser and are never sent anywhere. They are kept only if you save a workspace. Saved find and replace entries are also kept in this browser."));
+  root.append(inputsEl, frEl, outEl, h("div", { class: "hint", style: "margin:4px 2px" }, "Your list stays in this browser and is never sent anywhere. It is kept only if you save a workspace. Saved find and replace entries are also kept in this browser."));
   update(); drawTools();
-  // Values sent from another tool (Merge CSV) go into List A; Undo last puts the old lists back.
-  receive("lists-a", (text) => { snapshot(); a = text; taA.value = text; view = "A"; update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in List A`, { undo: () => undoBtn.click(), ttl: 8000 }); });
+  // Values sent from another tool (Merge CSV) go into the list; Undo last puts the old list back.
+  receive("list-editor-input", (text) => { snapshot(); a = text; taA.value = text; view = "A"; update(); drawTools(); const n = text.split("\n").filter((x) => x.trim()).length; status.show(`Received ${n.toLocaleString("en-AU")} value${n === 1 ? "" : "s"} from Merge CSV in the list`, { undo: () => undoBtn.click(), ttl: 8000 }); });
   return root;
 }
 
@@ -278,11 +268,16 @@ export function createEncodeView() {
   return root;
 }
 
-// ---------------- Diff ----------------
+// ---------------- Compare ----------------
+// Two ways to compare two inputs: Text (line by line: what changed, in order) and Lists (as sets: what is only in one, or in both, order ignored).
 export function createDiffView() {
   let a = "", b = "", ignoreWs = false, ignoreCase = false, asJson = false, all = false;
+  let mode = "text", la = "", lb = "", lic = true, lsplit = { comma: false, semi: false, tab: false, space: false, other: false }, lother = "", lshow = "onlyA", lfmt = "plain";
+  const lsq = { quote: true, brackets: true, multiline: false, chunk: 0 };
   const root = h("div"), inEl = h("div", { class: "panel" }), outEl = h("div", { class: "panel" });
-  const taA = area("Original", 6, (v) => { a = v; drawOut(); }), taB = area("Changed", 6, (v) => { b = v; drawOut(); });
+  // Each mode has its own boxes, so switching never loses what is typed. A box that gets text while hidden (Send to, or a restored workspace) brings its mode forward.
+  const taA = area("Original", 6, (v) => { a = v; if (mode !== "text") setMode("text"); else drawOut(); }), taB = area("Changed", 6, (v) => { b = v; if (mode !== "text") setMode("text"); else drawOut(); });
+  const taLA = area("List A: one item per line", 6, (v) => { la = v; if (mode !== "lists") setMode("lists"); else drawOut(); }), taLB = area("List B: one item per line", 6, (v) => { lb = v; if (mode !== "lists") setMode("lists"); else drawOut(); });
   const MAX_ROWS = 2000;
 
   function prep() {
@@ -301,10 +296,47 @@ export function createDiffView() {
   let diffText = "";
   const status = createStatus();
   root.toolbar = h("div", { class: "line", style: "margin:0;width:100%" },
-    h("button", { class: "btn", onclick: () => { [a, b] = [b, a]; taA.value = a; taB.value = b; drawOut(); } }, "⇅ Swap"),
-    h("button", { class: "btn", onclick: () => { a = ""; b = ""; taA.value = ""; taB.value = ""; drawOut(); taA.focus(); } }, "Clear"),
+    h("button", { class: "btn", onclick: () => { if (mode === "lists") { [la, lb] = [lb, la]; taLA.value = la; taLB.value = lb; } else { [a, b] = [b, a]; taA.value = a; taB.value = b; } drawOut(); } }, "⇅ Swap"),
+    h("button", { class: "btn", onclick: () => { if (mode === "lists") { la = lb = ""; taLA.value = taLB.value = ""; taLA.focus(); } else { a = b = ""; taA.value = taB.value = ""; taA.focus(); } drawOut(); } }, "Clear"),
     status.el);
-  function drawOut() {
+
+  // ---- lists mode ----
+  const LKINDS = [["onlyA", "A only", "In A but not in B"], ["onlyB", "B only", "In B but not in A"], ["both", "Both", "In both A and B"], ["union", "All", "Everything in A or B, without duplicates"], ["either", "Not in both", "In A or B but not in both"]];
+  const LSEPS = [["comma", "Comma", ","], ["semi", "Semicolon", ";"], ["tab", "Tab", "\t"], ["space", "Space", " "]];
+  const splitList = () => [...LSEPS.filter(([k]) => lsplit[k]).map(([, , c]) => c), ...(lsplit.other && lother ? [lother] : [])];
+  const plural = (n, w) => `${n.toLocaleString("en-AU")} ${w}${n === 1 ? "" : "s"}`;
+  const lstat = (t) => { const x = listStats(t, { ignoreCase: lic, splitOn: splitList() }); return x.total ? `${x.total} item${x.total === 1 ? "" : "s"}, ${x.unique} unique${x.duplicates ? `, ${x.duplicates} duplicate${x.duplicates === 1 ? "" : "s"}` : ""}` : " "; };
+  const statsLA = h("div", { class: "hint" }), statsLB = h("div", { class: "hint" }), lOptsEl = h("div", { class: "optrows" });
+  function drawLOpts() {
+    const pill = (label, on, cb) => h("button", { type: "button", class: "pill" + (on ? " on" : ""), "aria-pressed": String(on), onclick: cb }, label);
+    const other = h("input", { type: "text", class: "othersep", value: lother, placeholder: "e.g. |", maxlength: 5, spellcheck: "false", "aria-label": "Other separator", oninput: (e) => { lother = e.target.value; drawOut(); } });
+    put(lOptsEl,
+      h("div", { class: "srow2" }, h("div", { class: "ost inl", title: "UPNs and emails aren't case-sensitive." }, h("b", {}, "Matching"), h("span", { class: "sub" }, "How items are matched")), h("div", { class: "chiprow" }, pill("Ignore case", lic, () => { lic = !lic; drawLOpts(); drawOut(); }))),
+      h("div", { class: "srow2 splitrow" }, h("div", { class: "ost inl", title: "Lines are always split on new lines. These add other separators, for pasted text." }, h("b", {}, "Also split on")),
+        h("div", { class: "chiprow" }, LSEPS.map(([k, l]) => pill(l, lsplit[k], () => { lsplit[k] = !lsplit[k]; drawLOpts(); drawOut(); })),
+          pill("Other…", lsplit.other, () => { lsplit.other = !lsplit.other; drawLOpts(); drawOut(); if (lsplit.other) lOptsEl.querySelector(".othersep")?.focus(); }), lsplit.other ? other : null)));
+  }
+  function drawListsOut() {
+    diffText = "";
+    statsLA.textContent = lstat(la); statsLB.textContent = lstat(lb);
+    if (!la.trim() && !lb.trim()) { put(outEl, h("div", { class: "hint" }, "Paste two lists above to see what is only in one, and what is in both.")); return; }
+    const r = compareLists(la, lb, { ignoreCase: lic, splitOn: splitList() }), plain = r[lshow].join("\n");
+    let text = plain, note = "";
+    if (lfmt === "sql") { const q = sqlList(plain, { quote: lsq.quote, brackets: lsq.brackets, multiline: lsq.multiline, chunk: lsq.chunk, ignoreCase: lic }); text = q.text; note = q.count ? `${plural(q.count, "value")}${q.lists > 1 ? ` in ${q.lists} lists` : ""}, duplicates removed` : ""; }
+    else { const n = plain.split("\n").filter((x) => x.trim()).length; note = n ? plural(n, "item") : ""; }
+    const area2 = h("textarea", { rows: Math.min(10, Math.max(3, text.split("\n").length)), readonly: true, style: "width:100%;box-sizing:border-box;margin-top:5px", spellcheck: "false", placeholder: "The result appears here", "aria-label": "Result" }); area2.value = text;
+    put(outEl,
+      outputBar({ label: "Result", note: h("span", { class: "hint" }, note), get: () => text, filename: "compare-result.txt", self: "tools-compare", status, what: "the result", copyTitle: "Copy the result" }),
+      h("div", { class: "line", style: "margin-top:6px" }, segmented(LKINDS.map(([id, label]) => [id, `${label} (${r[id].length})`]), lshow, (id) => { lshow = id; drawOut(); }, "Show the result for")),
+      h("div", { class: "line", style: "margin-top:6px" }, h("span", { class: "hint" }, "Format"), segmented([["plain", "Plain list"], ["sql", "SQL list"]], lfmt, (id) => { lfmt = id; drawOut(); }, "Format")),
+      ...(lfmt === "sql" ? [h("div", { class: "line", style: "margin-top:6px;flex-wrap:wrap" },
+        chip("Quote values", lsq.quote, (v) => { lsq.quote = v; drawOut(); }), chip("Brackets", lsq.brackets, (v) => { lsq.brackets = v; drawOut(); }), chip("One per line", lsq.multiline, (v) => { lsq.multiline = v; drawOut(); }),
+        h("span", { class: "hint" }, "Split every"), sel([[0, "no split"], [500, "500"], [1000, "1,000"]], lsq.chunk, (v) => { lsq.chunk = +v; drawOut(); }), h("span", { class: "hint" }, "values"))] : []),
+      h("div", { class: "hint", style: "margin-top:6px" }, `${LKINDS.find((k) => k[0] === lshow)[2]}${r.dupesA.length || r.dupesB.length ? `. Duplicates ignored: ${r.dupesA.length} in A, ${r.dupesB.length} in B` : ""}`), area2);
+  }
+
+  // ---- text mode ----
+  function drawTextOut() {
     diffText = "";
     if (a === "" && b === "") { put(outEl, h("div", { class: "hint" }, "Paste two versions above to see what changed.")); return; }
     const p = prep();
@@ -314,23 +346,28 @@ export function createDiffView() {
     const rows = all ? r.ops : collapseContext(r.ops, 3);
     const shown = rows.slice(0, MAX_ROWS); diffText = toText(rows);
     put(outEl, 
-      outputBar({ label: "Differences", note: r.same ? null : h("span", { class: "hint" }, `+${r.added} added, −${r.removed} removed`), get: () => diffText, filename: "diff.txt", self: "tools-diff", status, what: "the diff", copyTitle: "Copy the diff" }),
+      outputBar({ label: "Differences", note: r.same ? null : h("span", { class: "hint" }, `+${r.added} added, −${r.removed} removed`), get: () => diffText, filename: "diff.txt", self: "tools-compare", status, what: "the diff", copyTitle: "Copy the diff" }),
       r.same ? h("div", { class: "banner ok" }, "No differences" + (ignoreWs || ignoreCase || asJson ? " (with the options below applied)" : "")) :
         h("div", { class: "diff" }, shown.map((o) => o.type === "skip"
           ? h("div", { class: "dl skip" }, `… ${o.count} unchanged line${o.count === 1 ? "" : "s"} …`)
           : h("div", { class: "dl " + o.type }, h("span", { class: "n" }, String(o.type === "add" ? o.b : o.a ?? o.b)), h("span", { class: "s" }, o.type === "add" ? "+" : o.type === "del" ? "−" : ""), h("span", { class: "t" }, o.text || " ")))),
       rows.length > MAX_ROWS ? h("div", { class: "warn" }, `Showing the first ${MAX_ROWS} rows of ${rows.length}. Use Copy diff for everything.`) : null);
   }
-  inEl.append(
-    h("div", { class: "label" }, "Original"), taA,
-    h("div", { class: "label", style: "margin-top:8px" }, "Changed"), taB,
+  const drawOut = () => (mode === "lists" ? drawListsOut() : drawTextOut());
+
+  const textIn = h("div", {}, h("div", { class: "label" }, "Original"), taA, h("div", { class: "label", style: "margin-top:8px" }, "Changed"), taB,
     checks(
       check("Compare as JSON", asJson, (v) => { asJson = v; drawOut(); }, "Format and sort keys first, so layout and key order don't matter"),
       check("Ignore whitespace", ignoreWs, (v) => { ignoreWs = v; drawOut(); }, "Ignore differences in spaces and tabs"),
       check("Ignore case", ignoreCase, (v) => { ignoreCase = v; drawOut(); }),
       check("Show all lines", all, (v) => { all = v; drawOut(); }, "Don't hide unchanged lines")));
+  const listIn = h("div", {}, h("div", { class: "label" }, "List A"), taLA, statsLA, h("div", { class: "label", style: "margin-top:8px" }, "List B"), taLB, statsLB, lOptsEl);
+  const modeSeg = segmented([["text", "Text", "Line by line: what changed, in order"], ["lists", "Lists", "As sets: what is only in one, or in both. Order ignored"]], mode, (m) => setMode(m), "Compare as");
+  function setMode(m) { mode = m; modeSeg.set(m); textIn.hidden = m !== "text"; listIn.hidden = m !== "lists"; drawOut(); }
+  drawLOpts();
+  inEl.append(h("div", { class: "line", style: "margin-bottom:6px" }, h("span", { class: "hint" }, "Compare as"), modeSeg), textIn, listIn);
   root.append(inEl, outEl);
-  drawOut();
+  setMode("text");
   return root;
 }
 

@@ -199,9 +199,9 @@ const SECTIONS = [
     ["Time converter", "clock", "Convert a time between time zones", createTimeView]]],
   ["Tools", [
     ["Merge CSV", "stack", "Stack the parts of a Saviynt export into one file, count rows by endpoint and task type, and export the rows behind a count", createMergeCsvView, true],
-    ["Lists", "list", "Clean up, compare and combine lists, and format values as a SQL IN list", createListsView],
+    ["List editor", "list", "Clean up, edit and combine a list (sort, change case, remove duplicates, find and replace), and format values as a SQL IN list", createListsView],
     ["Workflows", "flow", "Run pasted text through a saved chain of steps, for example a CSV column to a SQL IN list", createWorkflowsView],
-    ["Diff", "diff", "Compare two versions of some text", createDiffView],
+    ["Compare", "diff", "Compare two texts line by line to see what changed, or two lists to see what is only in one and what is in both", createDiffView],
     ["JSON", "json", "Format, minify and validate JSON", createJsonView],
     ["Password generator", "lock", "Generate random passwords", createPasswordView]]],
 ];
@@ -248,7 +248,7 @@ const workspaces = initWorkspaces(document.getElementById("workspaces"), { tools
 setSendHook({ ensure: (id) => (made[id] ||= TOOLS.find((t) => t.id === id).make()), go: (id) => go(id) });
 document.getElementById("mWorkspaces").addEventListener("click", () => { closeMenu(); workspaces.open(); });
 function go(id) { if (location.hash === "#" + id) show(id); else location.hash = id; }
-window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+window.addEventListener("hashchange", () => { const raw = location.hash.slice(1), id = ID_ALIASES[raw] || raw; if (id !== raw) history.replaceState(null, "", "#" + id); show(id); });
 // First load: a link wins, then the last tool used (older versions stored a tab name plus a sub-tab).
 migrateStorage(chrome.storage.local, TOOLS).catch(() => null).then(() => chrome.storage.local.get(["lastTool", "tourDone"])).then((r) => {
   if (r.tourDone === undefined) { try { chrome.storage.local.set({ tourDone: true }); } catch {} if (r.lastTool === undefined) setTimeout(() => tour.open(), 300); }

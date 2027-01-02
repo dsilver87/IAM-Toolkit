@@ -298,7 +298,7 @@ export function createMergeCsvView() {
       item("Copy unique values", () => copy(vals(true).join("\n"), plural(vals(true).length, "unique value"))),
       item("Copy as SQL list", () => copy(sqlList(vals(true), { dedupe: false }).text, `${plural(vals(true).length, "unique value")} as a SQL list`)),
       item("Send to Workflows", () => { const v = vals(false); if (!v.length) return; send("workflows-input", v.join("\n")); location.hash = "tools-workflows"; }),
-      item("Send to Lists", () => { const v = vals(false); if (!v.length) return; send("lists-a", v.join("\n")); location.hash = "tools-lists"; }),
+      item("Send to List editor", () => { const v = vals(false); if (!v.length) return; send("list-editor-input", v.join("\n")); location.hash = "tools-list-editor"; }),
       visCols().length > 1 ? item("Hide this column", () => { hiddenCols.add(k); page = 0; drawColMenu(); drawRows(); }) : null);
     document.body.append(menu); ctxMenu = menu; menu.querySelector("button")?.focus();
     menu.addEventListener("keydown", (e) => { const b = [...menu.querySelectorAll("button")], i = b.indexOf(document.activeElement); if (e.key === "Escape") { closeCtx(); } else if (e.key === "ArrowDown") { e.preventDefault(); b[(i + 1) % b.length].focus(); } else if (e.key === "ArrowUp") { e.preventDefault(); b[(i - 1 + b.length) % b.length].focus(); } });
@@ -333,7 +333,7 @@ export function createMergeCsvView() {
       h("div", { class: "line", style: "margin:6px 0 0" },
         h("button", { class: "btn", disabled: page === 0, onclick: () => { page--; drawRows(); } }, "Previous"), h("span", { class: "hint" }, `Rows ${fmt(from + 1)} to ${fmt(from + slice.length)} of ${fmt(n)}`),
         h("button", { class: "btn", disabled: page >= pages - 1, onclick: () => { page++; drawRows(); } }, "Next")),
-      h("div", { class: "hint", style: "margin:4px 0 0" }, "Tip: right-click a column heading to copy its values, send them to Lists or Workflows, or hide the column."));
+      h("div", { class: "hint", style: "margin:4px 0 0" }, "Tip: right-click a column heading to copy its values, send them to the List editor or Workflows, or hide the column."));
   }
 
   // ---- layout ----

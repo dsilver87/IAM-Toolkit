@@ -6,11 +6,12 @@ import { moreMenu } from "./moremenu.js";
 
 const nth = (n) => (view) => view.querySelectorAll("textarea")[n] || null;
 export const DESTS = [
-  { label: "Lists · List A", tool: "tools-lists", key: "lists-a" },
-  { label: "Lists · List B", tool: "tools-lists", pick: nth(1) },
+  { label: "List editor · List", tool: "tools-list-editor", key: "list-editor-input" },
   { label: "Workflows · Input", tool: "tools-workflows", key: "workflows-input" },
-  { label: "Diff · Original", tool: "tools-diff", pick: nth(0) },
-  { label: "Diff · Changed", tool: "tools-diff", pick: nth(1) },
+  { label: "Compare text · Original", tool: "tools-compare", pick: nth(0) },
+  { label: "Compare text · Changed", tool: "tools-compare", pick: nth(1) },
+  { label: "Compare lists · List A", tool: "tools-compare", pick: nth(2) },
+  { label: "Compare lists · List B", tool: "tools-compare", pick: nth(3) },
   { label: "JSON · Input", tool: "tools-json", pick: nth(0) },
   { label: "Base64 / URL · Input", tool: "decoders-base64-url", pick: nth(0) },
   { label: "JWT · Token", tool: "decoders-jwt", pick: nth(0) },
