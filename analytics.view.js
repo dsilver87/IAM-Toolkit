@@ -11,7 +11,7 @@ import { createStatus, copyButton } from "./status.js";
 import { createSavedList } from "./saved.js";
 import { sortable } from "./reorder.js";
 import { moveIndex } from "./lib/reorder.js";
-import { SCHEMA, rootOf, joinsOf, orderOf, fixedCols, hasAccounts, treeOf, FROMS, setFrom, setTable, setActionable, setCount, TABLE_LABELS, ACTIONS, OPS, DATE_MODES, newState, newCond, tablesOn, colInfo, allColumns, buildSql, parseSql, defaultOp, EXAMPLES } from "./lib/analytics.js";
+import { SCHEMA, rootOf, joinsOf, orderOf, fixedCols, hasAccounts, treeOf, FROMS, setFrom, setTable, setActionable, setCount, TABLE_LABELS, ENUMS, ACTIONS, OPS, DATE_MODES, newState, newCond, tablesOn, colInfo, allColumns, buildSql, parseSql, defaultOp, EXAMPLES } from "./lib/analytics.js";
 
 const TYPE_WORD = { t: "text", n: "number", d: "date", b: "true / false" };
 const sel = (opts, value, onchange, label, cls = "") => h("select", { class: cls, "aria-label": label, onchange: (e) => onchange(e.target.value) },
@@ -57,7 +57,7 @@ export function createAnalyticsView() {
   }
 
   // ---- tables ----
-  const GROUP_NOTE = { ua: "links users to accounts", u: "the account's user (none for orphan accounts)", a: "", e: "", ae: "an account's entitlements", ev: "the entitlement values", et: "the entitlement types", ss: "the endpoint's security system", m: "the user's manager" };
+  const GROUP_NOTE = { t: "the task that created the account", te: "the task that granted the entitlement", ua: "links users to accounts", u: "the account's user (none for orphan accounts)", a: "", e: "", ae: "an account's entitlements", ev: "the entitlement values", et: "the entitlement types", ss: "the endpoint's security system", m: "the user's manager" };
   const FROM_NOTE = { users: "one row per user; accounts hang off the user", accounts: "one row per account; users are optional", endpoints: "one row per endpoint; accounts and users hang off it" };
   const seg = (opts, value, onpick, label) => h("div", { class: "segmented", role: "group", "aria-label": label }, opts.map(([v, l]) => h("button", { type: "button", class: v === value ? "on" : "", "aria-pressed": String(v === value), onclick: () => { if (v !== value) onpick(v); } }, l)));
   function toggleTable(a, on, join) {
@@ -99,7 +99,7 @@ export function createAnalyticsView() {
     });
     const free = order.filter((a) => !s.tables[a]), ready = free.filter((a) => J[a].needs.every((n) => n === root || s.tables[n]));
     const addTo = ready[0] || free[0];
-    const addBtn = h("button", { type: "button", class: "btn sm", disabled: !addTo, onclick: () => change(() => setTable(s, addTo, true, s.from === "users" ? "INNER" : "LEFT"), (added) => `Also joined ${added.filter((a) => a !== addTo).map((a) => SCHEMA[a].table).join(", ")}, because ${SCHEMA[addTo].table} needs ${added.length > 2 ? "them" : "it"}`) }, "+ Add join");
+    const addBtn = h("button", { type: "button", class: "btn sm", disabled: !addTo, onclick: () => change(() => setTable(s, addTo, true, J[addTo] && J[addTo].def || (s.from === "users" ? "INNER" : "LEFT")), (added) => `Also joined ${added.filter((a) => a !== addTo).map((a) => SCHEMA[a].table).join(", ")}, because ${SCHEMA[addTo].table} needs ${added.length > 2 ? "them" : "it"}`) }, "+ Add join");
     tablesEl.replaceChildren(
       h("div", { class: "jfrom" }, h("span", { class: "hint" }, "Start from"), sel(FROMS, s.from, changeFrom, "Start from", "fromsel"), h("span", { class: "hint" }, `${TABLE_LABELS[root]}: ${FROM_NOTE[s.from]}`)),
       h("div", { class: "jrows" }, ...rows), h("div", { class: "line", style: "margin-top:8px" }, addBtn, h("span", { class: "hint" }, free.length ? "" : "Every table is joined")),
@@ -155,6 +155,7 @@ export function createAnalyticsView() {
         days ? h("span", { class: "hint" }, "days") : null,
         date ? h("input", { class: "mono", style: "width:120px", value: c.val, placeholder: "yyyy-mm-dd", "aria-label": "Date", spellcheck: "false", oninput: (e) => patch(i, { val: e.target.value }, false) }) : null];
     }
+    if (ENUMS[c.col] && (c.op === "eq" || c.op === "ne")) return sel([["", "Choose…"], ...ENUMS[c.col].map(([v, l]) => [String(v), `${l} (${v})`])], String(c.val), (v) => patch(i, { val: v }, false), "Value");
     const list = c.op === "in" || c.op === "notin", inp = h("input", { class: "grow mono", value: c.val, placeholder: list ? "a, b, c" : info.t === "n" ? "number" : "value", "aria-label": "Value", spellcheck: "false", oninput: (e) => patch(i, { val: e.target.value }, false) });
     if (info.t === "t") {
       if (c.col === "e.endpointname" && !list) attachSuggest(inp, () => refCache.endpoints.map((e) => e.name), { rank: (t, l) => endpointRank(t, l), hint: (n) => { const e = refCache.endpoints.find((x) => x.name === n); return e ? (e.system ? e.system + " · " : "") + "key " + e.key : ""; } });

@@ -719,6 +719,15 @@ async def main():
         await pg.locator("main button", has_text="+ Add join").click(); await pg.wait_for_timeout(200)
         check(await pg.locator("main .jrow").count() >= 6, "SQL builder: Add join adds a row")
         await pg.locator("#acts button", has_text="Clear all").click(); await pg.wait_for_timeout(150)
+        # beta 10: arstasks joins and the status drop-down
+        await pg.locator("#acts button", has_text="Import existing query").click(); await pg.locator("main textarea").first.fill("SELECT u.username FROM users u INNER JOIN user_accounts ua ON ua.userkey = u.userkey INNER JOIN accounts a ON a.accountkey = ua.accountkey LEFT JOIN arstasks t ON t.taskkey = a.arsTask")
+        await pg.locator("main button", has_text="Parse into builder").click(); await pg.wait_for_timeout(300)
+        check("LEFT JOIN arstasks t ON t.taskkey = a.arsTask" in await sqlo(), "SQL builder: an arstasks join is read and written")
+        await pg.locator("main button", has_text="+ Add condition").click(); await pg.wait_for_timeout(150)
+        _ci = pg.locator('main input[aria-label="Column"]').last; await _ci.fill("t.status"); await _ci.press("Tab"); await pg.wait_for_timeout(150)
+        await pg.locator('main select[aria-label="Value"]').last.select_option("8"); await pg.wait_for_timeout(150)
+        check("WHERE t.status = 8" in await sqlo(), "SQL builder: task status is a drop-down (8 = error)")
+        await pg.locator("#acts button", has_text="Clear all").click(); await pg.wait_for_timeout(150)
         # beta 7: sort, limit, count, new operators, saved queries in the palette
         await pg.locator("main button", has_text="+ Add sort").click(); await pg.wait_for_timeout(150)
         _si = pg.locator('main input[aria-label="Sort 1 column"]'); await _si.fill("u.enddate"); await _si.press("Tab"); await pg.wait_for_timeout(150)

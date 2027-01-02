@@ -29,5 +29,4 @@ Platform: the PWA and a Mac app are optional and are not part of the bar for 2.0
 
 ## To do before 2.0.0
 
-- SQL query builder: add the `arstasks` table as two join entries ("created the account" via `accounts.arsTask`, "granted the entitlement" via `account_entitlements1.arsTask`, key `taskkey`), with pick-lists for `status` and `tasktype`. Needs the real column list from `DESCRIBE arstasks` (Daniel to run it on his tenant).
 - Real Edge and Firefox testing (export a backup first), store screenshots.
