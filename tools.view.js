@@ -148,7 +148,7 @@ export function createListsView() {
   chainChip.hidden = true;
   const routeRow = h("div", { class: "line", title: "Works on every line. Change the list: the list itself changes (Reset and Undo last bring it back). Keep the list: your list is left alone and the result shows in the Output." },
     h("span", { class: "hint" }, "Edit"),
-    segmented([["list", "Change the list", "The edit changes the list box itself"], ["output", "Keep the list, show result below", "Leave the list alone and put the result in the Output"]], target, (v) => { target = v; update(); drawTools(); }, "Edit"),
+    segmented([["list", "Change the list", "Each edit changes the list box itself. Reset and Undo last bring the old list back."], ["output", "Keep the list", "Your list stays as it is. Each edit puts its result in the Output below, so you can compare it with the original. With Chain edits on, each edit builds on the last result."]], target, (v) => { target = v; update(); drawTools(); }, "Edit"),
     chainChip, h("span", { class: "spacer" }), resetBtn);
   // A line that says what the Output is made of: List → step → step → Output.
   const chainEl = h("div", { class: "line chainline", "aria-live": "polite" });
